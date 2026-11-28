@@ -45,6 +45,14 @@ describe("resolveLoginState", () => {
     }
   });
 
+  it("explains ?error=idle (signed out after an hour without activity)", async () => {
+    const supabase = fakeSupabase({ user: null });
+    await expect(resolveLoginState(supabase, "idle")).resolves.toEqual({
+      redirectTo: null,
+      error: "You were signed out after 1 hour without activity. Please sign in again.",
+    });
+  });
+
   it("shows the form with a generic error, not an error page, when the admin check fails", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const supabase = fakeSupabase({ user: { id: "admin-1" }, rpcError: { message: "connection refused" } });

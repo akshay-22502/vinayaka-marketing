@@ -12,6 +12,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+const requestHeaders = new Headers();
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
+
 const getServerClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ getServerClient: () => getServerClient() }));
 
@@ -39,6 +42,7 @@ function fakeSupabase(options: FakeOptions) {
 
 beforeEach(() => {
   getServerClient.mockReset();
+  requestHeaders.delete("x-tt-idle-signed-out");
 });
 
 describe("requireAdmin", () => {
@@ -48,6 +52,13 @@ describe("requireAdmin", () => {
     await expect(requireAdmin()).rejects.toThrow("REDIRECT /admin/login");
     expect(supabase.rpc).not.toHaveBeenCalled();
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("says why when the middleware has just signed the admin out for being idle", async () => {
+    fakeSupabase({ user: null, userError: { message: "Auth session missing!" } });
+    requestHeaders.set("x-tt-idle-signed-out", "1");
+
+    await expect(requireAdmin()).rejects.toThrow("REDIRECT /admin/login?error=idle");
   });
 
   it("signs out a user who is not an admin and says why", async () => {

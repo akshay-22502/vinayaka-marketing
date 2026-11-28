@@ -226,6 +226,59 @@ test.describe("dashboard", () => {
     await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
   });
 
+  test("after an hour without activity, the next request signs the admin out and says why", async ({ page, context }) => {
+    await signInWithCookie(context, E2E_ADMIN_EMAIL);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+    const clock = (await context.cookies()).find((cookie) => cookie.name === "tt-admin-last-active");
+    expect(clock, "the idle clock cookie").toBeDefined();
+    expect(clock!.httpOnly).toBe(true);
+
+    // Pretend the last request was 61 minutes ago.
+    await context.addCookies([{ name: "tt-admin-last-active", value: String(Date.now() - 61 * 60 * 1000), domain: "localhost", path: "/admin" }]);
+    await page.goto("/admin/quotes");
+
+    await expect(page).toHaveURL(`${BASE_URL}/admin/login?error=idle`);
+    await expect(formAlert(page)).toHaveText("You were signed out after 1 hour without activity. Please sign in again.");
+    const left = await context.cookies();
+    expect(left.some((cookie) => cookie.name.startsWith("sb-")), "session cookies dropped").toBe(false);
+    await page.goto("/admin");
+    await expect(page).toHaveURL(`${BASE_URL}/admin/login`);
+  });
+
+  test("an open admin page goes to the login page by itself after an hour idle", async ({ page, context }) => {
+    await page.clock.install();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await signInWithCookie(context, E2E_ADMIN_EMAIL);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+
+    // 59 minutes on: still signed in.
+    await page.clock.runFor(59 * 60 * 1000);
+    await expect(page).toHaveURL(`${BASE_URL}/admin`);
+
+    // The server's clock is real, so age its cookie by hand, then let the page's hour pass.
+    await context.addCookies([{ name: "tt-admin-last-active", value: String(Date.now() - 61 * 60 * 1000), domain: "localhost", path: "/admin" }]);
+    await page.clock.runFor(2 * 60 * 1000);
+
+    await expect(page).toHaveURL(`${BASE_URL}/admin/login?error=idle`);
+    await expect(formAlert(page)).toHaveText("You were signed out after 1 hour without activity. Please sign in again.");
+  });
+
+  test("using the page keeps it open past the hour", async ({ page, context }) => {
+    await page.clock.install();
+    await signInWithCookie(context, E2E_ADMIN_EMAIL);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+
+    // A key press every 40 minutes, for two hours.
+    for (let i = 0; i < 3; i++) {
+      await page.clock.runFor(40 * 60 * 1000);
+      await page.keyboard.press("Shift");
+    }
+    await expect(page).toHaveURL(`${BASE_URL}/admin`);
+  });
+
   test("on a phone the sidebar collapses behind a Menu button", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await signInWithCookie(context, E2E_ADMIN_EMAIL);

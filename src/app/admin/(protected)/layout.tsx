@@ -1,4 +1,5 @@
 import { AdminNav } from "@/components/admin/AdminNav";
+import { IdleSignOut } from "@/components/admin/IdleSignOut";
 import { requireAdmin } from "@/lib/admin/require-admin";
 
 /**
@@ -15,6 +16,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
       <a href="#admin-main" className="skip-link">
         Skip to main content
       </a>
+      <IdleSignOut />
       <AdminNav />
       <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10">
         <div className="mx-auto w-full max-w-5xl">{children}</div>
