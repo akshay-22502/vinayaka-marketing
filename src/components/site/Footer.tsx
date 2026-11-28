@@ -15,7 +15,7 @@ export function Footer({ settings, nav }: Props) {
 
   return (
     // Bottom padding keeps the last lines clear of the floating quote button.
-    <footer className="bg-navy-deep pb-24 pt-14 text-[#c3cde0] sm:pb-20 lg:pt-[72px]">
+    <footer className="bg-navy-deep pb-24 pt-14 text-on-navy sm:pb-20 lg:pt-[72px]">
       <div className="container-page grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1.1fr_1.1fr] lg:gap-12">
         <div className="sm:col-span-2 lg:col-span-1">
           <Logo tone="dark" />
@@ -24,10 +24,10 @@ export function Footer({ settings, nav }: Props) {
 
         <nav aria-label="Footer">
           <h2 className="text-sm font-semibold text-white">Explore</h2>
-          <ul className="mt-4 space-y-2.5 text-[15px]">
+          <ul className="mt-3 text-[15px]">
             {links.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="rounded-sm hover:text-white hover:underline">
+                <Link href={link.href} className="inline-flex min-h-9 items-center rounded-sm hover:text-white hover:underline">
                   {link.label}
                 </Link>
               </li>
@@ -56,7 +56,7 @@ export function Footer({ settings, nav }: Props) {
       </div>
 
       <div className="container-page mt-12">
-        <p className="border-t border-[#34497a] pt-6 text-[13px]">
+        <p className="border-t border-navy-rule pt-6 text-[13px]">
           &copy; {new Date().getFullYear()} TerraTechBharat. Wholesale supply only.
         </p>
       </div>

@@ -24,7 +24,7 @@ export function Ordering() {
         <ol className="mt-10 grid sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, index) => (
             <li key={step.title} className="flex flex-col gap-2.5 border-t-[1.5px] border-navy pb-6 pt-5 sm:pr-7 sm:pt-7">
-              <span aria-hidden="true" className="text-[44px] font-extrabold leading-none tracking-[-0.03em] text-orange tabular-nums">
+              <span aria-hidden="true" className="text-[44px] font-extrabold leading-none tracking-[-0.03em] text-orange-dark tabular-nums">
                 {index + 1}
               </span>
               <h3 className="t-h4">{step.title}</h3>

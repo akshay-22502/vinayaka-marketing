@@ -61,7 +61,7 @@ export function OfficeDetails({
     : "font-medium text-navy underline underline-offset-2 hover:text-slate-900";
 
   return (
-    <div className={dark ? "text-[#c3cde0]" : "text-ink"}>
+    <div className={dark ? "text-on-navy" : "text-ink"}>
       <Heading id={headingId} className={dark ? "text-sm font-semibold text-white" : "text-lg font-semibold text-navy"}>
         {title}
       </Heading>

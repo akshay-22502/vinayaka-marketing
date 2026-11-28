@@ -17,6 +17,13 @@
   --color-rule: #dbe1ea;
   --color-rule-strong: #b9c3d2;
   --color-tint: #f3f5f8;
+  /* On navy: secondary text, hairlines, outlines. Orange hover for orange buttons. */
+  --color-on-navy: #c3cde0;
+  --color-navy-rule: #34497a;
+  --color-navy-outline: #8ea4cc;
+  --color-orange-hover: #e68b4d;
+  /* Dark text on orange fills (white on #d97a3a is only about 3:1). */
+  --color-on-orange: #1d1308;
 
   /* Slate scale (neutral base) */
   --color-slate-50: #f8fafc;
@@ -72,6 +79,9 @@ html {
 .site h3 {
   text-wrap: balance;
 }
+.site p {
+  text-wrap: pretty;
+}
 
 @layer components {
   /* Page width and the 16px (mobile) / 24px / 32px side gutters. */
@@ -98,6 +108,9 @@ html {
   .t-display {
     @apply text-[2.75rem] leading-[0.98] font-extrabold tracking-[-0.04em] text-navy sm:text-6xl lg:text-[5.25rem];
   }
+  .t-display-long {
+    @apply text-[2.5rem] leading-[1] font-extrabold tracking-[-0.035em] text-navy sm:text-[3.25rem] lg:text-[4rem];
+  }
   .t-h2 {
     @apply text-[2.125rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-navy sm:text-5xl lg:text-[3.25rem];
   }
@@ -118,13 +131,13 @@ html {
     @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-5 text-[15px] font-bold whitespace-nowrap transition-colors;
   }
   .btn-site-primary {
-    @apply bg-orange text-[#1d1308] hover:bg-[#e68b4d];
+    @apply bg-orange text-on-orange hover:bg-orange-hover;
   }
   .btn-site-outline {
     @apply border-[1.5px] border-navy text-navy hover:bg-tint;
   }
   .btn-site-outline-dark {
-    @apply border-[1.5px] border-[#8ea4cc] text-white hover:bg-white/10;
+    @apply border-[1.5px] border-navy-outline text-white hover:bg-white/10;
   }
   /* Text link with an orange underline. */
   .link-site {

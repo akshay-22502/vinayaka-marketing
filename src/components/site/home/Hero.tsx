@@ -14,20 +14,25 @@ type Props = {
 
 const FALLBACK_TITLE = "The layers that keep the road up.";
 
+// Past this length a full-size headline takes over the first screen, so it steps down a size.
+const LONG_TITLE = 34;
+
 /**
  * The home page opening: the headline and actions, then a road drawn as a cross-section with every
  * layer named. The orange layers are ours and link to their product.
  */
 export function Hero({ title, text, products, notes, counts }: Props) {
+  const headline = title.trim() || FALLBACK_TITLE;
   return (
     <section aria-labelledby="hero-heading" className="pb-10 pt-9 sm:pt-16 lg:pt-[88px]">
       <div className="container-page">
         <div className="mb-7 grid gap-5 sm:mb-10 lg:mb-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
           <div className="flex flex-col gap-7">
-            <h1 id="hero-heading" className="t-display">
-              {title.trim() || FALLBACK_TITLE}
+            <h1 id="hero-heading" className={headline.length > LONG_TITLE ? "t-display-long" : "t-display"}>
+              {headline}
             </h1>
-            <div className="flex flex-wrap gap-3">
+            {/* While these buttons are on screen, the floating quote button stays hidden (QuoteFab). */}
+            <div data-hero-cta="" className="flex flex-wrap gap-3">
               <Link href="/quote" className="btn-site btn-site-primary">
                 Request a quote
               </Link>

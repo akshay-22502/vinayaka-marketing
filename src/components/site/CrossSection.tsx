@@ -197,7 +197,8 @@ function Labelled({ layers, products, title, id, notes = {}, scale = 1, animate 
   const tx = x0 + 70;
 
   return (
-    <svg viewBox={`0 0 ${size.width} ${height}`} role="img" aria-labelledby={`${id}-title`} className="block h-auto w-full font-[inherit]">
+    // A group, not an image: it holds product links, and VoiceOver hides an image's children.
+    <svg viewBox={`0 0 ${size.width} ${height}`} role="group" aria-labelledby={`${id}-title`} className="block h-auto w-full font-[inherit]">
       <title id={`${id}-title`}>{title}</title>
       <Patterns id={id} />
       {bands.map((band, i) => (
