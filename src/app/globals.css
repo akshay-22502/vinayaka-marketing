@@ -191,28 +191,76 @@ html {
   }
 }
 
-/* The home cross-section builds up from the top, one layer after another, then its labels come in
-   (components/site/CrossSection.tsx, `animate`). */
+/* The home road section is laid like a real one (components/site/CrossSection.tsx, `animate`):
+   the fill settles layer by layer from the top, each of our geosynthetics unrolls across it from
+   the left, then every leader line draws out to its label. About 1.8 s in all, once, on load.
+   With reduced motion nothing moves: the layers and labels fade in place, quicker. */
+.site {
+  --ease-lay: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .xs-band {
-    animation: xs-band-in 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    animation-delay: calc(var(--i, 0) * 110ms);
+    animation: xs-settle 600ms var(--ease-lay) both;
+    animation-delay: calc(var(--i, 0) * 120ms);
+  }
+  .xs-roll {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: xs-unroll 750ms var(--ease-lay) both;
+    animation-delay: calc(var(--i, 0) * 120ms + 120ms);
   }
   .xs-label {
-    animation: xs-label-in 450ms ease-out both;
-    animation-delay: calc(650ms + var(--i, 0) * 90ms);
+    animation: xs-fade 400ms ease-out both;
+    animation-delay: calc(700ms + var(--i, 0) * 120ms);
+  }
+  .xs-leader {
+    stroke-dasharray: 1;
+    animation: xs-draw 500ms var(--ease-lay) both;
+    animation-delay: calc(700ms + var(--i, 0) * 120ms);
   }
 }
 
-@keyframes xs-band-in {
+@media (prefers-reduced-motion: reduce) {
+  .xs-band,
+  .xs-roll,
+  .xs-label {
+    animation: xs-fade 300ms ease-out both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+}
+
+@keyframes xs-settle {
   from {
     opacity: 0;
     transform: translateY(-14px);
   }
 }
 
-@keyframes xs-label-in {
+@keyframes xs-unroll {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes xs-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes xs-fade {
   from {
     opacity: 0;
   }
+}
+
+/* Pointing at (or tabbing to) a product name in a drawing outlines its layer. */
+.xs-hl {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+a:hover > .xs-hl,
+a:focus-visible > .xs-hl {
+  opacity: 1;
 }

@@ -201,8 +201,13 @@ function Labelled({ layers, products, title, id, notes = {}, scale = 1, animate 
     <svg viewBox={`0 0 ${size.width} ${height}`} role="group" aria-labelledby={`${id}-title`} className="block h-auto w-full font-[inherit]">
       <title id={`${id}-title`}>{title}</title>
       <Patterns id={id} />
+      {/* Fill settles into place; our geosynthetics unroll across it from the left, like a roll being laid. */}
       {bands.map((band, i) => (
-        <g key={i} className={animate ? "xs-band" : undefined} style={animate ? order(i) : undefined}>
+        <g
+          key={i}
+          className={animate ? (isOurs(band.layer) ? "xs-roll" : "xs-band") : undefined}
+          style={animate ? order(i) : undefined}
+        >
           <Band layer={band.layer} y={band.y} h={band.h} w={x0} id={id} />
         </g>
       ))}
@@ -232,10 +237,29 @@ function Labelled({ layers, products, title, id, notes = {}, scale = 1, animate 
         );
         return (
           <g key={i} className={animate ? "xs-label" : undefined} style={animate ? order(i) : undefined}>
-            <path d={`M${x0 - 24} ${ay} H${x0 + 20} L${x0 + 50} ${ly} H${x0 + 62}`} stroke={line} strokeWidth={ours ? 2 : 1.2} fill="none" />
+            {/* pathLength=1 lets the leader draw itself from the band out to its label (globals.css). */}
+            <path
+              d={`M${x0 - 24} ${ay} H${x0 + 20} L${x0 + 50} ${ly} H${x0 + 62}`}
+              pathLength={1}
+              className={animate ? "xs-leader" : undefined}
+              stroke={line}
+              strokeWidth={ours ? 2 : 1.2}
+              fill="none"
+            />
             <circle cx={x0 - 24} cy={ay} r={4} fill={ours ? ORANGE : "#ffffff"} stroke={line} strokeWidth={1.5} />
             {product ? (
               <a href={product.href} className="group">
+                {/* Pointing at a product name outlines its layer in the drawing. */}
+                <rect
+                  x={1}
+                  y={band.y - 4}
+                  width={x0 - 2}
+                  height={band.h + 8}
+                  fill="none"
+                  stroke={ORANGE}
+                  strokeWidth={2}
+                  className="xs-hl"
+                />
                 {label}
               </a>
             ) : (
