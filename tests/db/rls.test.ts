@@ -634,7 +634,8 @@ describe("database guards", () => {
     const { rows } = await db.query<{ tablename: string; rowsecurity: boolean }>(publicTables);
     expect(rows.map((row) => row.tablename).sort()).toEqual(
       [
-        "admins", "applications", "categories", "certifications", "document_categories", "product_applications",
+        "admins", "applications", "categories", "certifications", "document_categories", "email_campaign_recipients",
+        "email_campaigns", "email_templates", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_recipients", "quote_requests", "site_settings", "spec_models", "spec_properties", "spec_values",
         "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
@@ -895,5 +896,73 @@ describe("purchase documents", () => {
     expect(signed.error).toBeNull();
     const removed = await admin.storage.from("purchase-documents").remove([path()]);
     expect(removed.error).toBeNull();
+  });
+});
+
+describe("email campaigns", () => {
+  let buyerId: string;
+  let token: string;
+
+  beforeAll(async () => {
+    const { data, error } = await service
+      .from("wholesale_buyers")
+      .insert({ company: `Campaign buyer ${run}`, country: "IN", email: `buyer-${run}@example.test` })
+      .select("id, unsubscribe_token")
+      .single();
+    if (error) throw new Error(error.message);
+    buyerId = data.id;
+    token = data.unsubscribe_token;
+  });
+
+  it("templates, campaigns and recipients are hidden from visitors and non-admins", async () => {
+    for (const client of [anon, member]) {
+      for (const table of ["email_templates", "email_campaigns", "email_campaign_recipients"]) {
+        const { data } = await client.from(table).select("*");
+        expect(data ?? [], table).toHaveLength(0);
+      }
+      expect((await client.from("email_templates").insert({ name: "x", subject: "x", html: "x" })).error).not.toBeNull();
+      expect((await client.from("email_campaigns").insert({ name: "x" })).error).not.toBeNull();
+    }
+  });
+
+  it("the starter templates are there, and an admin can create a campaign and record a send", async () => {
+    const templates = await admin.from("email_templates").select("name");
+    expect(templates.data?.map((row) => row.name)).toEqual(expect.arrayContaining(["Personal letter", "Product showcase", "Applications and specs"]));
+
+    const campaign = await admin.from("email_campaigns").insert({ name: `Intro ${run}`, country: "IN" }).select("id, buyer_statuses, status").single();
+    expect(campaign.error).toBeNull();
+    expect(campaign.data?.buyer_statuses).toEqual(["not_contacted"]);
+    expect(campaign.data?.status).toBe("draft");
+
+    const row = { campaign_id: campaign.data!.id, buyer_id: buyerId, email: "a@b.test", status: "failed", error: "x" };
+    expect((await admin.from("email_campaign_recipients").insert(row)).error).toBeNull();
+    const again = await admin.from("email_campaign_recipients").upsert({ ...row, status: "sent", error: "" }, { onConflict: "campaign_id,buyer_id" });
+    expect(again.error).toBeNull();
+    const rows = await admin.from("email_campaign_recipients").select("status").eq("campaign_id", campaign.data!.id);
+    expect(rows.data).toEqual([{ status: "sent" }]);
+
+    expect((await admin.from("email_campaigns").insert({ name: "x", buyer_statuses: [] })).error?.code).toBe("23514");
+    expect((await admin.from("email_campaigns").insert({ name: "x", buyer_statuses: ["won"] })).error?.code).toBe("23514");
+    await admin.from("email_campaigns").delete().eq("id", campaign.data!.id);
+  });
+
+  it("a visitor with the token can unsubscribe that buyer (once), and a wrong token does nothing", async () => {
+    const wrong = await anon.rpc("unsubscribe_buyer", { token: randomUUID() });
+    expect(wrong.data).toBe(false);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await anon.rpc("unsubscribe_buyer", { token });
+      expect(result.error).toBeNull();
+      expect(result.data).toBe(true);
+    }
+    const buyer = await service.from("wholesale_buyers").select("email_opt_out, unsubscribed_at").eq("id", buyerId).single();
+    expect(buyer.data?.email_opt_out).toBe(true);
+    expect(buyer.data?.unsubscribed_at).not.toBeNull();
+    const notes = await service.from("wholesale_buyer_notes").select("body").eq("buyer_id", buyerId);
+    expect(notes.data).toEqual([{ body: "Unsubscribed from campaign emails." }]);
+  });
+
+  afterAll(async () => {
+    await service.from("wholesale_buyers").delete().eq("id", buyerId);
   });
 });

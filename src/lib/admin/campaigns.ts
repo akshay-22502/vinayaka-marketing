@@ -1,0 +1,235 @@
+import { z } from "zod";
+import { BUYER_STATUSES, type BuyerStatus } from "./buyers";
+import { paragraphs } from "./schemas";
+
+// Email campaigns to wholesale buyers: form schemas, who a campaign goes to, and how a template's
+// merge tags are filled in for one buyer. Plain module (no server or browser APIs), so pages,
+// actions, the template editor's live preview and unit tests share it.
+
+export const CAMPAIGN_STATUS_LABELS = { draft: "Draft", sending: "Sending", sent: "Sent" } as const;
+export type CampaignStatus = keyof typeof CAMPAIGN_STATUS_LABELS;
+
+/** The longest template HTML (the database allows the same). */
+export const TEMPLATE_HTML_MAX = 200_000;
+
+/** Where a campaign email comes from and where replies go, unless CAMPAIGN_FROM is set. */
+export const DEFAULT_CAMPAIGN_FROM = "Akshay at TerraTechBharat <info@terratechbharat.com>";
+export const CAMPAIGN_REPLY_TO = "info@terratechbharat.com";
+
+/** The merge tags a template may use, with what each becomes. Shown as help next to the editor. */
+export const MERGE_TAGS = [
+  { tag: "{{first_name}}", meaning: 'Contact\'s first name, or "there" when we have no name' },
+  { tag: "{{company}}", meaning: "Buyer's company name" },
+  { tag: "{{city}}", meaning: "Buyer's city (blank if unknown)" },
+  { tag: "{{country_line}}", meaning: "One delivery sentence for India or for the UAE" },
+  { tag: "{{unsubscribe_url}}", meaning: "The buyer's own unsubscribe link (keep it in every email)" },
+] as const;
+
+/** The {{country_line}} sentence for each country. */
+export const COUNTRY_LINES: Record<"IN" | "AE", string> = {
+  IN: "In India we dispatch from Ahmedabad to sites across Gujarat, Rajasthan, Haryana and beyond.",
+  AE: "For the UAE, our team delivers across Dubai, Abu Dhabi and the northern emirates.",
+};
+
+// Forms ------------------------------------------------------------------------------------------
+
+export const templateSchema = z.object({
+  name: z.string({ error: "Enter a name" }).trim().min(1, "Enter a name").max(120, "Name must be 120 characters or fewer"),
+  subject: z
+    .string({ error: "Enter the subject line" })
+    .trim()
+    .min(1, "Enter the subject line")
+    .max(200, "Subject must be 200 characters or fewer"),
+  html: z
+    .string({ error: "Paste the email HTML" })
+    .trim()
+    .min(1, "Paste the email HTML")
+    .max(TEMPLATE_HTML_MAX, "The HTML is too long")
+    .refine((html) => html.includes("{{unsubscribe_url}}"), "Keep an {{unsubscribe_url}} link in the email, so buyers can opt out"),
+});
+
+const statusList = z
+  .array(z.enum(BUYER_STATUSES, { error: "Choose buyer statuses from the list" }))
+  .min(1, "Choose at least one buyer status");
+
+export const campaignSchema = z.object({
+  name: z.string({ error: "Enter a name" }).trim().min(1, "Enter a name").max(120, "Name must be 120 characters or fewer"),
+  country: z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value === "" || value === "IN" || value === "AE", "Choose a country")
+    .transform((value) => (value === "" ? null : (value as "IN" | "AE"))),
+  buyer_statuses: statusList,
+  notes: paragraphs("Notes", 2000),
+});
+
+export type CampaignInput = z.output<typeof campaignSchema>;
+
+/** Reads the campaign form: the statuses are checkboxes, so they come as several values. */
+export function campaignFormInput(form: FormData): Record<string, unknown> {
+  return {
+    name: form.get("name") ?? "",
+    country: form.get("country") ?? "",
+    buyer_statuses: form.getAll("buyer_statuses"),
+    notes: form.get("notes") ?? "",
+  };
+}
+
+// Audience ---------------------------------------------------------------------------------------
+
+export type AudienceBuyer = {
+  id: string;
+  company: string;
+  country: string;
+  status: string;
+  contact_person: string;
+  email: string;
+  city: string;
+  email_opt_out: boolean;
+  unsubscribe_token: string;
+};
+
+export const AUDIENCE_COLUMNS = "id, company, country, status, contact_person, email, city, email_opt_out, unsubscribe_token";
+
+const EMAIL_PATTERN = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
+
+/** The first usable address in a buyer's email field ("a@x.com, b@x.com" gives "a@x.com"), or null. */
+export function firstEmail(field: string): string | null {
+  for (const part of field.split(/[\s,;/]+/)) {
+    const candidate = part.trim().replace(/^mailto:/i, "");
+    if (EMAIL_PATTERN.test(candidate)) return candidate;
+  }
+  return null;
+}
+
+export type Audience = {
+  /** Will get the email. */
+  ready: AudienceBuyer[];
+  /** Match the campaign but have no usable email address. */
+  noEmail: AudienceBuyer[];
+  /** Match the campaign but unsubscribed. */
+  optedOut: AudienceBuyer[];
+  /** Match the campaign but already had it. */
+  alreadySent: AudienceBuyer[];
+};
+
+/**
+ * Splits the buyers that match a campaign (already filtered by country and status) into who gets
+ * the email now and why the others don't. `sentBuyerIds` are buyers this campaign already reached.
+ */
+export function splitAudience(buyers: readonly AudienceBuyer[], sentBuyerIds: ReadonlySet<string>): Audience {
+  const audience: Audience = { ready: [], noEmail: [], optedOut: [], alreadySent: [] };
+  for (const buyer of buyers) {
+    if (sentBuyerIds.has(buyer.id)) audience.alreadySent.push(buyer);
+    else if (buyer.email_opt_out) audience.optedOut.push(buyer);
+    else if (!firstEmail(buyer.email)) audience.noEmail.push(buyer);
+    else audience.ready.push(buyer);
+  }
+  return audience;
+}
+
+/** "Not contacted, Contacted" for a list of statuses. */
+export function statusesText(statuses: readonly string[], labels: Record<BuyerStatus, string>): string {
+  return statuses.map((status) => labels[status as BuyerStatus] ?? status).join(", ");
+}
+
+// Merge tags -------------------------------------------------------------------------------------
+
+/** The first name from a contact field such as "Ram Kumar (CEO)" or "Mr. Vikas", or "there". */
+export function firstName(contactPerson: string): string {
+  const cleaned = contactPerson
+    .replace(/\(.*?\)/g, " ")
+    .replace(/\b(mr|mrs|ms|dr|shri|sri|eng|engr)\.?\s+/gi, " ")
+    .trim();
+  const first = cleaned.split(/[\s,/]+/)[0] ?? "";
+  return /^[\p{L}][\p{L}'-]*$/u.test(first) ? first : "there";
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+}
+
+export type MergeValues = {
+  first_name: string;
+  company: string;
+  city: string;
+  country_line: string;
+  unsubscribe_url: string;
+};
+
+/** The merge values for one buyer. */
+export function mergeValuesFor(buyer: Pick<AudienceBuyer, "contact_person" | "company" | "city" | "country" | "unsubscribe_token">, siteUrl: string): MergeValues {
+  return {
+    first_name: firstName(buyer.contact_person),
+    company: buyer.company.trim() || "your company",
+    city: buyer.city.trim(),
+    country_line: buyer.country === "AE" ? COUNTRY_LINES.AE : COUNTRY_LINES.IN,
+    unsubscribe_url: unsubscribeUrl(siteUrl, buyer.unsubscribe_token),
+  };
+}
+
+/** Example values for previewing a template without a buyer. */
+export const SAMPLE_MERGE_VALUES: MergeValues = {
+  first_name: "Rahul",
+  company: "Shree Infra Projects",
+  city: "Ahmedabad",
+  country_line: COUNTRY_LINES.IN,
+  unsubscribe_url: "#unsubscribe",
+};
+
+/** The page a buyer opens from the email footer. */
+export function unsubscribeUrl(siteUrl: string, token: string): string {
+  return `${siteUrl}/unsubscribe?t=${encodeURIComponent(token)}`;
+}
+
+/** The address mail apps post to for one-click unsubscribe (RFC 8058). */
+export function oneClickUnsubscribeUrl(siteUrl: string, token: string): string {
+  return `${siteUrl}/api/unsubscribe?t=${encodeURIComponent(token)}`;
+}
+
+/**
+ * Fills a template's merge tags. Values are HTML-escaped for the body (`html: true`) and left as
+ * they are for the subject line. Unknown tags are left as written, so a typo shows in the preview.
+ */
+export function fillMergeTags(template: string, values: MergeValues, { html }: { html: boolean }): string {
+  return template.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, key: string) => {
+    if (!(key in values)) return whole;
+    const value = values[key as keyof MergeValues];
+    return html ? escapeHtml(value) : value;
+  });
+}
+
+/** Tags in a template that are not merge tags we know, such as {{frist_name}}. */
+export function unknownMergeTags(template: string): string[] {
+  const known = new Set(MERGE_TAGS.map((entry) => entry.tag.slice(2, -2)));
+  const found = new Set<string>();
+  for (const match of template.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)) {
+    if (!known.has(match[1])) found.add(`{{${match[1]}}}`);
+  }
+  return [...found];
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", middot: "·", rarr: "→", sup2: "²" };
+
+/** A plain-text version of an email for clients that don't show HTML (and for spam filters). */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(head|style|script|title)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<div[^>]*display:\s*none[\s\S]*?<\/div>/gi, "")
+    .replace(/<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_whole, href: string, text: string) => {
+      const label = text.replace(/<[^>]+>/g, "").trim();
+      if (href.startsWith("tel:") || href.startsWith("mailto:") || label === "" || label === href) return label || href;
+      return `${label} (${href.replace(/&amp;/g, "&")})`;
+    })
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|tr|table|ul)>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#(\d+);/g, (_whole, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&([a-z0-9]+);/gi, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole)
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
