@@ -15,6 +15,11 @@ describe("publicMediaUrl", () => {
     );
   });
 
+  it("maps a site: path to the file shipped with the site", () => {
+    expect(publicMediaUrl("site:/datasheets/woven-geotextile-datasheet.pdf")).toBe("/datasheets/woven-geotextile-datasheet.pdf");
+    expect(publicMediaUrl("site:datasheets/a.pdf")).toBe("/datasheets/a.pdf");
+  });
+
   it("returns null when there is no path", () => {
     expect(publicMediaUrl(null)).toBeNull();
     expect(publicMediaUrl("")).toBeNull();

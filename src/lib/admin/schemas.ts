@@ -67,8 +67,12 @@ const published = z
   .optional()
   .transform((value) => value === "on" || value === "true");
 
+// A file shipped with the site, such as the starter datasheets: "site:/datasheets/<name>.pdf".
+const SITE_FILE_PATTERN = /^site:\/[a-z0-9][a-z0-9/_-]*\.(pdf|png|jpe?g|webp)$/;
+
 function isValidStoragePath(path: string): boolean {
-  return path.length <= 300 && STORAGE_PATH_PATTERN.test(path) && !path.includes("..");
+  if (path.length > 300 || path.includes("..")) return false;
+  return STORAGE_PATH_PATTERN.test(path) || SITE_FILE_PATTERN.test(path);
 }
 
 /** A file uploaded to the public-media bucket; blank means no file. */
