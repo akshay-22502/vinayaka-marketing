@@ -29,7 +29,7 @@ function Row({
   return (
     <div className="flex gap-2">
       <dt className="w-20 shrink-0 opacity-80">{label}</dt>
-      <dd className="min-w-0 break-words tabular-nums">
+      <dd className="min-w-0 break-words">
         {href ? (
           <a href={href} className={linkClass}>
             {value}

@@ -54,7 +54,7 @@ export function Hero({ title, text, products, notes, counts }: Props) {
               A road over soft ground. <strong className="font-semibold text-navy">The orange layers are what we supply.</strong>
             </span>
             {counts.products > 0 ? (
-              <span className="tabular-nums">
+              <span>
                 {`${counts.products} products in ${counts.lines} ${counts.lines === 1 ? "line" : "lines"}, each with a full specification table.`}
               </span>
             ) : null}
