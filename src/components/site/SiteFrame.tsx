@@ -15,11 +15,11 @@ export async function SiteFrame({ children }: { children: React.ReactNode }) {
   const gaId = env.GA_MEASUREMENT_ID;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="site flex min-h-screen flex-col font-site">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
-      <Header nav={nav} />
+      <Header nav={nav} whatsapp={settings.indiaWhatsapp} />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         {children}
       </main>

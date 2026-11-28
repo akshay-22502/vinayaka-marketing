@@ -29,7 +29,7 @@ function Row({
   return (
     <div className="flex gap-2">
       <dt className="w-20 shrink-0 opacity-80">{label}</dt>
-      <dd className="min-w-0 break-words">
+      <dd className="min-w-0 break-words tabular-nums">
         {href ? (
           <a href={href} className={linkClass}>
             {value}
@@ -61,8 +61,8 @@ export function OfficeDetails({
     : "font-medium text-navy underline underline-offset-2 hover:text-slate-900";
 
   return (
-    <div className={dark ? "text-white/80" : "text-slate-700"}>
-      <Heading id={headingId} className={`text-lg font-semibold ${dark ? "text-white" : "text-navy"}`}>
+    <div className={dark ? "text-[#c3cde0]" : "text-ink"}>
+      <Heading id={headingId} className={dark ? "text-sm font-semibold text-white" : "text-lg font-semibold text-navy"}>
         {title}
       </Heading>
       {address.trim() !== "" ? <p className="mt-2 whitespace-pre-line break-words">{address}</p> : null}

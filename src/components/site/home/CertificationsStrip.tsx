@@ -7,21 +7,21 @@ import { revealProps } from "@/lib/reveal";
 export function CertificationsStrip({ certifications }: { certifications: Certification[] }) {
   if (certifications.length === 0) return null;
   return (
-    <section aria-labelledby="certifications-heading" className="bg-slate-50 py-14 sm:py-20">
+    <section aria-labelledby="certifications-heading" className="sec bg-tint">
       <div className="container-page">
         <div {...revealProps()}>
-          <SectionHeading id="certifications-heading" eyebrow="Quality" title="Certifications" />
+          <SectionHeading id="certifications-heading" title="Certifications" />
         </div>
         <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {certifications.map((certification, index) => (
-            <li key={certification.id} {...revealProps(index)} className="rounded-lg border border-slate-200 border-l-4 border-l-orange bg-white p-5">
+            <li key={certification.id} {...revealProps(index)} className="border-t-[1.5px] border-navy pt-4">
               <p className="font-semibold text-navy">{certification.name}</p>
               {certification.issuer ? <p className="mt-1 text-sm text-slate-600">{certification.issuer}</p> : null}
             </li>
           ))}
         </ul>
         <p className="mt-6">
-          <Link href="/certifications" className="font-semibold text-navy underline underline-offset-4">
+          <Link href="/certifications" className="link-site">
             All certifications
           </Link>
         </p>

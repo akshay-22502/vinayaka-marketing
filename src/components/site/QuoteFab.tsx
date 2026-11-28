@@ -27,7 +27,7 @@ export function QuoteFab() {
     <Link
       href={href}
       data-testid="quote-fab"
-      className="fixed bottom-4 right-4 z-50 inline-flex min-h-12 items-center gap-2 rounded-full bg-orange px-5 py-3 text-base font-bold text-slate-950 shadow-lg ring-1 ring-black/10 transition-colors hover:bg-[#e48a4c] sm:bottom-6 sm:right-6"
+      className="fixed bottom-4 right-4 z-50 inline-flex min-h-12 items-center gap-2 rounded-md bg-orange px-5 py-3 text-[15px] font-bold text-[#1d1308] shadow-[0_10px_30px_-10px_rgba(27,47,85,0.55)] transition-colors hover:bg-[#e68b4d] sm:bottom-6 sm:right-6"
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 3h7l5 5v13H7z" />

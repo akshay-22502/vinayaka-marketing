@@ -2,23 +2,25 @@ import Image from "next/image";
 import Link from "next/link";
 
 /**
- * The logo with the TerraTechBharat wordmark, linking home. For navy backgrounds:
- * the logo artwork sits on the same navy (#253f70), so it blends in. Served as
- * is (not re-encoded) so that match stays exact.
+ * The emblem and the TerraTechBharat wordmark, linking home. "light" for white backgrounds (navy
+ * wordmark), "dark" for navy ones (white wordmark). The emblem is orange line art on transparent,
+ * so it sits on either.
  */
-export function Logo({ priority = false, large = false }: { priority?: boolean; large?: boolean }) {
+export function Logo({ priority = false, tone = "light" }: { priority?: boolean; tone?: "light" | "dark" }) {
   return (
-    <Link href="/" className="flex min-w-0 items-center gap-2 rounded-md sm:gap-3">
+    <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md">
       <Image
-        src="/brand/logo.png"
+        src="/brand/emblem.svg"
         alt=""
-        width={382}
-        height={314}
+        width={136}
+        height={148}
         priority={priority}
         unoptimized
-        className={`h-14 w-auto shrink-0 ${large ? "lg:h-16" : ""}`}
+        className="h-8 w-auto shrink-0 sm:h-9"
       />
-      <span className="truncate text-base font-bold tracking-tight text-white sm:text-xl">
+      <span
+        className={`truncate text-[17px] font-extrabold tracking-[-0.02em] sm:text-[19px] ${tone === "dark" ? "text-white" : "text-navy"}`}
+      >
         TerraTechBharat
       </span>
     </Link>

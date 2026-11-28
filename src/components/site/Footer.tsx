@@ -9,28 +9,25 @@ type Props = {
   nav: { certifications: boolean; projects: boolean };
 };
 
-/** Navy footer on every page: the brand, quick links, and both offices. */
+/** Deep navy footer on every page: the brand, quick links, and both offices. */
 export function Footer({ settings, nav }: Props) {
   const links = [...mainNavLinks(nav), { href: "/quote", label: "Request a quote" }];
 
   return (
     // Bottom padding keeps the last lines clear of the floating quote button.
-    <footer className="bg-navy pb-24 pt-12 text-white sm:pb-20">
-      <div className="container-page grid gap-10 md:grid-cols-2 lg:grid-cols-[1.1fr_0.7fr_1fr_1fr]">
-        <div>
-          <Logo />
-          {settings.tagline ? <p className="mt-3 max-w-xs text-white/80">{settings.tagline}</p> : null}
+    <footer className="bg-navy-deep pb-24 pt-14 text-[#c3cde0] sm:pb-20 lg:pt-[72px]">
+      <div className="container-page grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1.1fr_1.1fr] lg:gap-12">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Logo tone="dark" />
+          {settings.tagline ? <p className="mt-4 max-w-xs text-[15px] leading-relaxed">{settings.tagline}</p> : null}
         </div>
 
         <nav aria-label="Footer">
-          <h2 className="text-lg font-semibold">Explore</h2>
-          <ul className="mt-3 space-y-1.5">
+          <h2 className="text-sm font-semibold text-white">Explore</h2>
+          <ul className="mt-4 space-y-2.5 text-[15px]">
             {links.map((link) => (
               <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="rounded-sm text-white/80 underline-offset-2 hover:text-white hover:underline"
-                >
+                <Link href={link.href} className="rounded-sm hover:text-white hover:underline">
                   {link.label}
                 </Link>
               </li>
@@ -58,9 +55,9 @@ export function Footer({ settings, nav }: Props) {
         />
       </div>
 
-      <div className="container-page mt-10">
-        <p className="border-t border-white/20 pt-6 text-sm text-white/70">
-          &copy; {new Date().getFullYear()} TerraTechBharat. All rights reserved.
+      <div className="container-page mt-12">
+        <p className="border-t border-[#34497a] pt-6 text-[13px]">
+          &copy; {new Date().getFullYear()} TerraTechBharat. Wholesale supply only.
         </p>
       </div>
     </footer>

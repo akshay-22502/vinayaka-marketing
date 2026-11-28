@@ -7,6 +7,16 @@
   /* Orange dark enough for small text on white (5.4:1). The brand orange is for
      fills, rules and large text only. */
   --color-orange-dark: #a8531a;
+  --color-orange-wash: #fcefe5;
+  --color-navy-deep: #1b2f55;
+
+  /* Public site (Direction A): ink for body text, muted for secondary text (4.9:1 on white),
+     rules for hairlines, tint for alternate sections. */
+  --color-ink: #2b3547;
+  --color-mute: #5d6779;
+  --color-rule: #dbe1ea;
+  --color-rule-strong: #b9c3d2;
+  --color-tint: #f3f5f8;
 
   /* Slate scale (neutral base) */
   --color-slate-50: #f8fafc;
@@ -24,6 +34,7 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-site: var(--font-schibsted), Arial, ui-sans-serif, sans-serif;
 }
 
 body {
@@ -43,6 +54,23 @@ html {
 :focus-visible {
   outline: 3px solid var(--color-orange);
   outline-offset: 2px;
+}
+
+/* Public site surfaces: selection, caret and scrollbars in the brand colours. */
+.site {
+  color: var(--color-ink);
+  caret-color: var(--color-orange);
+  scrollbar-color: var(--color-rule-strong) transparent;
+  text-underline-offset: 0.2em;
+}
+.site ::selection {
+  background: var(--color-orange-wash);
+  color: var(--color-navy);
+}
+.site h1,
+.site h2,
+.site h3 {
+  text-wrap: balance;
 }
 
 @layer components {
@@ -65,52 +93,47 @@ html {
     @apply border border-white/60 text-white hover:bg-white/10;
   }
 
-  /* A sideways-scrolling row that starts in line with .container-page content and runs to the
-     right edge of the screen. Snapping stops at the same inset. */
-  .rail {
-    --rail-pad: max(1rem, calc((100vw - 72rem) / 2 + 1rem));
-    padding-inline: var(--rail-pad) 1rem;
-    scroll-padding-inline-start: var(--rail-pad);
-    scrollbar-width: none;
+  /* Public site type scale and pieces (Direction A). One family, heavy display weights, tight but
+     never tighter than -0.04em. */
+  .t-display {
+    @apply text-[2.75rem] leading-[0.98] font-extrabold tracking-[-0.04em] text-navy sm:text-6xl lg:text-[5.25rem];
   }
-  .rail::-webkit-scrollbar {
-    display: none;
+  .t-h2 {
+    @apply text-[2.125rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-navy sm:text-5xl lg:text-[3.25rem];
   }
-  @media (min-width: 640px) {
-    .rail {
-      --rail-pad: max(1.5rem, calc((100vw - 72rem) / 2 + 1.5rem));
-    }
+  .t-h3 {
+    @apply text-2xl leading-[1.12] font-bold tracking-[-0.02em] text-navy lg:text-[1.875rem];
   }
-  @media (min-width: 1024px) {
-    .rail {
-      --rail-pad: max(2rem, calc((100vw - 72rem) / 2 + 2rem));
-    }
+  .t-h4 {
+    @apply text-xl leading-[1.25] font-bold tracking-[-0.01em] text-navy;
+  }
+  .t-lead {
+    @apply max-w-[52ch] text-[1.0625rem] leading-[1.55] text-mute sm:text-xl;
+  }
+  .sec {
+    @apply py-16 sm:py-24 lg:py-28;
+  }
+  /* The site's square-cornered buttons: orange for the main action, navy outline for the rest. */
+  .btn-site {
+    @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-5 text-[15px] font-bold whitespace-nowrap transition-colors;
+  }
+  .btn-site-primary {
+    @apply bg-orange text-[#1d1308] hover:bg-[#e68b4d];
+  }
+  .btn-site-outline {
+    @apply border-[1.5px] border-navy text-navy hover:bg-tint;
+  }
+  .btn-site-outline-dark {
+    @apply border-[1.5px] border-[#8ea4cc] text-white hover:bg-white/10;
+  }
+  /* Text link with an orange underline. */
+  .link-site {
+    @apply font-semibold text-navy underline decoration-orange decoration-[1.5px] underline-offset-[5px] hover:decoration-2;
   }
 
   /* Hidden until it takes keyboard focus, then drops in at the top left. */
   .skip-link {
     @apply absolute left-2 top-2 z-[60] -translate-y-24 rounded-md bg-white px-4 py-2 text-sm font-semibold text-navy shadow-lg focus:translate-y-0;
-  }
-}
-
-/* Pinned on large screens (PinnedRail): the script slides the rail, so it does not scroll or clip
-   itself. Outside the layers so it wins over the rail's overflow utilities. */
-[data-rail-pinned] .rail {
-  overflow: visible;
-  scroll-snap-type: none;
-  will-change: transform;
-}
-
-/* Stacking product cards (components/site/home/StackMotion.tsx sets --cover and --enter). */
-@media (prefers-reduced-motion: no-preference) {
-  .stack-card {
-    transform: scale(calc(1 - var(--cover, 0) * 0.07));
-    transform-origin: 50% 0;
-    filter: brightness(calc(1 - var(--cover, 0) * 0.45));
-    will-change: transform, filter;
-  }
-  .stack-card-image {
-    transform: scale(calc(1.14 - var(--enter, 1) * 0.14));
   }
 }
 
@@ -152,5 +175,31 @@ html {
   [data-reveal="shown"] .reveal-bar {
     transition: transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
     transition-delay: calc(var(--reveal-delay, 0ms) + 250ms);
+  }
+}
+
+/* The home cross-section builds up from the top, one layer after another, then its labels come in
+   (components/site/CrossSection.tsx, `animate`). */
+@media (prefers-reduced-motion: no-preference) {
+  .xs-band {
+    animation: xs-band-in 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 110ms);
+  }
+  .xs-label {
+    animation: xs-label-in 450ms ease-out both;
+    animation-delay: calc(650ms + var(--i, 0) * 90ms);
+  }
+}
+
+@keyframes xs-band-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes xs-label-in {
+  from {
+    opacity: 0;
   }
 }
