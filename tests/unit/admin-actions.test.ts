@@ -11,6 +11,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+const cookieJar = { set: vi.fn() };
+vi.mock("next/headers", () => ({ cookies: async () => cookieJar }));
+vi.mock("@/lib/supabase/config", () => ({ supabaseCookieOptions: () => ({ secure: true }) }));
+
 const getServerClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ getServerClient: () => getServerClient() }));
 
@@ -48,6 +52,7 @@ const WRONG = { error: "Incorrect email or password" };
 
 beforeEach(() => {
   getServerClient.mockReset();
+  cookieJar.set.mockReset();
 });
 
 describe("signIn", () => {
@@ -62,6 +67,12 @@ describe("signIn", () => {
       password: "secret-password",
     });
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
+    // The idle clock starts now, so a time left from an earlier session cannot sign this one out.
+    expect(cookieJar.set).toHaveBeenCalledWith(
+      "tt-admin-last-active",
+      expect.stringMatching(/^\d+$/),
+      expect.objectContaining({ httpOnly: true, secure: true, path: "/admin" }),
+    );
   });
 
   it("signs a user who is not an admin straight out and explains on the login page", async () => {

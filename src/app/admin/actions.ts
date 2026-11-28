@@ -1,8 +1,11 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ACTIVITY_COOKIE, activityCookieOptions } from "@/lib/admin/idle";
 import { CHECK_FAILED_MESSAGE } from "@/lib/admin/login-state";
-import { isAdmin, LOGIN_PATH, NOT_ADMIN_PATH } from "@/lib/admin/require-admin";
+import { isAdmin, LOGIN_PATH, NOT_ADMIN_PATH, requireAdmin } from "@/lib/admin/require-admin";
+import { supabaseCookieOptions } from "@/lib/supabase/config";
 import { getServerClient } from "@/lib/supabase/server";
 
 /** What the login form shows after a failed attempt. */
@@ -50,6 +53,9 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
     await supabase.auth.signOut();
     redirect(NOT_ADMIN_PATH);
   }
+  // Start the idle clock now. An old time left over from an earlier session would otherwise
+  // sign this new one straight out again.
+  (await cookies()).set(ACTIVITY_COOKIE, String(Date.now()), activityCookieOptions(supabaseCookieOptions().secure));
   redirect("/admin");
 }
 
@@ -58,4 +64,13 @@ export async function signOut(): Promise<void> {
   const supabase = await getServerClient();
   await supabase.auth.signOut();
   redirect(LOGIN_PATH);
+}
+
+/**
+ * Called by the browser every few minutes while the admin is tapping, typing or scrolling on a
+ * page without loading another one (a long form, say). The middleware has already moved the idle
+ * clock on by the time this runs; this only checks the session is still an admin's.
+ */
+export async function keepAdminSessionAlive(): Promise<void> {
+  await requireAdmin();
 }

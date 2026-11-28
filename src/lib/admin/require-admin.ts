@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { IDLE_LOGIN_PATH, IDLE_SIGNED_OUT_HEADER } from "@/lib/admin/idle";
 import { cache } from "react";
 import { getServerClient } from "@/lib/supabase/server";
 
@@ -26,7 +28,8 @@ export async function isAdmin(supabase: SupabaseClient): Promise<boolean> {
  * not render a layout again when you move between its pages, and Server Actions are
  * public endpoints that never go through a layout.
  *
- *  - No valid session: redirects to the login page.
+ *  - No valid session: redirects to the login page (with a note when the middleware has just
+ *    signed the admin out after an hour without activity).
  *  - A session that is not an admin: signs it out, then redirects to the login page
  *    with `?error=not-admin`.
  *  - An admin: returns their id and a Supabase client that carries their session,
@@ -40,7 +43,10 @@ export const requireAdmin = cache(async (): Promise<{ userId: string; supabase: 
   const supabase = await getServerClient();
 
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) redirect(LOGIN_PATH);
+  if (error || !data.user) {
+    const idle = (await headers()).get(IDLE_SIGNED_OUT_HEADER) === "1";
+    redirect(idle ? IDLE_LOGIN_PATH : LOGIN_PATH);
+  }
 
   if (!(await isAdmin(supabase))) {
     // In a Server Component the cookies cannot be cleared, but this ends the session on
