@@ -61,8 +61,8 @@ export function OfficeDetails({
     : "font-medium text-navy underline underline-offset-2 hover:text-slate-900";
 
   return (
-    <div className={dark ? "text-white/80" : "text-slate-700"}>
-      <Heading id={headingId} className={`text-lg font-semibold ${dark ? "text-white" : "text-navy"}`}>
+    <div className={dark ? "text-on-navy" : "text-ink"}>
+      <Heading id={headingId} className={dark ? "text-sm font-semibold text-white" : "text-lg font-semibold text-navy"}>
         {title}
       </Heading>
       {address.trim() !== "" ? <p className="mt-2 whitespace-pre-line break-words">{address}</p> : null}

@@ -28,7 +28,7 @@ function Cell({
 
 const CELL = "border-b border-slate-200 px-3 py-2.5 align-top";
 const HEAD =
-  "border-b border-slate-300 px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-700";
+  "border-b-[1.5px] border-navy px-3 py-3 text-left text-sm font-bold text-navy";
 // First column: pinned while scrolling sideways, narrow on phones so models stay in reach.
 // It must be opaque or the cells scrolling underneath show through. Body cells take
 // the row's (zebra) background with bg-inherit; the header row has no background of

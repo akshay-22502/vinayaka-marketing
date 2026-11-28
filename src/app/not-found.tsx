@@ -6,7 +6,7 @@ import { NotFoundContent } from "@/components/site/NotFoundContent";
 export default function NotFound() {
   return (
     <>
-      <header className="bg-navy text-white">
+      <header className="border-b border-rule bg-white">
         <div className="container-page flex h-16 items-center">
           <Logo />
         </div>
