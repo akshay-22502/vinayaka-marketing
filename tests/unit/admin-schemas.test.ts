@@ -484,6 +484,16 @@ describe("productSchema", () => {
     });
   });
 
+  it("keeps a datasheet shipped with the site, and refuses one outside it", () => {
+    const datasheet_path = "site:/datasheets/woven-geotextile-datasheet.pdf";
+    expect(ok(parseInput(productSchema, { ...base, datasheet_path })).datasheet_path).toBe(datasheet_path);
+    for (const bad of ["site:/../secret.pdf", "site://evil.com/a.pdf", "site:/datasheets/a.exe"]) {
+      expect(errorsOf(parseInput(productSchema, { ...base, datasheet_path: bad })).datasheet_path, bad).toBe(
+        "That file path is not valid",
+      );
+    }
+  });
+
   it("requires a name and a category", () => {
     expect(errorsOf(parseInput(productSchema, { category_id: CATEGORY_ID })).name).toBe("Enter a name");
     expect(errorsOf(parseInput(productSchema, { name: "  ", category_id: CATEGORY_ID })).name).toBe("Enter a name");
