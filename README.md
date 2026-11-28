@@ -217,6 +217,8 @@ The site was built and tested with the long `eyJ...` style keys (the "legacy" an
 
 Emails are sent from `TerraTechBharat <quotes@terratechbharat.com>`. That address needs no mailbox; it only has to be on the verified domain. Until the domain is verified, or while `RESEND_API_KEY` is not set, quote emails fail but the quote is still saved and shows **Email not sent** in Admin > Quotes.
 
+Campaign emails (Admin > Campaigns) use the same key and domain, and come from `Akshay at TerraTechBharat <info@terratechbharat.com>` (set `CAMPAIGN_FROM` to change it); replies go to the info@ mailbox. Resend's records sit on a `send.` subdomain, so they do not disturb the Hostinger mailbox records. Send a test from a template page before the first campaign, and send to small groups (20 to 30 buyers a day) while the domain is new. Images in the templates are served from `public/email/` (PNG/JPG, as Outlook cannot show WebP).
+
 ### 8. Import the project into Vercel and set the environment variables [browser]
 
 1. Go to <https://vercel.com/new> and sign in (use **Continue with GitHub**).
