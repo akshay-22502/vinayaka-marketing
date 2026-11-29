@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type HTMLInputTypeAttribute } from "react";
 import { trackQuoteRequest } from "@/lib/analytics";
+import { rememberedSource } from "@/lib/campaigns/tracking";
 import type { Country } from "@/lib/content/types";
 import { ATTACHMENT_ACCEPT, validateAttachment } from "@/lib/quote/attachment";
 import {
@@ -297,6 +298,8 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
       return;
     }
     if (!values.attachment) data.delete("attachment");
+    const source = rememberedSource();
+    if (source) data.set("source", source);
 
     // 3. Send.
     sending.current = true;

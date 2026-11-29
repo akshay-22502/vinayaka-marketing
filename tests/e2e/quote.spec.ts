@@ -184,6 +184,9 @@ test.describe("opening the form", () => {
 
 test.describe("sending a request", () => {
   test("a UAE request shows a thank-you naming the UAE team and is saved with country AE", async ({ page }) => {
+    // The buyer first lands from a campaign email link; the quote request remembers that campaign.
+    await page.goto("/?utm_source=email&utm_medium=email&utm_campaign=e2e-intro");
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("tt-source"))).toContain("e2e-intro");
     await page.goto("/quote?product=pp-biaxial-geogrid");
     await fillRequired(page, "uae");
     await field(page, "Company (optional)").fill("Gulf Canals LLC");
@@ -212,6 +215,7 @@ test.describe("sending a request", () => {
       message: "Please quote for a canal lining, about 12,000 m2.",
       status: "new",
       attachment_path: null,
+      source: "email / e2e-intro",
     });
     expect([...row.data!.categories].sort()).toEqual(["geogrid", "geomembrane"]);
     expect(row.data!.products).toEqual([]);
@@ -240,11 +244,12 @@ test.describe("sending a request", () => {
     await expect(page.getByRole("heading", { level: 2, name: /Thank you.*India team/ })).toBeFocused();
 
     const db = service();
-    const row = await db.from("quote_requests").select("country, attachment_path, products, categories").eq("email", buyerEmail("india")).single();
+    const row = await db.from("quote_requests").select("country, attachment_path, products, categories, source").eq("email", buyerEmail("india")).single();
     expect(row.error).toBeNull();
     expect(row.data!.country).toBe("IN");
     expect(row.data!.products).toEqual([]);
     expect(row.data!.categories).toEqual([]);
+    expect(row.data!.source).toBe("");
     expect(row.data!.attachment_path).toMatch(/\.pdf$/);
     const file = await db.storage.from("quote-attachments").download(row.data!.attachment_path as string);
     expect(file.error).toBeNull();
