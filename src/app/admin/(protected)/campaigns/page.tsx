@@ -6,7 +6,7 @@ import { campaignCountryLabel, statusesText } from "@/lib/admin/campaigns";
 import { CampaignStatusBadge } from "@/components/admin/CampaignStatusBadge";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { CAMPAIGN_COLUMNS, type CampaignRow } from "@/lib/campaigns/audience";
-import { countryName, formatDateIst } from "@/lib/format";
+import { formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Campaigns" };
 

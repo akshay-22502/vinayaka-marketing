@@ -12,7 +12,7 @@ import { CAMPAIGN_COUNTRIES, campaignCountryLabel, statusesText, type AudienceBu
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow } from "@/lib/campaigns/audience";
-import { countryName, formatDateTimeIst } from "@/lib/format";
+import { formatDateTimeIst } from "@/lib/format";
 import { deleteCampaign, saveCampaign } from "../actions";
 
 type Props = {
