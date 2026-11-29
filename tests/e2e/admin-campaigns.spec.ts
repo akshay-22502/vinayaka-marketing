@@ -99,3 +99,30 @@ test("templates can be created with a live preview, and must keep an unsubscribe
   await expect(page.getByRole("heading", { level: 1, name: `E2E template ${RUN}` })).toBeVisible();
   await service().from("email_templates").delete().eq("name", `E2E template ${RUN}`);
 });
+
+test("a template is sent to one buyer from the buyer's page", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("wholesale_buyers")
+    .insert({ company: company("single"), country: "AE", email: "single@example.com", contact_person: "Sara Ali" })
+    .select("id")
+    .single();
+  expect(inserted.error).toBeNull();
+  const id = inserted.data!.id as string;
+
+  await page.goto(`/admin/buyers/${id}`);
+  await page.getByRole("link", { name: "Send a template email" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Send a template email" })).toBeVisible();
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Sara,")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await page.getByRole("button", { name: "Send to single@example.com" }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+
+  const buyer = await db.from("wholesale_buyers").select("status").eq("id", id).single();
+  expect(buyer.data?.status).toBe("contacted");
+  const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
+  expect(notes.data?.[0]?.body).toContain('Emailed template "Personal letter"');
+});

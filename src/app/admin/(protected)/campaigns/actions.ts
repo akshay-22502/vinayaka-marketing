@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib/admin/action-result";
 import {
+  AUDIENCE_COLUMNS,
   CAMPAIGN_REPLY_TO,
   SAMPLE_MERGE_VALUES,
   campaignFormInput,
@@ -14,6 +15,7 @@ import {
   mergeValuesFor,
   oneClickUnsubscribeUrl,
   templateSchema,
+  type AudienceBuyer,
 } from "@/lib/admin/campaigns";
 import { dbFailure } from "@/lib/admin/crud";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -230,4 +232,57 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
     console.error("Campaign send failed", error);
     return failure({ [FORM_ERROR]: "Sending stopped because of an error. Reload the page to see who got the email, then try again." });
   }
+}
+
+// One buyer ------------------------------------------------------------------------------------
+
+const BAD_BUYER_MESSAGE = "This buyer could not be found. Reload the page and try again.";
+
+/**
+ * Sends a template to one buyer, filled in for them, from the buyer's page. Adds a dated note to the
+ * buyer (moving "Not contacted" to "Contacted"). Refuses buyers who unsubscribed or have no email.
+ */
+export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
+  if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
+  if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
+
+  const [buyerResult, templateResult] = await Promise.all([
+    supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).eq("id", buyerId).maybeSingle(),
+    supabase.from("email_templates").select("id, name, subject, html").eq("id", templateId).maybeSingle(),
+  ]);
+  if (buyerResult.error) return dbFailure(buyerResult.error);
+  if (templateResult.error) return dbFailure(templateResult.error);
+  if (!buyerResult.data) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
+  if (!templateResult.data) return failure({ [FORM_ERROR]: BAD_TEMPLATE_MESSAGE });
+  const buyer = buyerResult.data as AudienceBuyer;
+  const template = templateResult.data as Pick<TemplateRow, "id" | "name" | "subject" | "html">;
+
+  if (buyer.email_opt_out) return failure({ [FORM_ERROR]: "This buyer unsubscribed from our emails, so nothing was sent." });
+  const to = firstEmail(buyer.email);
+  if (!to) return failure({ [FORM_ERROR]: "This buyer has no valid email address. Add one in the details below." });
+
+  const siteUrl = env.NEXT_PUBLIC_SITE_URL;
+  const values = mergeValuesFor(buyer, siteUrl);
+  const html = fillMergeTags(template.html, values, { html: true });
+  const [outcome] = await sendCampaignEmails([
+    {
+      to,
+      subject: fillMergeTags(template.subject, values, { html: false }),
+      html,
+      text: htmlToText(html),
+      oneClickUnsubscribeUrl: oneClickUnsubscribeUrl(siteUrl, buyer.unsubscribe_token),
+    },
+  ]);
+  if (!outcome?.ok) return failure({ [FORM_ERROR]: `The email was not sent. ${outcome?.error ?? ""}`.trim() });
+
+  const noted = await supabase.from("wholesale_buyer_notes").insert({
+    buyer_id: buyer.id,
+    body: `Emailed template "${template.name}" to ${to}.`,
+    status: buyer.status === "not_contacted" ? "contacted" : null,
+  });
+  if (noted.error) console.error("Could not add the email note to the buyer", noted.error);
+  revalidatePath("/admin/buyers", "layout");
+  return { ok: true };
 }
