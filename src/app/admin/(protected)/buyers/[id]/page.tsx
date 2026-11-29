@@ -23,6 +23,7 @@ import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { telHref, whatsappHref } from "@/lib/contact";
+import { sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
 import { countryName, formatDateTimeIst } from "@/lib/format";
 import { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer } from "../actions";
 
@@ -145,6 +146,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   if (!buyerResult.data) notFound();
   const buyer = buyerResult.data as BuyerRow;
   const notes = (notesResult.data ?? []) as NoteRow[];
+  const sentCampaigns = (await sentCampaignsFor(supabase, [buyer.id])).get(buyer.id) ?? [];
 
   const call = telHref(buyer.mobile) ?? telHref(buyer.phone);
   const whatsapp = whatsappHref(buyer.mobile);
@@ -208,6 +210,26 @@ export default async function BuyerPage({ params, searchParams }: Props) {
           {/* A new key after each saved note (or status change) brings the form back empty. */}
           <BuyerNoteForm key={`${notes[0]?.id ?? "none"}-${buyer.status}`} buyerId={buyer.id} status={buyer.status} add={addBuyerNote} />
         </div>
+      </section>
+
+      <section aria-labelledby="campaigns-heading" className="mt-10 max-w-2xl">
+        <h2 id="campaigns-heading" className="text-lg font-semibold text-navy">
+          Campaign emails
+        </h2>
+        {sentCampaigns.length === 0 ? (
+          <p className="mt-3 text-slate-600">No campaign emails sent yet.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+            {sentCampaigns.map((sent) => (
+              <li key={sent.campaign_id} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
+                <Link href={`/admin/campaigns/${sent.campaign_id}`} className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]">
+                  {sent.name}
+                </Link>
+                <span className="text-sm text-slate-600">{sent.sent_at ? `Sent ${formatDateTimeIst(sent.sent_at)}` : "Sent"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="notes-heading" className="mt-10 max-w-2xl">

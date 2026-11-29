@@ -18,6 +18,7 @@ import {
 } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { emailedBuyerIds, sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
 import { countryName, formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Wholesale buyers" };
@@ -74,12 +75,23 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (cityRows.error) console.error("Could not load the buyer cities", cityRows.error);
   const cities = distinctCities((cityRows.data ?? []) as { city: string }[]);
 
+  // The Campaign filter: buyers sent a given campaign (or any), or never emailed by one.
+  const campaignOptions = await sentCampaignOptions(supabase);
+  const emailedIds = filters.campaign ? await emailedBuyerIds(supabase, filters.campaign === "none" || filters.campaign === "any" ? null : filters.campaign) : [];
+  const NO_BUYER = "00000000-0000-0000-0000-000000000000";
+  function byCampaign<Q extends { in: (column: string, values: string[]) => Q; not: (column: string, operator: string, value: string) => Q }>(query: Q): Q {
+    if (!filters.campaign) return query;
+    if (filters.campaign === "none") return emailedIds.length > 0 ? query.not("id", "in", `(${emailedIds.join(",")})`) : query;
+    return query.in("id", emailedIds.length > 0 ? emailedIds : [NO_BUYER]);
+  }
+
   // Counted first, so a page past the end can be pulled back to the last page.
   let countQuery = supabase.from("wholesale_buyers").select("id", { count: "exact", head: true });
   if (filters.country) countQuery = countQuery.eq("country", filters.country);
   if (filters.city) countQuery = countQuery.eq("city", filters.city);
   if (filters.status) countQuery = countQuery.eq("status", filters.status);
   if (filters.q) countQuery = countQuery.ilike("company", containsPattern(filters.q));
+  countQuery = byCampaign(countQuery);
   const counted = await countQuery;
   if (counted.error) throw new Error(`Could not count buyers: ${counted.error.message}`);
 
@@ -94,6 +106,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (filters.city) listQuery = listQuery.eq("city", filters.city);
   if (filters.status) listQuery = listQuery.eq("status", filters.status);
   if (filters.q) listQuery = listQuery.ilike("company", containsPattern(filters.q));
+  listQuery = byCampaign(listQuery);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as BuyerListRow[];
@@ -115,7 +128,13 @@ export default async function BuyersPage({ searchParams }: Props) {
     }
   }
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "";
+  // Which campaigns each listed buyer has been sent.
+  const sentCampaigns = await sentCampaignsFor(
+    supabase,
+    rows.map((row) => row.id),
+  );
+
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "";
 
   return (
     <>
@@ -149,6 +168,22 @@ export default async function BuyersPage({ searchParams }: Props) {
           {BUYER_STATUSES.map((status) => (
             <FilterLink key={status} href={buyersHref({ ...filters, status, page: 1 })} active={filters.status === status}>
               {BUYER_STATUS_LABELS[status]}
+            </FilterLink>
+          ))}
+        </FilterGroup>
+        <FilterGroup label="Emails">
+          <FilterLink href={buyersHref({ ...filters, campaign: "", page: 1 })} active={filters.campaign === ""}>
+            All buyers
+          </FilterLink>
+          <FilterLink href={buyersHref({ ...filters, campaign: "none", page: 1 })} active={filters.campaign === "none"}>
+            No campaign yet
+          </FilterLink>
+          <FilterLink href={buyersHref({ ...filters, campaign: "any", page: 1 })} active={filters.campaign === "any"}>
+            Got a campaign
+          </FilterLink>
+          {campaignOptions.map((campaign) => (
+            <FilterLink key={campaign.id} href={buyersHref({ ...filters, campaign: campaign.id, page: 1 })} active={filters.campaign === campaign.id}>
+              Got {campaign.name}
             </FilterLink>
           ))}
         </FilterGroup>
@@ -198,6 +233,7 @@ export default async function BuyersPage({ searchParams }: Props) {
               <tbody className="divide-y divide-slate-200 bg-white">
                 {rows.map((row) => {
                   const noted = lastNote.get(row.id);
+                  const sent = sentCampaigns.get(row.id) ?? [];
                   return (
                     <tr key={row.id} className="hover:bg-slate-50">
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
@@ -205,6 +241,13 @@ export default async function BuyersPage({ searchParams }: Props) {
                           {row.company}
                         </Link>
                         <span className="mt-1 block text-xs text-slate-600">{buyerPlace(row, countryName(row.country))}</span>
+                        {sent.length > 0 ? (
+                          <span className="mt-1 block text-xs font-medium text-emerald-800">
+                            Emailed: {sent[0].name}
+                            {sent.length > 1 ? ` (+${sent.length - 1} more)` : ""}
+                            {sent[0].sent_at ? `, ${formatDateIst(sent[0].sent_at)}` : ""}
+                          </span>
+                        ) : null}
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>
                       <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>{row.buyer_type || "–"}</td>
