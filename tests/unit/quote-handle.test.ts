@@ -119,7 +119,16 @@ describe("handleQuote: the happy path", () => {
       message: "Please quote for a road base reinforcement project.",
       attachmentPath: null,
       ipHash: hashIp(IP, SALT),
+      source: "",
     });
+  });
+
+  it("saves the campaign source the browser sends, cleaned", async () => {
+    const { deps, store } = setup();
+    const form = quoteForm();
+    form.set("source", "Email / 1-intro<b>");
+    await handleQuote(form, IP, deps);
+    expect(store.insert).toHaveBeenCalledWith(expect.objectContaining({ source: "email / 1-introb" }));
   });
 
   it("names the UAE team for a UAE request", async () => {

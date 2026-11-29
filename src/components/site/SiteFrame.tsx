@@ -5,6 +5,7 @@ import { GoogleAnalytics } from "./GoogleAnalytics";
 import { Header } from "./Header";
 import { QuoteFab } from "./QuoteFab";
 import { ScrollReveal } from "./ScrollReveal";
+import { SourceCapture } from "./SourceCapture";
 
 /**
  * What every public page sits in: skip link, header, the page, footer and the floating quote button,
@@ -26,6 +27,7 @@ export async function SiteFrame({ children }: { children: React.ReactNode }) {
       <Footer settings={settings} nav={nav} />
       <QuoteFab />
       <ScrollReveal />
+      <SourceCapture />
       {gaId ? <GoogleAnalytics measurementId={gaId} /> : null}
     </div>
   );

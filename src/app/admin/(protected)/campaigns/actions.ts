@@ -21,6 +21,7 @@ import { dbFailure } from "@/lib/admin/crud";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN, parseForm, parseInput } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow, type TemplateRow } from "@/lib/campaigns/audience";
+import { addUtmTags, campaignTag } from "@/lib/campaigns/tracking";
 import { NOT_CONFIGURED_MESSAGE, campaignSendingReady, sendCampaignEmails, type CampaignEmail } from "@/lib/campaigns/sender";
 import { env } from "@/lib/env";
 
@@ -174,7 +175,7 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
     const siteUrl = env.NEXT_PUBLIC_SITE_URL;
     const emails: CampaignEmail[] = audience.ready.map((buyer) => {
       const values = mergeValuesFor(buyer, siteUrl);
-      const html = fillMergeTags(template.html, values, { html: true });
+      const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(campaign.name));
       return {
         to: firstEmail(buyer.email) as string,
         subject: fillMergeTags(template.subject, values, { html: false }),
@@ -265,7 +266,7 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown)
 
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   const values = mergeValuesFor(buyer, siteUrl);
-  const html = fillMergeTags(template.html, values, { html: true });
+  const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(template.name));
   const [outcome] = await sendCampaignEmails([
     {
       to,

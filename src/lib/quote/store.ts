@@ -21,6 +21,8 @@ export interface NewQuoteRequest {
   /** Path of the uploaded file inside the `quote-attachments` bucket. */
   attachmentPath: string | null;
   ipHash: string | null;
+  /** The campaign that brought the buyer, such as "email / 1-intro-with-products-day-1"; "" when unknown. */
+  source: string;
 }
 
 /** Everything the quote API reads and writes in the database. */
@@ -116,6 +118,7 @@ export function createSupabaseQuoteStore(client: SupabaseClient): QuoteStore {
           message: row.message,
           attachment_path: row.attachmentPath,
           ip_hash: row.ipHash,
+          source: row.source,
         })
         .select("id")
         .single();

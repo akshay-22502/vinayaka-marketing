@@ -1,4 +1,5 @@
 import type { Country } from "@/lib/content/types";
+import { cleanSource } from "@/lib/campaigns/tracking";
 import { renderBuyerEmail, renderTeamEmail } from "./emails";
 import { hashIp } from "./ip";
 import type { Mailer } from "./mailer";
@@ -58,6 +59,12 @@ function readFields(form: FormData): Record<string, unknown> {
     message: text("message"),
     turnstileToken: text("cf-turnstile-response"),
   };
+}
+
+/** The campaign the browser says brought the buyer (see lib/campaigns/tracking); "" when none. Never rejected. */
+function readSource(form: FormData): string {
+  const value = form.get("source");
+  return typeof value === "string" ? cleanSource(value) : "";
 }
 
 /** The attachment, or null when none was chosen (browsers send an empty, unnamed file part). */
@@ -167,6 +174,7 @@ export async function handleQuote(form: FormData, ip: string, deps: QuoteDeps): 
       message: input.message,
       attachmentPath,
       ipHash,
+      source: readSource(form),
     }));
   } catch (error) {
     console.error("[quote] could not process the request:", error instanceof Error ? error.message : error);

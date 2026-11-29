@@ -39,13 +39,14 @@ type QuoteRow = {
   status: string;
   admin_notes: string | null;
   email_sent: boolean;
+  source: string;
   created_at: string;
   updated_at: string;
 };
 
 // Not ip_hash: the admin has no use for it.
 const COLUMNS =
-  "id, name, company, email, phone, country, products, categories, quantity, project_location, message, attachment_path, status, admin_notes, email_sent, created_at, updated_at";
+  "id, name, company, email, phone, country, products, categories, quantity, project_location, message, attachment_path, status, admin_notes, email_sent, source, created_at, updated_at";
 
 type Attachment =
   | { kind: "none" }
@@ -177,6 +178,7 @@ export default async function QuotePage({ params }: Props) {
         </Row>
         <Row label="Quantity">{quote.quantity || notGiven}</Row>
         <Row label="Project location">{quote.project_location || notGiven}</Row>
+        <Row label="Came from">{quote.source ? `Campaign link: ${quote.source}` : <span className="text-slate-600">Not from a campaign link</span>}</Row>
         <Row label="Attachment">
           {attachment.kind === "none" ? (
             "No attachment"

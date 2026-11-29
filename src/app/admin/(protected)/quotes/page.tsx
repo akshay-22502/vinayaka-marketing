@@ -30,10 +30,11 @@ type QuoteListRow = {
   categories: string[];
   status: string;
   email_sent: boolean;
+  source: string;
   created_at: string;
 };
 
-const LIST_COLUMNS = "id, name, company, country, products, categories, status, email_sent, created_at";
+const LIST_COLUMNS = "id, name, company, country, products, categories, status, email_sent, source, created_at";
 
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
@@ -195,6 +196,11 @@ export default async function QuotesPage({ searchParams }: Props) {
                         <span className="mt-1 block text-xs text-slate-600 sm:hidden">
                           {countryName(row.country)} · {formatDateIst(row.created_at)} IST
                         </span>
+                        {row.source ? (
+                          <span className="mt-1 inline-block rounded bg-navy/5 px-1.5 py-0.5 text-xs font-semibold text-navy ring-1 ring-navy/20 [overflow-wrap:anywhere]">
+                            From {row.source}
+                          </span>
+                        ) : null}
                       </td>
                       <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] sm:table-cell`}>{row.company || "–"}</td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>

@@ -40,6 +40,7 @@ function newRequest(overrides: Partial<NewQuoteRequest> = {}): NewQuoteRequest {
     message: "Please quote",
     attachmentPath: null,
     ipHash,
+    source: "",
     ...overrides,
   };
 }
