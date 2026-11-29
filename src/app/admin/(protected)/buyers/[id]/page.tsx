@@ -16,6 +16,7 @@ import {
   buyerPlace,
   websiteHref,
 } from "@/lib/admin/buyers";
+import { firstEmail } from "@/lib/admin/campaigns";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
@@ -24,7 +25,10 @@ import type { Country } from "@/lib/content/types";
 import { countryName, formatDateTimeIst } from "@/lib/format";
 import { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer } from "../actions";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 type BuyerRow = {
   id: string;
@@ -43,6 +47,7 @@ type BuyerRow = {
   priority: string | null;
   status: string;
   source: string;
+  email_opt_out: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -50,7 +55,7 @@ type BuyerRow = {
 type NoteRow = { id: string; body: string; status: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, interested_in, location, city, state, contact_person, phone, mobile, email, website, priority, status, source, created_at, updated_at";
+  "id, company, country, buyer_type, interested_in, location, city, state, contact_person, phone, mobile, email, website, priority, status, source, email_opt_out, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -108,7 +113,7 @@ function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
   );
 }
 
-export default async function BuyerPage({ params }: Props) {
+export default async function BuyerPage({ params, searchParams }: Props) {
   const { supabase } = await requireAdmin();
   const { id } = await params;
 
@@ -145,6 +150,8 @@ export default async function BuyerPage({ params }: Props) {
   const whatsapp = whatsappHref(buyer.mobile);
   const mailto = safeMailto(buyer.email);
   const website = websiteHref(buyer.website);
+  const canSendTemplate = firstEmail(buyer.email) !== null && !buyer.email_opt_out;
+  const emailed = (await searchParams).emailed === "1";
   const place = buyerPlace(buyer, countryName(buyer.country));
 
   // Everything here is shown as plain text by React (escaped); links are only made from values that passed a strict check.
@@ -157,8 +164,19 @@ export default async function BuyerPage({ params }: Props) {
         <PageHeader title={buyer.company} intro={place} action={<BuyerStatusBadge status={buyer.status} />} />
       </div>
 
-      {call || whatsapp || mailto || website ? (
+      {emailed ? (
+        <p role="status" className="mt-4 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+          Email sent. It is noted under Updates below.
+        </p>
+      ) : null}
+
+      {canSendTemplate || call || whatsapp || mailto || website ? (
         <div className="mt-4 flex flex-wrap gap-2">
+          {canSendTemplate ? (
+            <Link href={`/admin/buyers/${buyer.id}/email`} className="btn btn-primary">
+              Send a template email
+            </Link>
+          ) : null}
           {call ? (
             <a href={call} className={contactLink}>
               Call

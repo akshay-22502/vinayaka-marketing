@@ -13,7 +13,7 @@ import { env } from "@/lib/env";
 import { sendCampaign } from "../../actions";
 
 export const metadata: Metadata = { title: "Send campaign" };
-// Sending runs in this page's Server Action; give it time for Resend and the bookkeeping.
+// Sending runs in this page's Server Action; give it time for the mail server and the bookkeeping.
 export const maxDuration = 60;
 
 type Props = {
@@ -172,7 +172,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
                   {ready ? (
                     <SendCampaignConfirm campaignId={campaign.id} templateId={template.id} count={audience.ready.length} from={from} action={sendCampaign} />
                   ) : (
-                    <p className="text-sm font-semibold text-amber-900">Sending is off until the Resend key is added.</p>
+                    <p className="text-sm font-semibold text-amber-900">Sending is off until email sending is set up (SMTP_PASSWORD on Vercel).</p>
                   )}
                 </div>
               </section>
