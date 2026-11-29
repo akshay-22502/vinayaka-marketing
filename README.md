@@ -208,7 +208,13 @@ The site was built and tested with the long `eyJ...` style keys (the "legacy" an
 4. Copy the **Site Key** (public) to `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the **Secret Key** to `TURNSTILE_SECRET_KEY`.
 5. You will add the temporary `*.vercel.app` address of your first deployment to the hostnames in step 10, so the form can be tried before the domain is switched.
 
-### 7. Set up Resend (quote emails) [browser + DNS]
+### 7. Set up email sending (quote and campaign emails) [browser]
+
+The simplest way is the info@terratechbharat.com mailbox on Hostinger: put its password in `SMTP_PASSWORD` (step 8) and you are done. Emails then go out from `info@terratechbharat.com` over Hostinger's SMTP server (`smtp.hostinger.com`, port 465; change with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`). Hostinger limits how many emails a mailbox sends per day, so send campaigns in groups of 20 to 30 buyers. If you change the mailbox password, update `SMTP_PASSWORD` and redeploy.
+
+Resend is the alternative (it needs DNS records, below). When `SMTP_PASSWORD` is set, it wins and `RESEND_API_KEY` is not used.
+
+#### Resend (optional) [browser + DNS]
 
 1. Sign in at <https://resend.com>. Open **Domains** and click **Add Domain**. Enter `terratechbharat.com` and choose the region closest to you.
 2. Resend now shows a table of DNS records (type, name, value). At the place where terratechbharat.com's DNS is managed (registrar or Cloudflare), add each record **exactly** as shown. Leave any existing records for your company mailboxes alone. If Resend offers an optional DMARC record, adding it is a good idea.
@@ -235,7 +241,8 @@ Campaign emails (Admin > Campaigns) use the same key and domain, and come from `
 | `NEXT_PUBLIC_SITE_URL` | You choose the main address: `https://www.terratechbharat.com`. It must start with `https://`, have no path, and be the address you make primary in step 12. Required: the production build fails without it | Production + Preview (harmless on Preview: preview sites are kept out of search engines) | Public |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Step 6: Site Key | Production + Preview | Public |
 | `TURNSTILE_SECRET_KEY` | Step 6: Secret Key | Production + Preview | **Secret**, server only |
-| `RESEND_API_KEY` | Step 7: API key | Production + Preview | **Secret**, server only |
+| `SMTP_PASSWORD` | Step 7: the info@terratechbharat.com mailbox password (Hostinger) | Production + Preview | **Secret**, server only |
+| `RESEND_API_KEY` | Optional, step 7: Resend API key (not used when `SMTP_PASSWORD` is set) | Production + Preview | **Secret**, server only |
 | `IP_HASH_SALT` | Invent a long random text. In a terminal: `openssl rand -hex 32`. Store it in your password manager | Production + Preview | **Secret**, server only |
 | `CRON_SECRET` | Invent another long random text (`openssl rand -hex 32`) and store it in your password manager. Vercel sends it with its daily keep-alive call (below); without it that call is refused | Production (cron jobs only run there; adding Preview is harmless) | **Secret**, server only |
 | `NEXT_GA_MEASUREMENT_ID` | Optional. Google Analytics 4 Measurement ID (`G-` then letters and digits), see "Google Analytics" below. Leave unset for no analytics | Production only (the tag is switched off on Preview anyway) | Public |
