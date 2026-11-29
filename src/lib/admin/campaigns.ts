@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { BUYER_STATUSES, type BuyerStatus } from "./buyers";
+import { countryName } from "@/lib/format";
+import { AFRICA_COUNTRIES, BUYER_COUNTRIES, BUYER_STATUSES, type BuyerCountry, type BuyerStatus } from "./buyers";
 import { paragraphs } from "./schemas";
 
 // Email campaigns to wholesale buyers: form schemas, who a campaign goes to, and how a template's
@@ -21,15 +22,46 @@ export const MERGE_TAGS = [
   { tag: "{{first_name}}", meaning: 'Contact\'s first name, or "there" when we have no name' },
   { tag: "{{company}}", meaning: "Buyer's company name" },
   { tag: "{{city}}", meaning: "Buyer's city (blank if unknown)" },
-  { tag: "{{country_line}}", meaning: "One delivery sentence for India or for the UAE" },
+  { tag: "{{country_line}}", meaning: "One delivery sentence for the buyer's country (India, UAE or an African country)" },
   { tag: "{{unsubscribe_url}}", meaning: "The buyer's own unsubscribe link (keep it in every email)" },
 ] as const;
 
-/** The {{country_line}} sentence for each country. */
+/** The {{country_line}} sentence for India and the UAE. */
 export const COUNTRY_LINES: Record<"IN" | "AE", string> = {
   IN: "In India we dispatch from Ahmedabad to sites across Gujarat, Rajasthan, Haryana and beyond.",
   AE: "For the UAE, our team delivers across Dubai, Abu Dhabi and the northern emirates.",
 };
+
+/** The {{country_line}} sentence for a buyer in any country we sell to. */
+export function countryLine(country: string): string {
+  if (country === "AE") return COUNTRY_LINES.AE;
+  if ((AFRICA_COUNTRIES as readonly string[]).includes(country)) {
+    return `For projects in ${countryName(country)}, we ship from India to your nearest port.`;
+  }
+  return COUNTRY_LINES.IN;
+}
+
+/**
+ * Who a campaign can target: one buyer country, or "AF" for every African country at once.
+ * A campaign with no country goes to buyers in every country.
+ */
+export const CAMPAIGN_AFRICA = "AF";
+export const CAMPAIGN_COUNTRIES = [...BUYER_COUNTRIES, CAMPAIGN_AFRICA] as const;
+export type CampaignCountry = BuyerCountry | typeof CAMPAIGN_AFRICA;
+
+/** How a campaign's country reads in the admin. */
+export function campaignCountryLabel(country: string | null): string {
+  if (!country) return "All countries";
+  if (country === CAMPAIGN_AFRICA) return "Africa (all countries)";
+  return countryName(country);
+}
+
+/** The buyer countries a campaign country covers (null: every country). */
+export function campaignBuyerCountries(country: string | null): readonly BuyerCountry[] | null {
+  if (!country) return null;
+  if (country === CAMPAIGN_AFRICA) return AFRICA_COUNTRIES;
+  return (BUYER_COUNTRIES as readonly string[]).includes(country) ? [country as BuyerCountry] : [];
+}
 
 // Forms ------------------------------------------------------------------------------------------
 
@@ -58,8 +90,8 @@ export const campaignSchema = z.object({
     .string()
     .trim()
     .default("")
-    .refine((value) => value === "" || value === "IN" || value === "AE", "Choose a country")
-    .transform((value) => (value === "" ? null : (value as "IN" | "AE"))),
+    .refine((value) => value === "" || (CAMPAIGN_COUNTRIES as readonly string[]).includes(value), "Choose a country")
+    .transform((value) => (value === "" ? null : (value as CampaignCountry))),
   buyer_statuses: statusList,
   notes: paragraphs("Notes", 2000),
 });
@@ -164,7 +196,7 @@ export function mergeValuesFor(buyer: Pick<AudienceBuyer, "contact_person" | "co
     first_name: firstName(buyer.contact_person),
     company: buyer.company.trim() || "your company",
     city: buyer.city.trim(),
-    country_line: buyer.country === "AE" ? COUNTRY_LINES.AE : COUNTRY_LINES.IN,
+    country_line: countryLine(buyer.country),
     unsubscribe_url: unsubscribeUrl(siteUrl, buyer.unsubscribe_token),
   };
 }

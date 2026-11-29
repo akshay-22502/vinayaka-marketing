@@ -8,7 +8,7 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { BUYER_STATUSES, BUYER_STATUS_LABELS } from "@/lib/admin/buyers";
-import { statusesText, type AudienceBuyer } from "@/lib/admin/campaigns";
+import { CAMPAIGN_COUNTRIES, campaignCountryLabel, statusesText, type AudienceBuyer } from "@/lib/admin/campaigns";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow } from "@/lib/campaigns/audience";
@@ -37,9 +37,8 @@ function CampaignFields({ campaign }: { campaign: CampaignRow | null }) {
         type="select"
         defaultValue={campaign?.country ?? ""}
         options={[
-          { value: "", label: "India and UAE" },
-          { value: "IN", label: "India only" },
-          { value: "AE", label: "UAE only" },
+          { value: "", label: "All countries" },
+          ...CAMPAIGN_COUNTRIES.map((value) => ({ value, label: campaignCountryLabel(value) })),
         ]}
       />
       <CheckboxGroup
@@ -124,7 +123,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       <div className="mt-3">
         <PageHeader
           title={campaign.name}
-          intro={`${campaign.country ? countryName(campaign.country) : "India and UAE"} · ${statusesText(campaign.buyer_statuses, BUYER_STATUS_LABELS)}`}
+          intro={`${campaignCountryLabel(campaign.country)} · ${statusesText(campaign.buyer_statuses, BUYER_STATUS_LABELS)}`}
           action={
             audience.ready.length > 0 ? (
               <Link href={`/admin/campaigns/${campaign.id}/send`} className="btn btn-primary">

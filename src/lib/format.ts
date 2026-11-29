@@ -69,9 +69,22 @@ export function formatDateIst(timestamp: string): string {
   return ist ? dayAndMonth(ist) : timestamp;
 }
 
-/** How a country code is written on the site. */
-export function countryName(country: Country): string {
-  return country === "IN" ? "India" : "UAE";
+const COUNTRY_NAMES: Record<string, string> = {
+  IN: "India",
+  AE: "UAE",
+  KE: "Kenya",
+  NG: "Nigeria",
+  TZ: "Tanzania",
+  ET: "Ethiopia",
+  GH: "Ghana",
+  ZA: "South Africa",
+  EG: "Egypt",
+  UG: "Uganda",
+};
+
+/** How a country code is written on the site (India, UAE, and the African buyer countries). */
+export function countryName(country: string): string {
+  return COUNTRY_NAMES[country] ?? country;
 }
 
 /** "Pune, India": a project's location and country. A blank location leaves just the country. */

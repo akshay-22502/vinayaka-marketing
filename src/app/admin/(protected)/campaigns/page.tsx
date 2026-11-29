@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { BUYER_STATUS_LABELS } from "@/lib/admin/buyers";
-import { statusesText } from "@/lib/admin/campaigns";
+import { campaignCountryLabel, statusesText } from "@/lib/admin/campaigns";
 import { CampaignStatusBadge } from "@/components/admin/CampaignStatusBadge";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { CAMPAIGN_COLUMNS, type CampaignRow } from "@/lib/campaigns/audience";
@@ -73,7 +73,7 @@ export default async function CampaignsPage() {
                       {row.name}
                     </Link>
                     <span className="mt-1 block text-xs text-slate-600">
-                      {row.country ? countryName(row.country) : "India and UAE"} · {statusesText(row.buyer_statuses, BUYER_STATUS_LABELS)}
+                      {campaignCountryLabel(row.country)} · {statusesText(row.buyer_statuses, BUYER_STATUS_LABELS)}
                     </span>
                   </td>
                   <td className={cell}>
