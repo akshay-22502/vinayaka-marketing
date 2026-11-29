@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { openSmtp, smtpConfig } from "@/lib/email/smtp";
 import { env } from "@/lib/env";
 
 export interface Mailer {
@@ -47,14 +48,15 @@ const consoleMailer: Mailer = {
  */
 const unconfiguredMailer: Mailer = {
   async send() {
-    throw new Error("RESEND_API_KEY is not set, so no email was sent. See .env.example.");
+    throw new Error("Neither SMTP_PASSWORD nor RESEND_API_KEY is set, so no email was sent. See .env.example.");
   },
 };
 
 /**
  * The mailer the quote API uses, built from the environment.
  *
- * With RESEND_API_KEY it sends through Resend, from MAIL_FROM. Without it, every
+ * With SMTP_PASSWORD it sends through the info@ mailbox over SMTP. Otherwise, with RESEND_API_KEY
+ * it sends through Resend, from MAIL_FROM. Without either, every
  * send fails (the request is still saved and shows "Email not sent"), unless
  * ALLOW_DEV_FALLBACKS is exactly "true", where it logs the email and counts it as sent.
  *
@@ -62,6 +64,24 @@ const unconfiguredMailer: Mailer = {
  * instead of throwing them; a rejection is what lets the caller see the failure.)
  */
 export function createMailer(): Mailer {
+  const smtp = smtpConfig();
+  if (smtp) {
+    // Over SMTP the address is always the mailbox (see smtpFrom); MAIL_FROM only sets the display name.
+    const from = process.env.MAIL_FROM?.trim() || DEFAULT_FROM;
+    return {
+      async send({ to, subject, html, text, replyTo }) {
+        const connection = openSmtp(smtp);
+        try {
+          await withTimeout(connection.send({ from, to, subject, html, text, replyTo }), SEND_TIMEOUT_MS, "The mail server");
+        } catch (error) {
+          throw new Error(`The mailbox could not send the email: ${error instanceof Error ? error.message : String(error)}`);
+        } finally {
+          connection.close();
+        }
+      },
+    };
+  }
+
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
     return env.devFallbacksAllowed() ? consoleMailer : unconfiguredMailer;

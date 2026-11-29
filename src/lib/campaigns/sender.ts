@@ -1,10 +1,11 @@
 import "server-only";
 import { Resend } from "resend";
 import { CAMPAIGN_REPLY_TO, DEFAULT_CAMPAIGN_FROM } from "@/lib/admin/campaigns";
+import { openSmtp, smtpConfig } from "@/lib/email/smtp";
 import { env } from "@/lib/env";
 
-// Sends campaign emails through Resend's batch endpoint (up to 100 emails per request), so a whole
-// campaign to our buyer list goes out in one or two requests and fits in one Server Action.
+// Sends campaign emails through the info@ mailbox over SMTP when SMTP_PASSWORD is set (one connection,
+// one email after another), otherwise through Resend's batch endpoint (up to 100 emails per request).
 
 export type CampaignEmail = {
   to: string;
@@ -22,11 +23,51 @@ const BATCH_SIZE = 100;
 const BATCH_TIMEOUT_MS = 25_000;
 
 export const NOT_CONFIGURED_MESSAGE =
-  "Email sending is not set up yet: RESEND_API_KEY is missing on Vercel. Add it (and verify terratechbharat.com in Resend), then send again.";
+  "Email sending is not set up yet: add SMTP_PASSWORD (the info@terratechbharat.com mailbox password) on Vercel, redeploy, then send again.";
 
-/** Whether campaign emails can really be sent here (a Resend key, or the local log-only fallback). */
+/** Whether campaign emails can really be sent here (a mailbox password, a Resend key, or the local log-only fallback). */
 export function campaignSendingReady(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim()) || env.devFallbacksAllowed();
+  return smtpConfig() !== null || Boolean(process.env.RESEND_API_KEY?.trim()) || env.devFallbacksAllowed();
+}
+
+/** Stops a hung SMTP run before the Server Action's 60 seconds run out; the rest are reported as not sent. */
+const SMTP_RUN_BUDGET_MS = 45_000;
+
+async function sendOverSmtp(emails: readonly CampaignEmail[]): Promise<SendOutcome[]> {
+  const config = smtpConfig();
+  if (!config) return [];
+  const smtp = openSmtp(config);
+  const from = campaignFrom();
+  const started = Date.now();
+  const outcomes: SendOutcome[] = [];
+  try {
+    for (const email of emails) {
+      if (Date.now() - started > SMTP_RUN_BUDGET_MS) {
+        outcomes.push({ ok: false, error: "Not sent: time ran out. Send again to reach the rest." });
+        continue;
+      }
+      try {
+        const id = await smtp.send({
+          from,
+          to: email.to,
+          replyTo: CAMPAIGN_REPLY_TO,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          headers: {
+            "List-Unsubscribe": `<${email.oneClickUnsubscribeUrl}>, <mailto:${CAMPAIGN_REPLY_TO}?subject=Unsubscribe>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        });
+        outcomes.push({ ok: true, id });
+      } catch (error) {
+        outcomes.push({ ok: false, error: error instanceof Error ? error.message : "Sending failed" });
+      }
+    }
+  } finally {
+    smtp.close();
+  }
+  return outcomes;
 }
 
 /** The From line of campaign emails: CAMPAIGN_FROM, or Akshay at info@terratechbharat.com. */
@@ -48,10 +89,11 @@ async function withTimeout<T>(work: PromiseLike<T>, ms: number): Promise<T> {
 
 /**
  * Sends the emails and reports each one. Never throws for a refused email: the outcome says why.
- * Without a Resend key it refuses everything, except in local runs with ALLOW_DEV_FALLBACKS,
+ * Uses the mailbox over SMTP when SMTP_PASSWORD is set, else Resend. Without either it refuses everything, except in local runs with ALLOW_DEV_FALLBACKS,
  * where it logs each email and counts it as sent.
  */
 export async function sendCampaignEmails(emails: readonly CampaignEmail[]): Promise<SendOutcome[]> {
+  if (smtpConfig()) return sendOverSmtp(emails);
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
     if (!env.devFallbacksAllowed()) return emails.map(() => ({ ok: false, error: NOT_CONFIGURED_MESSAGE }));
