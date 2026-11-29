@@ -12,31 +12,63 @@ vi.mock("next/navigation", () => ({
 }));
 
 const cookieJar = { set: vi.fn() };
-vi.mock("next/headers", () => ({ cookies: async () => cookieJar }));
+vi.mock("next/headers", () => ({
+  cookies: async () => cookieJar,
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }),
+}));
 vi.mock("@/lib/supabase/config", () => ({ supabaseCookieOptions: () => ({ secure: true }) }));
 
 const getServerClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ getServerClient: () => getServerClient() }));
 
-const { signIn, signOut } = await import("@/app/admin/actions");
+// The rate limits and the code store live in the database; the db tests cover them.
+const hitRateLimits = vi.fn<(checks: unknown) => Promise<boolean>>(async () => true);
+vi.mock("@/lib/admin/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/rate-limit")>()),
+  hitRateLimits: (checks: unknown) => hitRateLimits(checks),
+}));
+const sendLoginCode = vi.fn<(...args: unknown[]) => Promise<{ ok: true; maskedTo: string }>>(async () => ({ ok: true, maskedTo: "ak••••@example.com" }));
+const checkLoginCode = vi.fn<(...args: unknown[]) => Promise<string>>(async () => "ok");
+const forgetVerifiedSession = vi.fn<(sessionId: string | null) => Promise<undefined>>(async () => undefined);
+vi.mock("@/lib/admin/login-code", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/login-code")>()),
+  sendLoginCode: (...args: unknown[]) => sendLoginCode(...args),
+  checkLoginCode: (...args: unknown[]) => checkLoginCode(...args),
+  forgetVerifiedSession: (sessionId: string | null) => forgetVerifiedSession(sessionId),
+}));
+
+const { resendLoginCode, signIn, signOut, verifyLoginCode } = await import("@/app/admin/actions");
+
+const SESSION_ID = "6a1f9a52-1111-4a8b-9c1d-0123456789ab";
+/** An access token (not signed: only its payload is read) carrying the session id. */
+const ACCESS_TOKEN = `x.${Buffer.from(JSON.stringify({ sub: "user-1", session_id: SESSION_ID })).toString("base64url")}.y`;
 
 type AuthFailure = { name: string; status?: number; message: string };
 
 function fakeSupabase(options: {
   signInError?: AuthFailure;
-  user?: { id: string };
+  user?: { id: string; email?: string } | null;
   isAdmin?: boolean;
+  /** Whether the account is in the admins table (defaults to isAdmin). */
+  isAdminAccount?: boolean;
   rpcError?: { message: string };
 }) {
-  const { signInError, user = { id: "user-1" }, isAdmin = true, rpcError } = options;
+  const { signInError, user = { id: "user-1", email: "owner@example.com" }, isAdmin = true, rpcError } = options;
+  const isAdminAccount = options.isAdminAccount ?? isAdmin;
+  const session = { access_token: ACCESS_TOKEN };
   const supabase = {
     auth: {
       signInWithPassword: vi.fn(async () =>
-        signInError ? { data: { user: null }, error: signInError } : { data: { user }, error: null },
+        signInError ? { data: { user: null, session: null }, error: signInError } : { data: { user, session }, error: null },
       ),
+      getUser: vi.fn(async () => ({ data: { user }, error: null })),
+      getSession: vi.fn(async () => ({ data: { session: user ? session : null }, error: null })),
       signOut: vi.fn(async () => ({ error: null })),
     },
-    rpc: vi.fn(async () => ({ data: rpcError ? null : isAdmin, error: rpcError ?? null })),
+    rpc: vi.fn(async (name: string) => ({
+      data: rpcError ? null : name === "is_admin_account" ? isAdminAccount : isAdmin,
+      error: rpcError ?? null,
+    })),
   };
   getServerClient.mockResolvedValue(supabase);
   return supabase;
@@ -53,6 +85,10 @@ const WRONG = { error: "Incorrect email or password" };
 beforeEach(() => {
   getServerClient.mockReset();
   cookieJar.set.mockReset();
+  hitRateLimits.mockReset().mockResolvedValue(true);
+  sendLoginCode.mockReset().mockResolvedValue({ ok: true, maskedTo: "ak••••@example.com" });
+  checkLoginCode.mockReset().mockResolvedValue("ok");
+  forgetVerifiedSession.mockReset();
 });
 
 describe("signIn", () => {
@@ -131,11 +167,102 @@ describe("signIn", () => {
   });
 });
 
+describe("signIn with sign-in codes on", () => {
+  it("emails a code and opens the code page when the password is right", async () => {
+    const supabase = fakeSupabase({ isAdmin: false, isAdminAccount: true });
+
+    await expect(signIn(null, form({ email: "owner@example.com", password: "secret-password" }))).rejects.toThrow(
+      "REDIRECT /admin/login/verify?sent=1",
+    );
+    expect(sendLoginCode).toHaveBeenCalledWith("user-1", SESSION_ID, "owner@example.com");
+    // The session stays: it is needed to type the code in.
+    expect(supabase.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("still opens the code page, with the reason, when the code cannot be emailed", async () => {
+    fakeSupabase({ isAdmin: false, isAdminAccount: true });
+    sendLoginCode.mockResolvedValue({ ok: false, error: "mail down" } as never);
+
+    await expect(signIn(null, form({ email: "owner@example.com", password: "secret-password" }))).rejects.toThrow(
+      "REDIRECT /admin/login/verify?error=send",
+    );
+  });
+
+  it("refuses without asking Supabase once the attempts from this network or for this email are used up", async () => {
+    const supabase = fakeSupabase({});
+    hitRateLimits.mockResolvedValue(false);
+
+    await expect(signIn(null, form({ email: "Owner@Example.com", password: "x" }))).resolves.toEqual({
+      error: "Too many sign-in attempts. Please wait a few minutes and try again.",
+    });
+    expect(supabase.auth.signInWithPassword).not.toHaveBeenCalled();
+    const keys = (hitRateLimits.mock.calls[0]?.[0] as [string, unknown][]).map(([key]) => key);
+    expect(keys).toEqual([expect.stringMatching(/^login-ip:[0-9a-f]{64}$/), "login-email:owner@example.com"]);
+  });
+});
+
+describe("verifyLoginCode", () => {
+  it("opens the dashboard when the code is right, and starts the idle clock", async () => {
+    fakeSupabase({ isAdmin: false, isAdminAccount: true });
+
+    await expect(verifyLoginCode(null, form({ code: "123 456" }))).rejects.toThrow("REDIRECT /admin");
+    expect(checkLoginCode).toHaveBeenCalledWith("user-1", SESSION_ID, "123456");
+    expect(cookieJar.set).toHaveBeenCalledWith("tt-admin-last-active", expect.any(String), expect.anything());
+  });
+
+  it("explains a wrong, used-up or expired code", async () => {
+    fakeSupabase({ isAdmin: false, isAdminAccount: true });
+    checkLoginCode.mockResolvedValue("wrong");
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).resolves.toEqual({ error: expect.stringMatching(/not right/) });
+    checkLoginCode.mockResolvedValue("too_many");
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).resolves.toEqual({ error: expect.stringMatching(/Too many wrong codes/) });
+    checkLoginCode.mockResolvedValue("expired");
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).resolves.toEqual({ error: expect.stringMatching(/expired/) });
+  });
+
+  it("does not check a code that is not 6 digits, or once the tries are used up", async () => {
+    fakeSupabase({ isAdmin: false, isAdminAccount: true });
+    await expect(verifyLoginCode(null, form({ code: "12345" }))).resolves.toEqual({ error: "Type the 6-digit code from the email." });
+    hitRateLimits.mockResolvedValue(false);
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).resolves.toEqual({ error: expect.stringMatching(/Too many tries/) });
+    expect(checkLoginCode).not.toHaveBeenCalled();
+  });
+
+  it("sends away anyone who is not waiting for a code", async () => {
+    fakeSupabase({ user: null });
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).rejects.toThrow("REDIRECT /admin/login");
+
+    fakeSupabase({ isAdmin: true });
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).rejects.toThrow("REDIRECT /admin");
+
+    const supabase = fakeSupabase({ isAdmin: false, isAdminAccount: false });
+    await expect(verifyLoginCode(null, form({ code: "123456" }))).rejects.toThrow("REDIRECT /admin/login?error=not-admin");
+    expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
+    expect(checkLoginCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("resendLoginCode", () => {
+  it("emails a new code and says where", async () => {
+    fakeSupabase({ isAdmin: false, isAdminAccount: true });
+    await expect(resendLoginCode()).resolves.toEqual({ notice: "A new code was emailed to ak••••@example.com." });
+    expect(sendLoginCode).toHaveBeenCalledWith("user-1", SESSION_ID, "owner@example.com");
+  });
+
+  it("stops after too many codes", async () => {
+    fakeSupabase({ isAdmin: false, isAdminAccount: true });
+    hitRateLimits.mockResolvedValue(false);
+    await expect(resendLoginCode()).resolves.toEqual({ error: expect.stringMatching(/Too many tries/) });
+    expect(sendLoginCode).not.toHaveBeenCalled();
+  });
+});
+
 describe("signOut", () => {
-  it("ends the session and returns to the login page", async () => {
+  it("ends the session, forgets that it typed its code, and returns to the login page", async () => {
     const supabase = fakeSupabase({});
 
     await expect(signOut()).rejects.toThrow("REDIRECT /admin/login");
     expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
+    expect(forgetVerifiedSession).toHaveBeenCalledWith(SESSION_ID);
   });
 });

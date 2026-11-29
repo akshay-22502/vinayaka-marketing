@@ -31,9 +31,9 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
   const inserted = await db
     .from("wholesale_buyers")
     .insert([
-      { company: company("emailed"), country: "IN", email: "buyer@example.com", contact_person: "Ram Kumar (CEO)" },
+      { company: company("emailed"), country: "IN", email: `buyer-${RUN}@example.com`, contact_person: "Ram Kumar (CEO)" },
       { company: company("no email"), country: "IN", email: "", contact_person: "" },
-      { company: company("uae"), country: "AE", email: "uae@example.com", contact_person: "" },
+      { company: company("uae"), country: "AE", email: `uae-${RUN}@example.com`, contact_person: "" },
     ])
     .select("id, company, unsubscribe_token");
   expect(inserted.error).toBeNull();
@@ -41,7 +41,7 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
 
   await page.goto("/admin/campaigns/new");
   await page.getByLabel("Campaign name").fill(company("intro"));
-  await page.getByLabel("Country").selectOption({ label: "India only" });
+  await page.getByLabel("Country").selectOption({ value: "IN" });
   await page.getByRole("button", { name: "Save campaign" }).click();
   await expect(page.getByRole("heading", { level: 1, name: company("intro") })).toBeVisible();
 
@@ -104,7 +104,7 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   const db = service();
   const inserted = await db
     .from("wholesale_buyers")
-    .insert({ company: company("single"), country: "AE", email: "single@example.com", contact_person: "Sara Ali" })
+    .insert({ company: company("single"), country: "AE", email: `single-${RUN}@example.com`, contact_person: "Sara Ali" })
     .select("id")
     .single();
   expect(inserted.error).toBeNull();
@@ -117,7 +117,7 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Sara,")).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await page.getByRole("button", { name: "Send to single@example.com" }).click();
+  await page.getByRole("button", { name: `Send to single-${RUN}@example.com` }).click();
   await page.getByRole("button", { name: "Yes, send now" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
 
@@ -125,4 +125,14 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   expect(buyer.data?.status).toBe("contacted");
   const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
   expect(notes.data?.[0]?.body).toContain('Emailed template "Personal letter"');
+
+  // One email a day: a second send to the same buyer is refused.
+  await page.goto(`/admin/buyers/${id}`);
+  await page.getByRole("link", { name: "Send a template email" }).click();
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await page.getByRole("button", { name: `Send to single-${RUN}@example.com` }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "already had an email from us in the last 24 hours" })).toBeVisible();
+  const after = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
+  expect(after.data).toHaveLength(notes.data!.length);
 });

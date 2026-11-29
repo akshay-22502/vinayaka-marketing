@@ -114,6 +114,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const justSent = typeof query.sent === "string" && /^\d{1,5}$/.test(query.sent) ? Number(query.sent) : null;
   const justFailed = typeof query.failed === "string" && /^\d{1,5}$/.test(query.failed) ? Number(query.failed) : 0;
+  const justSkipped = typeof query.skipped === "string" && /^\d{1,5}$/.test(query.skipped) ? Number(query.skipped) : 0;
 
   return (
     <>
@@ -143,6 +144,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         <div role="status" className="mt-4 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900">
           <p className="font-semibold">
             Sent to {justSent} {justSent === 1 ? "buyer" : "buyers"}.{justFailed > 0 ? ` ${justFailed} failed; see below why.` : ""}
+            {justSkipped > 0 ? ` ${justSkipped} skipped because they had an email from us in the last 24 hours.` : ""}
           </p>
           <p className="mt-1 text-sm">Each buyer got a dated note, and buyers who were Not contacted are now Contacted.</p>
         </div>
@@ -152,10 +154,11 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         <h2 id="audience-heading" className="text-lg font-semibold text-navy">
           Who it goes to
         </h2>
-        <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[
             ["Ready to email", audience.ready.length],
             ["Already emailed", audience.alreadySent.length],
+            ["Emailed in last 24 h", audience.emailedToday.length],
             ["No email address", audience.noEmail.length],
             ["Unsubscribed", audience.optedOut.length],
           ].map(([label, value]) => (

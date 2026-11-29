@@ -8,12 +8,16 @@ import { resolveLoginState } from "@/lib/admin/login-state";
 function fakeSupabase(options: {
   user?: { id: string } | null;
   isAdmin?: boolean;
+  isAdminAccount?: boolean;
   rpcError?: { message: string } | null;
 }): SupabaseClient {
-  const { user = null, isAdmin = false, rpcError = null } = options;
+  const { user = null, isAdmin = false, isAdminAccount = false, rpcError = null } = options;
   return {
     auth: { getUser: vi.fn(async () => ({ data: { user }, error: null })) },
-    rpc: vi.fn(async () => ({ data: rpcError ? null : isAdmin, error: rpcError })),
+    rpc: vi.fn(async (name: string) => ({
+      data: rpcError ? null : name === "is_admin_account" ? isAdminAccount : isAdmin,
+      error: rpcError,
+    })),
   } as unknown as SupabaseClient;
 }
 
@@ -27,6 +31,11 @@ describe("resolveLoginState", () => {
   it("sends a signed-in admin to the dashboard", async () => {
     const supabase = fakeSupabase({ user: { id: "admin-1" }, isAdmin: true });
     await expect(resolveLoginState(supabase, undefined)).resolves.toEqual({ redirectTo: "/admin", error: undefined });
+  });
+
+  it("sends an admin who still has to type the emailed code to the code page", async () => {
+    const supabase = fakeSupabase({ user: { id: "admin-1" }, isAdmin: false, isAdminAccount: true });
+    await expect(resolveLoginState(supabase, undefined)).resolves.toEqual({ redirectTo: "/admin/login/verify", error: undefined });
   });
 
   it("shows the form to a signed-in user who is not an admin", async () => {

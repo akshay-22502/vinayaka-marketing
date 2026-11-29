@@ -6,6 +6,7 @@ import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib
 import {
   AUDIENCE_COLUMNS,
   CAMPAIGN_REPLY_TO,
+  DAILY_LIMIT_MESSAGE,
   SAMPLE_MERGE_VALUES,
   campaignFormInput,
   campaignSchema,
@@ -18,9 +19,11 @@ import {
   type AudienceBuyer,
 } from "@/lib/admin/campaigns";
 import { dbFailure } from "@/lib/admin/crud";
+import { hitRateLimit, LIMITS, RATE_LIMITED_MESSAGE } from "@/lib/admin/rate-limit";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN, parseForm, parseInput } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow, type TemplateRow } from "@/lib/campaigns/audience";
+import { claimDailyEmails, finishDailyEmails } from "@/lib/campaigns/daily-limit";
 import { addUtmTags, campaignTag } from "@/lib/campaigns/tracking";
 import { NOT_CONFIGURED_MESSAGE, campaignSendingReady, sendCampaignEmails, type CampaignEmail } from "@/lib/campaigns/sender";
 import { env } from "@/lib/env";
@@ -73,9 +76,10 @@ export async function deleteTemplate(id: string): Promise<ActionResult> {
 
 /** Sends one copy of a template, filled with example values, to our own inbox. */
 export async function sendTestEmail(templateId: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin();
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: BAD_TEMPLATE_MESSAGE });
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
+  if (!(await hitRateLimit(`test-email:${userId}`, LIMITS.testEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
 
   const loaded = await supabase.from("email_templates").select("id, subject, html").eq("id", templateId).maybeSingle();
   if (loaded.error) return dbFailure(loaded.error);
@@ -130,19 +134,22 @@ export async function deleteCampaign(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-export type SendResult = { ok: true; sent: number; failed: number } | { ok: false; errors: Record<string, string> };
+export type SendResult = { ok: true; sent: number; failed: number; skipped: number } | { ok: false; errors: Record<string, string> };
 
 /**
  * Sends a campaign with the chosen template to every matching buyer who has an email address,
- * has not opted out and has not had this campaign yet. Each email is filled in for its buyer.
+ * has not opted out, has not had this campaign yet and has not had any email from us in the last
+ * 24 hours (claimed in the database first, so a second send cannot reach them twice in a day).
+ * Each email is filled in for its buyer.
  * Then it records who got it, adds a dated note to each buyer (moving "Not contacted" buyers to
  * "Contacted"), and keeps a copy of the subject and HTML on the campaign.
  */
 export async function sendCampaign(campaignId: unknown, templateId: unknown): Promise<SendResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin();
   if (typeof campaignId !== "string" || !UUID_PATTERN.test(campaignId)) return failure({ [FORM_ERROR]: BAD_CAMPAIGN_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
+  if (!(await hitRateLimit(`campaign-send:${userId}`, LIMITS.campaignSendsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
 
   const templateResult = await supabase.from("email_templates").select("id, name, subject, html").eq("id", templateId).maybeSingle();
   if (templateResult.error) return dbFailure(templateResult.error);
@@ -167,13 +174,26 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
 
   try {
     const audience = await loadAudience(supabase, campaign);
-    if (audience.ready.length === 0) {
+    // One email a day: claim the buyers in the database; anyone emailed in the last 24 hours
+    // (perhaps by a send that started a moment ago) is left out.
+    const claims = await claimDailyEmails(
+      audience.ready.map((buyer) => ({ buyerId: buyer.id, email: firstEmail(buyer.email) as string })),
+      `Campaign: ${campaign.name}`,
+    );
+    const ready = audience.ready.filter((buyer) => claims.has(buyer.id));
+    const skipped = audience.ready.length - ready.length;
+    if (ready.length === 0) {
       await supabase.from("email_campaigns").update({ status: previousStatus, sending_started_at: null }).eq("id", campaign.id);
-      return failure({ [FORM_ERROR]: "No buyers to send to: every matching buyer has had it, opted out or has no email address." });
+      return failure({
+        [FORM_ERROR]:
+          audience.ready.length > 0
+            ? "No buyers to send to: every matching buyer already had an email from us in the last 24 hours. Try again tomorrow."
+            : "No buyers to send to: every matching buyer has had it, opted out or has no email address.",
+      });
     }
 
     const siteUrl = env.NEXT_PUBLIC_SITE_URL;
-    const emails: CampaignEmail[] = audience.ready.map((buyer) => {
+    const emails: CampaignEmail[] = ready.map((buyer) => {
       const values = mergeValuesFor(buyer, siteUrl);
       const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(campaign.name));
       return {
@@ -187,8 +207,12 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
 
     const outcomes = await sendCampaignEmails(emails);
     const now = new Date().toISOString();
+    await finishDailyEmails(
+      ready.filter((_, index) => outcomes[index]?.ok).map((buyer) => claims.get(buyer.id) as string),
+      ready.filter((_, index) => !outcomes[index]?.ok).map((buyer) => claims.get(buyer.id) as string),
+    );
 
-    const recipients = audience.ready.map((buyer, index) => {
+    const recipients = ready.map((buyer, index) => {
       const outcome = outcomes[index] ?? { ok: false as const, error: "Not sent" };
       return {
         campaign_id: campaign.id,
@@ -204,7 +228,7 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
     const saved = await supabase.from("email_campaign_recipients").upsert(recipients, { onConflict: "campaign_id,buyer_id" });
     if (saved.error) console.error("Could not record campaign recipients", saved.error);
 
-    const sentBuyers = audience.ready.filter((_, index) => outcomes[index]?.ok);
+    const sentBuyers = ready.filter((_, index) => outcomes[index]?.ok);
     if (sentBuyers.length > 0) {
       const notes = sentBuyers.map((buyer) => ({
         buyer_id: buyer.id,
@@ -227,7 +251,7 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
 
     refresh();
     revalidatePath("/admin/buyers", "layout");
-    return { ok: true, sent: sentBuyers.length, failed: recipients.length - sentBuyers.length };
+    return { ok: true, sent: sentBuyers.length, failed: recipients.length - sentBuyers.length, skipped };
   } catch (error) {
     await supabase.from("email_campaigns").update({ status: previousStatus, sending_started_at: null }).eq("id", campaign.id);
     console.error("Campaign send failed", error);
@@ -241,13 +265,15 @@ const BAD_BUYER_MESSAGE = "This buyer could not be found. Reload the page and tr
 
 /**
  * Sends a template to one buyer, filled in for them, from the buyer's page. Adds a dated note to the
- * buyer (moving "Not contacted" to "Contacted"). Refuses buyers who unsubscribed or have no email.
+ * buyer (moving "Not contacted" to "Contacted"). Refuses buyers who unsubscribed, have no email, or
+ * had an email from us in the last 24 hours.
  */
 export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin();
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
+  if (!(await hitRateLimit(`buyer-email:${userId}`, LIMITS.buyerEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
 
   const [buyerResult, templateResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).eq("id", buyerId).maybeSingle(),
@@ -264,6 +290,15 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown)
   const to = firstEmail(buyer.email);
   if (!to) return failure({ [FORM_ERROR]: "This buyer has no valid email address. Add one in the details below." });
 
+  let claimId: string | undefined;
+  try {
+    claimId = (await claimDailyEmails([{ buyerId: buyer.id, email: to }], `Template: ${template.name}`)).get(buyer.id);
+  } catch (error) {
+    console.error("Could not check the one-email-a-day limit", error);
+    return failure({ [FORM_ERROR]: "We could not check today's emails to this buyer, so nothing was sent. Please try again." });
+  }
+  if (!claimId) return failure({ [FORM_ERROR]: DAILY_LIMIT_MESSAGE });
+
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   const values = mergeValuesFor(buyer, siteUrl);
   const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(template.name));
@@ -276,6 +311,7 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown)
       oneClickUnsubscribeUrl: oneClickUnsubscribeUrl(siteUrl, buyer.unsubscribe_token),
     },
   ]);
+  await finishDailyEmails(outcome?.ok ? [claimId] : [], outcome?.ok ? [] : [claimId]);
   if (!outcome?.ok) return failure({ [FORM_ERROR]: `The email was not sent. ${outcome?.error ?? ""}`.trim() });
 
   const noted = await supabase.from("wholesale_buyer_notes").insert({

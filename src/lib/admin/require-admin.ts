@@ -10,6 +10,8 @@ import { getServerClient } from "@/lib/supabase/server";
 export const LOGIN_PATH = "/admin/login";
 /** Where a signed-in user who is not an admin is sent (the login page explains why). */
 export const NOT_ADMIN_PATH = "/admin/login?error=not-admin";
+/** Where an admin account whose session has not typed its emailed sign-in code yet is sent. */
+export const VERIFY_PATH = "/admin/login/verify";
 
 /**
  * Whether the user behind this client is an admin, according to the database
@@ -23,6 +25,17 @@ export async function isAdmin(supabase: SupabaseClient): Promise<boolean> {
 }
 
 /**
+ * Whether the user's account is in the admins table, whether or not this session has typed its
+ * sign-in code (`is_admin()` needs both). Tells "needs the code" apart from "not an admin".
+ * Throws when the check cannot be made.
+ */
+export async function isAdminAccount(supabase: SupabaseClient): Promise<boolean> {
+  const { data, error } = await supabase.rpc("is_admin_account");
+  if (error) throw new Error(`Could not check admin access: ${error.message}`);
+  return data === true;
+}
+
+/**
  * Gate for everything under /admin except the login page. Call it first in every
  * protected page, layout and Server Action. A layout alone is not enough: Next does
  * not render a layout again when you move between its pages, and Server Actions are
@@ -30,6 +43,8 @@ export async function isAdmin(supabase: SupabaseClient): Promise<boolean> {
  *
  *  - No valid session: redirects to the login page (with a note when the middleware has just
  *    signed the admin out after an hour without activity).
+ *  - An admin account whose session has not typed the emailed sign-in code yet: redirects to
+ *    the code page (the session stays, so the code can be typed in).
  *  - A session that is not an admin: signs it out, then redirects to the login page
  *    with `?error=not-admin`.
  *  - An admin: returns their id and a Supabase client that carries their session,
@@ -49,6 +64,7 @@ export const requireAdmin = cache(async (): Promise<{ userId: string; supabase: 
   }
 
   if (!(await isAdmin(supabase))) {
+    if (await isAdminAccount(supabase)) redirect(VERIFY_PATH);
     // In a Server Component the cookies cannot be cleared, but this ends the session on
     // the server, so the leftover cookie is useless. Actions clear the cookies as well.
     await supabase.auth.signOut();

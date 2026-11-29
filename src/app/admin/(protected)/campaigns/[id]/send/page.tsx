@@ -72,7 +72,8 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
 
       {audience.ready.length === 0 ? (
         <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
-          No buyers to send to: every matching buyer has had this campaign, unsubscribed or has no email address.
+          No buyers to send to: every matching buyer has had this campaign, had another email from us in the last 24 hours,
+          unsubscribed or has no email address.
         </p>
       ) : (
         <>
