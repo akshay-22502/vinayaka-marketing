@@ -9,6 +9,7 @@ import {
   distinctCities,
   newBuyerSchema,
   parseBuyerFilters,
+  sentCampaignsByBuyer,
   websiteHref,
 } from "@/lib/admin/buyers";
 import { parseForm, parseInput } from "@/lib/admin/schemas";
@@ -54,6 +55,25 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
+describe("sentCampaignsByBuyer", () => {
+  it("groups sent campaigns per buyer, newest first, once each", () => {
+    const names = new Map([["c1", "1. Intro"], ["c2", "2. Grade guide"]]);
+    const result = sentCampaignsByBuyer(
+      [
+        { buyer_id: "b1", campaign_id: "c1", sent_at: "2026-11-29T10:00:00Z" },
+        { buyer_id: "b1", campaign_id: "c2", sent_at: "2026-12-02T10:00:00Z" },
+        { buyer_id: "b1", campaign_id: "c1", sent_at: "2026-11-29T10:00:00Z" },
+        { buyer_id: "b2", campaign_id: "gone", sent_at: null },
+        { buyer_id: null, campaign_id: "c1", sent_at: null },
+      ],
+      names,
+    );
+    expect(result.get("b1")?.map((s) => s.name)).toEqual(["2. Grade guide", "1. Intro"]);
+    expect(result.get("b2")?.[0].name).toBe("Deleted campaign");
+    expect(result.size).toBe(2);
+  });
+});
+
 describe("parseBuyerFilters and buyersHref", () => {
   it("reads known values and ignores the rest", () => {
     expect(parseBuyerFilters({ country: "AE", city: " Dubai ", status: "in_discussion", q: "  dutco ", page: "2" })).toEqual({
@@ -61,6 +81,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       city: "Dubai",
       status: "in_discussion",
       q: "dutco",
+      campaign: "",
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -68,9 +89,14 @@ describe("parseBuyerFilters and buyersHref", () => {
       city: "",
       status: null,
       q: "",
+      campaign: "",
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);
+    expect(parseBuyerFilters({ campaign: "none" }).campaign).toBe("none");
+    expect(parseBuyerFilters({ campaign: "any" }).campaign).toBe("any");
+    expect(parseBuyerFilters({ campaign: "11111111-1111-4111-8111-11111111111A" }).campaign).toBe("11111111-1111-4111-8111-11111111111a");
+    expect(parseBuyerFilters({ campaign: "x'); drop" }).campaign).toBe("");
   });
 
   it("writes only the filters that are set", () => {
@@ -81,6 +107,7 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(buyersHref({ country: null, page: 1 })).toBe("/admin/buyers");
     expect(buyersHref({ country: "IN", city: "Jaipur", q: "infra" })).toBe("/admin/buyers?country=IN&city=Jaipur&q=infra");
     expect(buyersHref({ city: "" })).toBe("/admin/buyers");
+    expect(buyersHref({ campaign: "none", country: "NG" })).toBe("/admin/buyers?country=NG&campaign=none");
   });
 
   it("lists each city once, A to Z, without blanks", () => {

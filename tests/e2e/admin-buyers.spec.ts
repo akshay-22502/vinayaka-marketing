@@ -154,3 +154,53 @@ test("the list searches as you type and filters by a city of the chosen country"
   await expect(page.getByLabel("City")).toHaveValue("");
   await expect(rowOf(page, dubai)).toContainText(`Deira, Dubai ${RUN}, Dubai`);
 });
+
+test("the list shows which campaigns a buyer was sent and filters by them", async ({ page }) => {
+  const db = service();
+  const got = company("got intro");
+  const never = company("never emailed");
+  const buyers = await db
+    .from("wholesale_buyers")
+    .insert([
+      { company: got, country: "NG", city: "Abuja", state: "FCT", email: "got@example.com" },
+      { company: never, country: "NG", city: "Lagos", state: "Lagos", email: "never@example.com" },
+    ])
+    .select("id, company");
+  expect(buyers.error).toBeNull();
+  const gotId = buyers.data!.find((row) => row.company === got)!.id;
+
+  const campaignName = `E2E intro ${RUN}`;
+  const campaign = await db
+    .from("email_campaigns")
+    .insert({ name: campaignName, buyer_statuses: ["not_contacted"], status: "sent", last_sent_at: new Date().toISOString() })
+    .select("id")
+    .single();
+  expect(campaign.error).toBeNull();
+  try {
+    const recipient = await db
+      .from("email_campaign_recipients")
+      .insert({ campaign_id: campaign.data!.id, buyer_id: gotId, email: "got@example.com", company: got, status: "sent", sent_at: new Date().toISOString() });
+    expect(recipient.error).toBeNull();
+
+    await page.goto("/admin/buyers?country=NG");
+    await expect(rowOf(page, got)).toContainText(`Emailed: ${campaignName}`);
+    await expect(rowOf(page, never)).not.toContainText("Emailed:");
+
+    await page.getByRole("link", { name: `Got ${campaignName}` }).click();
+    await expect(page).toHaveURL(new RegExp(`campaign=${campaign.data!.id}`));
+    await expect(rowLink(page, got)).toBeVisible();
+    await expect(rowLink(page, never)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "No campaign yet" }).click();
+    await expect(rowLink(page, never)).toBeVisible();
+    await expect(rowLink(page, got)).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+
+    await rowLink(page, never).click();
+    await expect(page.getByRole("region", { name: "Campaign emails" })).toContainText("No campaign emails sent yet.");
+    await page.goto(`/admin/buyers/${gotId}`);
+    await expect(page.getByRole("region", { name: "Campaign emails" }).getByRole("link", { name: campaignName })).toBeVisible();
+  } finally {
+    await db.from("email_campaigns").delete().eq("id", campaign.data!.id);
+  }
+});

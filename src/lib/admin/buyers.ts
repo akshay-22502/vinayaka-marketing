@@ -47,8 +47,21 @@ export type BuyerFilters = {
   status: BuyerStatus | null;
   /** Part of a company name, or "" for no search. */
   q: string;
+  /**
+   * Which campaign emails a buyer has had: "" for any buyer, "none" for buyers never emailed by a
+   * campaign, "any" for buyers sent at least one, or a campaign id for buyers sent that campaign.
+   */
+  campaign: string;
   page: number;
 };
+
+const CAMPAIGN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function campaignFilter(value: string | undefined): string {
+  const text = (value ?? "").trim();
+  if (text === "none" || text === "any") return text;
+  return CAMPAIGN_ID_PATTERN.test(text) ? text.toLowerCase() : "";
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -71,6 +84,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     city: (firstValue(params.city) ?? "").trim().slice(0, CITY_MAX),
     status: oneOf(BUYER_STATUSES, firstValue(params.status)),
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
+    campaign: campaignFilter(firstValue(params.campaign)),
     page: page >= 1 ? page : 1,
   };
 }
@@ -82,9 +96,34 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.city) query.set("city", filters.city);
   if (filters.status) query.set("status", filters.status);
   if (filters.q) query.set("q", filters.q);
+  if (filters.campaign) query.set("campaign", filters.campaign);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";
+}
+
+/** A campaign email a buyer was sent, for the list and the buyer page. */
+export type SentCampaign = { campaign_id: string; name: string; sent_at: string | null };
+
+/**
+ * Each buyer's sent campaign emails, newest first, from the recipients log joined to campaign
+ * names. Campaigns no longer in the list show as "Deleted campaign".
+ */
+export function sentCampaignsByBuyer(
+  recipients: readonly { buyer_id: string | null; campaign_id: string; sent_at: string | null }[],
+  names: ReadonlyMap<string, string>,
+): Map<string, SentCampaign[]> {
+  const byBuyer = new Map<string, SentCampaign[]>();
+  for (const row of recipients) {
+    if (!row.buyer_id) continue;
+    const list = byBuyer.get(row.buyer_id) ?? [];
+    if (!list.some((sent) => sent.campaign_id === row.campaign_id)) {
+      list.push({ campaign_id: row.campaign_id, name: names.get(row.campaign_id) ?? "Deleted campaign", sent_at: row.sent_at });
+    }
+    byBuyer.set(row.buyer_id, list);
+  }
+  for (const list of byBuyer.values()) list.sort((a, b) => (b.sent_at ?? "").localeCompare(a.sent_at ?? ""));
+  return byBuyer;
 }
 
 /**
