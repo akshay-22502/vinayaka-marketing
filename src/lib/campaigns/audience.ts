@@ -1,11 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AUDIENCE_COLUMNS, splitAudience, type Audience, type AudienceBuyer } from "@/lib/admin/campaigns";
+import { AUDIENCE_COLUMNS, campaignBuyerCountries, splitAudience, type CampaignCountry, type Audience, type AudienceBuyer } from "@/lib/admin/campaigns";
 
 export type CampaignRow = {
   id: string;
   name: string;
-  country: "IN" | "AE" | null;
+  country: CampaignCountry | null;
   buyer_statuses: string[];
   notes: string;
   status: "draft" | "sending" | "sent";
@@ -27,7 +27,8 @@ export type TemplateRow = { id: string; name: string; subject: string; html: str
  */
 export async function loadAudience(supabase: SupabaseClient, campaign: Pick<CampaignRow, "id" | "country" | "buyer_statuses">): Promise<Audience> {
   let query = supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).in("status", campaign.buyer_statuses).order("company").order("id");
-  if (campaign.country) query = query.eq("country", campaign.country);
+  const countries = campaignBuyerCountries(campaign.country);
+  if (countries) query = query.in("country", countries);
 
   const [buyers, sent] = await Promise.all([
     query,

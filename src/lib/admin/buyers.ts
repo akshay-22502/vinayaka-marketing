@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Country } from "@/lib/content/types";
 import { line, paragraphs } from "./schemas";
 
 // The wholesale buyers list in the admin: statuses, the list's query parameters and the form
@@ -23,7 +22,13 @@ export type BuyerPriority = (typeof BUYER_PRIORITIES)[number];
 
 export const BUYER_PRIORITY_LABELS: Record<BuyerPriority, string> = { high: "High", medium: "Medium", low: "Low" };
 
-export const BUYER_COUNTRIES = ["IN", "AE"] as const satisfies readonly Country[];
+/**
+ * The countries a buyer can be in: India, the UAE and the African road markets we sell into.
+ * The website itself (quote form, projects) still only knows India and the UAE.
+ */
+export const AFRICA_COUNTRIES = ["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"] as const;
+export const BUYER_COUNTRIES = ["IN", "AE", ...AFRICA_COUNTRIES] as const;
+export type BuyerCountry = (typeof BUYER_COUNTRIES)[number];
 
 /** The longest note (the form's maxlength and the schema's limit). */
 export const BUYER_NOTE_MAX = 5000;
@@ -36,7 +41,7 @@ const CITY_MAX = 100;
 // List filters (?country=, ?city=, ?status=, ?q=, ?page=) ----------------------------------
 
 export type BuyerFilters = {
-  country: Country | null;
+  country: BuyerCountry | null;
   /** A city exactly as stored on buyers, or "" for every city. */
   city: string;
   status: BuyerStatus | null;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   SAMPLE_MERGE_VALUES,
+  campaignBuyerCountries,
+  campaignCountryLabel,
   campaignFormInput,
   campaignSchema,
   fillMergeTags,
@@ -73,6 +75,31 @@ describe("fillMergeTags", () => {
     expect(values.first_name).toBe("Rohit");
     expect(values.country_line).toMatch(/UAE/);
     expect(values.unsubscribe_url).toBe("https://www.terratechbharat.com/unsubscribe?t=11111111-1111-4111-8111-111111111111");
+  });
+});
+
+describe("Africa buyers and campaigns", () => {
+  it("gives African buyers a shipping sentence that names their country", () => {
+    expect(mergeValuesFor(buyer({ country: "KE" }), "https://x").country_line).toBe("For projects in Kenya, we ship from India to your nearest port.");
+    expect(mergeValuesFor(buyer({ country: "ZA" }), "https://x").country_line).toMatch(/South Africa/);
+    expect(mergeValuesFor(buyer({ country: "IN" }), "https://x").country_line).toMatch(/Ahmedabad/);
+  });
+  it("maps a campaign country to the buyer countries it reaches", () => {
+    expect(campaignBuyerCountries(null)).toBeNull();
+    expect(campaignBuyerCountries("AE")).toEqual(["AE"]);
+    expect(campaignBuyerCountries("AF")).toEqual(["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"]);
+    expect(campaignCountryLabel(null)).toBe("All countries");
+    expect(campaignCountryLabel("AF")).toBe("Africa (all countries)");
+    expect(campaignCountryLabel("NG")).toBe("Nigeria");
+  });
+  it("a campaign accepts Africa and single African countries, not unknown codes", () => {
+    for (const [country, ok] of [["AF", true], ["GH", true], ["XX", false]] as const) {
+      const form = new FormData();
+      form.set("name", "Africa intro");
+      form.set("country", country);
+      form.append("buyer_statuses", "not_contacted");
+      expect(parseInput(campaignSchema, campaignFormInput(form)).ok).toBe(ok);
+    }
   });
 });
 

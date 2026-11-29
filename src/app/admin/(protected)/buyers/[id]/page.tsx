@@ -9,7 +9,9 @@ import { Field } from "@/components/admin/Field";
 import { NoteDeleteButton } from "@/components/admin/NoteDeleteButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import {
+  BUYER_COUNTRIES,
   BUYER_PRIORITIES,
+  type BuyerCountry,
   BUYER_PRIORITY_LABELS,
   BUYER_STATUSES,
   BUYER_STATUS_LABELS,
@@ -21,7 +23,6 @@ import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { telHref, whatsappHref } from "@/lib/contact";
-import type { Country } from "@/lib/content/types";
 import { countryName, formatDateTimeIst } from "@/lib/format";
 import { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer } from "../actions";
 
@@ -33,7 +34,7 @@ type Props = {
 type BuyerRow = {
   id: string;
   company: string;
-  country: Country;
+  country: BuyerCountry;
   buyer_type: string;
   interested_in: string;
   location: string;
@@ -59,8 +60,7 @@ const COLUMNS =
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
-  { value: "IN", label: "India" },
-  { value: "AE", label: "United Arab Emirates (UAE)" },
+  ...BUYER_COUNTRIES.map((value) => ({ value, label: value === "AE" ? "United Arab Emirates (UAE)" : countryName(value) })),
 ];
 const PRIORITY_OPTIONS = [{ value: "", label: "Not set" }, ...BUYER_PRIORITIES.map((value) => ({ value, label: BUYER_PRIORITY_LABELS[value] }))];
 const STATUS_OPTIONS = BUYER_STATUSES.map((value) => ({ value, label: BUYER_STATUS_LABELS[value] }));

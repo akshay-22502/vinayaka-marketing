@@ -13,11 +13,11 @@ import {
   containsPattern,
   distinctCities,
   parseBuyerFilters,
+  type BuyerCountry,
   type BuyerPriority,
 } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import type { Country } from "@/lib/content/types";
 import { countryName, formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Wholesale buyers" };
@@ -27,7 +27,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 type BuyerListRow = {
   id: string;
   company: string;
-  country: Country;
+  country: BuyerCountry;
   buyer_type: string;
   location: string;
   city: string;
@@ -121,7 +121,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     <>
       <PageHeader
         title="Wholesale buyers"
-        intro="Companies in India and the UAE that could buy in bulk, and how far each one is with you."
+        intro="Companies in India, the UAE and Africa that could buy in bulk, and how far each one is with you."
         action={
           <Link href="/admin/buyers/new" className="btn btn-primary">
             New buyer
