@@ -41,7 +41,7 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
 
   await page.goto("/admin/campaigns/new");
   await page.getByLabel("Campaign name").fill(company("intro"));
-  await page.getByLabel("Country").selectOption({ value: "IN" });
+  await page.getByLabel("Country").selectOption({ label: "India" });
   await page.getByRole("button", { name: "Save campaign" }).click();
   await expect(page.getByRole("heading", { level: 1, name: company("intro") })).toBeVisible();
 
