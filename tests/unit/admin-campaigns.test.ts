@@ -118,6 +118,17 @@ describe("splitAudience", () => {
     expect(audience.alreadySent.map((b) => b.id)).toEqual(["sent"]);
     expect(audience.optedOut.map((b) => b.id)).toEqual(["out"]);
     expect(audience.noEmail.map((b) => b.id)).toEqual(["none"]);
+    expect(audience.emailedToday).toEqual([]);
+  });
+
+  it("holds back buyers, or addresses, that had any email from us in the last 24 hours", () => {
+    const audience = splitAudience(
+      [buyer({ id: "ready", email: "a@example.com" }), buyer({ id: "today" }), buyer({ id: "same-inbox", email: "Shared@Example.com" })],
+      new Set(),
+      { buyerIds: new Set(["today"]), emails: new Set(["shared@example.com"]) },
+    );
+    expect(audience.ready.map((b) => b.id)).toEqual(["ready"]);
+    expect(audience.emailedToday.map((b) => b.id)).toEqual(["today", "same-inbox"]);
   });
 });
 

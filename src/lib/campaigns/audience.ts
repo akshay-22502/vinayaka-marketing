@@ -1,6 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AUDIENCE_COLUMNS, campaignBuyerCountries, splitAudience, type CampaignCountry, type Audience, type AudienceBuyer } from "@/lib/admin/campaigns";
+import {
+  AUDIENCE_COLUMNS,
+  campaignBuyerCountries,
+  splitAudience,
+  type Audience,
+  type AudienceBuyer,
+  type CampaignCountry,
+  type RecentlyEmailed,
+} from "@/lib/admin/campaigns";
 
 export type CampaignRow = {
   id: string;
@@ -30,13 +38,26 @@ export async function loadAudience(supabase: SupabaseClient, campaign: Pick<Camp
   const countries = campaignBuyerCountries(campaign.country);
   if (countries) query = query.in("country", countries);
 
-  const [buyers, sent] = await Promise.all([
+  const [buyers, sent, recent] = await Promise.all([
     query,
     supabase.from("email_campaign_recipients").select("buyer_id").eq("campaign_id", campaign.id).eq("status", "sent"),
+    loadRecentlyEmailed(supabase),
   ]);
   if (buyers.error) throw new Error(`Could not load the campaign's buyers: ${buyers.error.message}`);
   if (sent.error) throw new Error(`Could not load who already had this campaign: ${sent.error.message}`);
 
   const sentIds = new Set((sent.data ?? []).map((row) => row.buyer_id as string).filter(Boolean));
-  return splitAudience((buyers.data ?? []) as AudienceBuyer[], sentIds);
+  return splitAudience((buyers.data ?? []) as AudienceBuyer[], sentIds, recent);
+}
+
+/** Buyers and addresses that had an email from us in the last 24 hours (public.buyer_email_log). */
+export async function loadRecentlyEmailed(supabase: SupabaseClient): Promise<RecentlyEmailed> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase.from("buyer_email_log").select("buyer_id, email").gt("claimed_at", since);
+  if (error) throw new Error(`Could not load who was emailed today: ${error.message}`);
+  const rows = (data ?? []) as { buyer_id: string | null; email: string }[];
+  return {
+    buyerIds: new Set(rows.map((row) => row.buyer_id).filter((id): id is string => Boolean(id))),
+    emails: new Set(rows.map((row) => row.email.toLowerCase())),
+  };
 }

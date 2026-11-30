@@ -55,7 +55,7 @@ export function SendCampaignConfirm({ campaignId, templateId, count, from, actio
                   const outcome = await action(campaignId, templateId);
                   if (outcome.ok) {
                     // The campaign page says how many went out (this page has nobody left to send to).
-                    router.push(`/admin/campaigns/${campaignId}?sent=${outcome.sent}&failed=${outcome.failed}`);
+                    router.push(`/admin/campaigns/${campaignId}?sent=${outcome.sent}&failed=${outcome.failed}&skipped=${outcome.skipped}`);
                     return;
                   }
                   setResult(outcome);

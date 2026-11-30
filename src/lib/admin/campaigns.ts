@@ -144,18 +144,34 @@ export type Audience = {
   optedOut: AudienceBuyer[];
   /** Match the campaign but already had it. */
   alreadySent: AudienceBuyer[];
+  /** Had an email from us (any campaign or template) in the last 24 hours; they can get this one tomorrow. */
+  emailedToday: AudienceBuyer[];
 };
+
+/** Buyers, and email addresses (lower case), that had an email from us in the last 24 hours. */
+export type RecentlyEmailed = { buyerIds: ReadonlySet<string>; emails: ReadonlySet<string> };
+
+/** At most one email per buyer, and per address, in any 24 hours (the database enforces it too). */
+export const DAILY_LIMIT_MESSAGE =
+  "This buyer already had an email from us in the last 24 hours. To keep within one email a day, nothing was sent. Try again tomorrow.";
 
 /**
  * Splits the buyers that match a campaign (already filtered by country and status) into who gets
- * the email now and why the others don't. `sentBuyerIds` are buyers this campaign already reached.
+ * the email now and why the others don't. `sentBuyerIds` are buyers this campaign already reached;
+ * `recent` are buyers and addresses that had any email from us in the last 24 hours.
  */
-export function splitAudience(buyers: readonly AudienceBuyer[], sentBuyerIds: ReadonlySet<string>): Audience {
-  const audience: Audience = { ready: [], noEmail: [], optedOut: [], alreadySent: [] };
+export function splitAudience(
+  buyers: readonly AudienceBuyer[],
+  sentBuyerIds: ReadonlySet<string>,
+  recent: RecentlyEmailed = { buyerIds: new Set(), emails: new Set() },
+): Audience {
+  const audience: Audience = { ready: [], noEmail: [], optedOut: [], alreadySent: [], emailedToday: [] };
   for (const buyer of buyers) {
+    const email = firstEmail(buyer.email);
     if (sentBuyerIds.has(buyer.id)) audience.alreadySent.push(buyer);
     else if (buyer.email_opt_out) audience.optedOut.push(buyer);
-    else if (!firstEmail(buyer.email)) audience.noEmail.push(buyer);
+    else if (!email) audience.noEmail.push(buyer);
+    else if (recent.buyerIds.has(buyer.id) || recent.emails.has(email.toLowerCase())) audience.emailedToday.push(buyer);
     else audience.ready.push(buyer);
   }
   return audience;

@@ -390,6 +390,15 @@ From then on:
 - **You changed an environment variable and nothing changed.** Redeploy (step 8, last paragraph).
 - **You cannot sign in to the admin although the password is right.** Supabase limits sign-in attempts, and that limit is shared by all visitors Vercel serves; wait a few minutes, or raise the limit in the Supabase dashboard under **Authentication > Rate Limits**. If you forgot the password, run step 9 again for the same email to set a new one.
 - **A visitor sees "Too many requests" on the quote form.** The limit is 5 quote requests per hour from one address.
+- **The sign-in code email does not arrive, or the code page will not let you in.** Check the spam folder and tap **Email me a new code** (the newest code is the only one that works, for 10 minutes; 5 codes per 15 minutes). If email sending is down, turn the codes off: in Supabase, **SQL Editor**, run `update public.admin_security set login_code_required = false;`, sign in with the password alone, fix the email (step 7), then run `update public.admin_security set login_code_required = true;` again.
+
+---
+
+## Admin security
+
+- **Sign-in code.** After the password, a 6-digit code is emailed to one fixed inbox, whoever signs in, and the admin types it on the next page. Until then the session cannot open any admin page or read admin data through the Supabase API (`is_admin()` requires it). The inbox is `admin_security.login_code_email` in the database (not in this public repository); change it in the SQL Editor with `update public.admin_security set login_code_email = 'new@address';`. A typed code is good for 12 hours, and the 1-hour idle sign-out still applies. Signing out ends it at once.
+- **One email a day per buyer.** A campaign or a template email from a buyer's page skips any buyer, or email address, that had an email from us in the last 24 hours. It is checked in the database when the email is sent (`buyer_email_log`), so a second send, or two sends at the same moment, cannot reach a buyer twice in a day. Failed emails do not count.
+- **Rate limits** (`public.rate_limits`): 10 password tries per 15 minutes from one network and 10 per hour for one email; 5 codes per 15 minutes and 20 a day; 10 code tries per 15 minutes (and 5 per code); 10 campaign sends, 10 test emails and 30 single-buyer emails per hour. The quote form keeps its own limit of 5 per hour per visitor.
 
 ---
 

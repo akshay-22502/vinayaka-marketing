@@ -1,0 +1,124 @@
+import { createHash } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { expect, test, type Page } from "@playwright/test";
+import { E2E_ADMIN_EMAIL, E2E_PASSWORD } from "../../scripts/lib/e2e-users";
+import { BASE_URL, envVar, readSession, signInWithCookie, type SessionCookie } from "../support/admin-session";
+
+// The emailed sign-in code, with codes switched on (they are off in the other specs). The e2e
+// server has no mailbox, so it only logs the email; the test stores a code it knows for the
+// session instead, the same way the server does.
+
+function service(): SupabaseClient {
+  return createClient(envVar("NEXT_PUBLIC_SUPABASE_URL"), envVar("SUPABASE_SERVICE_ROLE_KEY"), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+async function setCodes(required: boolean): Promise<void> {
+  const { error } = await service()
+    .from("admin_security")
+    .update({ login_code_required: required, login_code_email: required ? "codes@e2e.test" : "" })
+    .eq("id", true);
+  if (error) throw new Error(error.message);
+}
+
+function sessionIdOf(accessToken: string): string {
+  const payload = JSON.parse(Buffer.from(accessToken.split(".")[1]!, "base64url").toString("utf8")) as { session_id: string };
+  return payload.session_id;
+}
+
+/** Replaces the session's emailed code with one the test knows. */
+async function knownCode(page: Page, code: string): Promise<void> {
+  const session = await readSession((await page.context().cookies()) as SessionCookie[]);
+  const sessionId = sessionIdOf(session.access_token);
+  const { data } = await service().auth.getUser(session.access_token);
+  const { error } = await service().rpc("create_admin_login_code", {
+    p_user_id: data.user!.id,
+    p_session_id: sessionId,
+    p_code_hash: createHash("sha256").update(`${sessionId}:${code}`).digest("hex"),
+    p_ttl_seconds: 600,
+  });
+  if (error) throw new Error(error.message);
+}
+
+const alert = (page: Page) => page.locator('main [role="alert"]');
+
+test.beforeAll(async () => {
+  await setCodes(true);
+});
+test.beforeEach(async () => {
+  // The other specs sign in through the form too; start this one with fresh counts.
+  await service().from("rate_limits").delete().neq("key", "");
+});
+test.afterAll(async () => {
+  await setCodes(false);
+});
+
+test("after the password, the admin types the emailed code and only then gets in", async ({ page }) => {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(E2E_ADMIN_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
+  await expect(page.getByRole("heading", { level: 1, name: "Enter your sign-in code" })).toBeVisible();
+  await expect(page.getByText("We emailed a 6-digit code to the admin inbox.")).toBeVisible();
+
+  // The admin pages stay closed until the code is typed.
+  await page.goto("/admin/buyers");
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify`);
+  await page.goto("/admin/login");
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify`);
+
+  await page.getByLabel("Code").fill("000000");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(alert(page)).toContainText("That code is not right");
+
+  await page.getByRole("button", { name: "Email me a new code" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "A new code was emailed to co•••@e2e.test." })).toBeVisible();
+
+  await knownCode(page, "424242");
+  await page.getByLabel("Code").fill("424 242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin`);
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+});
+
+test("a session with only the password cannot read admin data through the database API either", async ({ context }) => {
+  const session = await readSession(await signInWithCookie(context, E2E_ADMIN_EMAIL));
+  const api = createClient(envVar("NEXT_PUBLIC_SUPABASE_URL"), envVar("NEXT_PUBLIC_SUPABASE_ANON_KEY"), {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${session.access_token}` } },
+  });
+  expect((await api.rpc("is_admin")).data).toBe(false);
+  expect((await api.from("quote_requests").select("id")).data ?? []).toEqual([]);
+  expect((await api.from("admin_security").select("*")).data ?? []).toEqual([]);
+});
+
+test("the code page can be left with Cancel and sign out", async ({ page, context }) => {
+  await signInWithCookie(context, E2E_ADMIN_EMAIL);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify`);
+  await page.getByRole("button", { name: "Cancel and sign out" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login`);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login`);
+});
+
+test("too many passwords from one place are refused before Supabase is asked", async ({ page }) => {
+  await page.goto("/admin/login");
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    await page.getByLabel("Email").fill(`nobody-${attempt}@e2e.test`);
+    await page.getByLabel("Password", { exact: true }).fill("wrong");
+    await Promise.all([
+      page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes("/admin/login")),
+      page.getByRole("button", { name: "Sign in" }).click(),
+    ]);
+    await expect(page.locator('form [role="alert"]')).toHaveText("Incorrect email or password");
+  }
+  await page.getByLabel("Email").fill(E2E_ADMIN_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator('form [role="alert"]')).toHaveText("Too many sign-in attempts. Please wait a few minutes and try again.");
+  await service().from("rate_limits").delete().neq("key", "");
+});

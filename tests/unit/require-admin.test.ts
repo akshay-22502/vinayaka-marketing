@@ -24,17 +24,22 @@ type FakeOptions = {
   user?: { id: string } | null;
   userError?: { message: string } | null;
   isAdmin?: boolean | null;
+  /** Whether the account is in the admins table even if this session has not typed its code (defaults to false). */
+  isAdminAccount?: boolean;
   rpcError?: { message: string } | null;
 };
 
 function fakeSupabase(options: FakeOptions) {
-  const { user = null, userError = null, isAdmin = false, rpcError = null } = options;
+  const { user = null, userError = null, isAdmin = false, isAdminAccount = false, rpcError = null } = options;
   const supabase = {
     auth: {
       getUser: vi.fn(async () => ({ data: { user }, error: userError })),
       signOut: vi.fn(async () => ({ error: null })),
     },
-    rpc: vi.fn(async () => ({ data: rpcError ? null : isAdmin, error: rpcError })),
+    rpc: vi.fn(async (name: string) => ({
+      data: rpcError ? null : name === "is_admin_account" ? isAdminAccount : isAdmin,
+      error: rpcError,
+    })),
   };
   getServerClient.mockResolvedValue(supabase);
   return supabase;
@@ -67,6 +72,13 @@ describe("requireAdmin", () => {
     await expect(requireAdmin()).rejects.toThrow("REDIRECT /admin/login?error=not-admin");
     expect(supabase.rpc).toHaveBeenCalledWith("is_admin");
     expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends an admin who has not typed the emailed code yet to the code page, keeping the session", async () => {
+    const supabase = fakeSupabase({ user: { id: "admin-1" }, isAdmin: false, isAdminAccount: true });
+
+    await expect(requireAdmin()).rejects.toThrow("REDIRECT /admin/login/verify");
+    expect(supabase.auth.signOut).not.toHaveBeenCalled();
   });
 
   it("lets an admin in and hands back the user id and the user's own client", async () => {
