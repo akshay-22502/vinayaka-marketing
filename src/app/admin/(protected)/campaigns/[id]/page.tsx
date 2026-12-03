@@ -13,6 +13,7 @@ import { distinctCities } from "@/lib/admin/buyers";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow } from "@/lib/campaigns/audience";
+import { emailStats, formatRate } from "@/lib/campaigns/open-tracking";
 import { formatDateTimeIst } from "@/lib/format";
 import { deleteCampaign, saveCampaign } from "../actions";
 
@@ -21,7 +22,41 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type RecipientRow = { id: string; buyer_id: string | null; supplier_id: string | null; email: string; company: string; status: "sent" | "failed"; error: string; sent_at: string };
+type RecipientRow = {
+  id: string;
+  buyer_id: string | null;
+  supplier_id: string | null;
+  email: string;
+  company: string;
+  status: "sent" | "failed";
+  error: string;
+  sent_at: string;
+  tracked: boolean;
+  open_count: number;
+  opened_at: string | null;
+  click_count: number;
+  clicked_at: string | null;
+};
+
+/** How far one sent email got: opened, clicked, or not tracked. */
+function TrackingBadges({ row }: { row: RecipientRow }) {
+  if (row.status !== "sent") return null;
+  if (!row.tracked) return <span className="ml-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">Not tracked</span>;
+  return (
+    <>
+      <span
+        className={`ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${row.opened_at ? "bg-sky-100 text-sky-900" : "bg-slate-100 text-slate-700"}`}
+      >
+        {row.opened_at ? (row.open_count > 1 ? `Opened ${row.open_count}×` : "Opened") : "Not opened yet"}
+      </span>
+      {row.clicked_at ? (
+        <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+          {row.click_count > 1 ? `Clicked ${row.click_count}×` : "Clicked"}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -124,7 +159,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
     loadAudience(supabase, campaign),
     supabase
       .from("email_campaign_recipients")
-      .select("id, buyer_id, supplier_id, email, company, status, error, sent_at")
+      .select("id, buyer_id, supplier_id, email, company, status, error, sent_at, tracked, open_count, opened_at, click_count, clicked_at")
       .eq("campaign_id", id)
       .order("sent_at", { ascending: false })
       .order("company"),
@@ -133,6 +168,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const recipients = (recipientsResult.data ?? []) as RecipientRow[];
   const failed = recipients.filter((row) => row.status === "failed");
   const sent = recipients.filter((row) => row.status === "sent");
+  const stats = emailStats(sent);
 
   // Just sent from the send page: ?sent=N&failed=M.
   const forSuppliers = campaign.audience === "suppliers";
@@ -220,6 +256,31 @@ export default async function CampaignPage({ params, searchParams }: Props) {
           <p className="mt-1 text-sm text-slate-700">
             {sent.length} sent{failed.length > 0 ? `, ${failed.length} failed (they are tried again next time you send)` : ""}.
           </p>
+          {sent.length > 0 ? (
+            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ["Sent", String(stats.sent), "email-stat-sent"],
+                ["Opened", String(stats.opened), "email-stat-opened"],
+                ["Open rate", formatRate(stats.openRate), "email-stat-open-rate"],
+                ["Clicked", stats.tracked > 0 ? `${stats.clicked} · ${formatRate(stats.clickRate)}` : "–", "email-stat-clicked"],
+              ].map(([label, value, testId]) => (
+                <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</dt>
+                  <dd data-testid={testId} className="mt-1 text-2xl font-bold tabular-nums text-navy">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {sent.length > 0 ? (
+            <p className="mt-2 text-xs text-slate-600">
+              Opens are approximate: Apple Mail opens every email by itself, and some inboxes block images. A click also counts as an open.
+              {stats.sent > stats.tracked
+                ? ` ${stats.sent - stats.tracked} ${stats.sent - stats.tracked === 1 ? "email was" : "emails were"} sent before tracking was added and ${stats.sent - stats.tracked === 1 ? "is" : "are"} left out of the rates.`
+                : ""}
+            </p>
+          ) : null}
           <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
             {recipients.map((row) => (
               <li key={row.id} className="px-3 py-2.5 [overflow-wrap:anywhere]">
@@ -237,6 +298,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                 <span className={`ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${row.status === "sent" ? "bg-green-100 text-green-900" : "bg-red-100 text-red-900"}`}>
                   {row.status === "sent" ? "Sent" : "Failed"}
                 </span>
+                <TrackingBadges row={row} />
                 <span className="mt-0.5 block text-xs text-slate-500">{formatDateTimeIst(row.sent_at)}</span>
                 {row.error ? <span className="mt-0.5 block text-xs text-red-800">{row.error}</span> : null}
               </li>

@@ -72,6 +72,21 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
   const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", emailed.id);
   expect(notes.data?.[0]?.body).toContain(company("intro"));
 
+  // The email carries a tracking token: opening the image counts an open, a link counts a click and
+  // redirects to our own site, and the campaign page and dashboard show it.
+  const recipient = await db.from("email_campaign_recipients").select("tracking_token, tracked").eq("buyer_id", emailed.id).single();
+  expect(recipient.data?.tracked).toBe(true);
+  const trackingToken = recipient.data!.tracking_token as string;
+  const image = await page.request.get(`/api/email/open/${trackingToken}`);
+  expect(image.headers()["content-type"]).toBe("image/gif");
+  const click = await page.request.get(`/api/email/click/${trackingToken}?u=${encodeURIComponent("https://evil.example/")}`, { maxRedirects: 0 });
+  expect(click.status()).toBe(302);
+  expect(new URL(click.headers()["location"]).hostname).not.toBe("evil.example");
+  await page.reload();
+  await expect(page.getByTestId("email-stat-opened")).toHaveText("1");
+  await expect(page.getByTestId("email-stat-open-rate")).toHaveText("100%");
+  await expect(page.getByText("Clicked", { exact: true }).first()).toBeVisible();
+
   // Sending again reaches nobody new.
   await expect(page.getByRole("link", { name: /^Send/ })).toHaveCount(0);
   await expect(page.getByText(company("emailed")).first()).toBeVisible();

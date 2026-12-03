@@ -43,7 +43,7 @@ export async function emailedBuyerIds(supabase: SupabaseClient, campaignId: stri
 export async function sentCampaignsFor(supabase: SupabaseClient, buyerIds: readonly string[]): Promise<Map<string, SentCampaign[]>> {
   if (buyerIds.length === 0) return new Map();
   const [recipients, campaigns] = await Promise.all([
-    supabase.from("email_campaign_recipients").select("buyer_id, campaign_id, sent_at").eq("status", "sent").in("buyer_id", buyerIds),
+    supabase.from("email_campaign_recipients").select("buyer_id, campaign_id, sent_at, tracked, opened_at, clicked_at").eq("status", "sent").in("buyer_id", buyerIds),
     supabase.from("email_campaigns").select("id, name"),
   ]);
   if (recipients.error || campaigns.error) {
@@ -51,5 +51,8 @@ export async function sentCampaignsFor(supabase: SupabaseClient, buyerIds: reado
     return new Map();
   }
   const names = new Map(((campaigns.data ?? []) as { id: string; name: string }[]).map((row) => [row.id, row.name]));
-  return sentCampaignsByBuyer((recipients.data ?? []) as { buyer_id: string | null; campaign_id: string; sent_at: string | null }[], names);
+  return sentCampaignsByBuyer(
+    (recipients.data ?? []) as { buyer_id: string | null; campaign_id: string; sent_at: string | null; tracked: boolean; opened_at: string | null; clicked_at: string | null }[],
+    names,
+  );
 }

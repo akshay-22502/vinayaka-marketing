@@ -225,7 +225,16 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                 <Link href={`/admin/campaigns/${sent.campaign_id}`} className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]">
                   {sent.name}
                 </Link>
-                <span className="text-sm text-slate-600">{sent.sent_at ? `Sent ${formatDateTimeIst(sent.sent_at)}` : "Sent"}</span>
+                <span className="text-sm text-slate-600">
+                  {sent.sent_at ? `Sent ${formatDateTimeIst(sent.sent_at)}` : "Sent"}
+                  {sent.tracked
+                    ? sent.clicked_at
+                      ? ` · Opened, clicked ${formatDateTimeIst(sent.clicked_at)}`
+                      : sent.opened_at
+                        ? ` · Opened ${formatDateTimeIst(sent.opened_at)}`
+                        : " · Not opened yet"
+                    : ""}
+                </span>
               </li>
             ))}
           </ul>
