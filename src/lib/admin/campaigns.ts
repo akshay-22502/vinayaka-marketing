@@ -22,7 +22,7 @@ export const MERGE_TAGS = [
   { tag: "{{first_name}}", meaning: 'Contact\'s first name, or "there" when we have no name' },
   { tag: "{{company}}", meaning: "Buyer's company name" },
   { tag: "{{city}}", meaning: "Buyer's city (blank if unknown)" },
-  { tag: "{{country_line}}", meaning: "One delivery sentence for the buyer's country (India, UAE or an African country)" },
+  { tag: "{{country_line}}", meaning: "Buyers: one delivery sentence for their country. Suppliers: the price basis we ask for (delivered to Ahmedabad in India; FOB and CIF India/UAE ports elsewhere)" },
   { tag: "{{unsubscribe_url}}", meaning: "The buyer's own unsubscribe link (keep it in every email)" },
 ] as const;
 
@@ -39,6 +39,31 @@ export function countryLine(country: string): string {
     return `For projects in ${countryName(country)}, we ship from India to your nearest port.`;
   }
   return COUNTRY_LINES.IN;
+}
+
+/** The price basis asked of a supplier, for {{country_line}} in supplier campaigns. */
+export const SUPPLIER_COUNTRY_LINES = {
+  india: "delivered to Ahmedabad, and ex-works if easier",
+  abroad: "FOB your port, and CIF Mundra or Nhava Sheva (India) and Jebel Ali (UAE)",
+} as const;
+
+/** The {{country_line}} for a supplier in this country (as written on the supplier). */
+export function supplierCountryLine(country: string): string {
+  return country.trim().toLowerCase() === "india" ? SUPPLIER_COUNTRY_LINES.india : SUPPLIER_COUNTRY_LINES.abroad;
+}
+
+/** Who a campaign emails: wholesale buyers, or the suppliers (manufacturers) we buy from. */
+export const CAMPAIGN_AUDIENCES = ["buyers", "suppliers"] as const;
+export type CampaignAudience = (typeof CAMPAIGN_AUDIENCES)[number];
+export const CAMPAIGN_AUDIENCE_LABELS: Record<CampaignAudience, string> = { buyers: "Wholesale buyers", suppliers: "Suppliers" };
+
+/** How a campaign's audience reads in the admin: "Suppliers · China" or "India · Not contacted". */
+export function campaignAudienceText(
+  campaign: { audience?: string | null; country: string | null; supplier_country?: string | null; buyer_statuses: readonly string[] },
+  statusLabels: Record<BuyerStatus, string>,
+): string {
+  if (campaign.audience === "suppliers") return `Suppliers · ${campaign.supplier_country || "All countries"}`;
+  return `${campaignCountryLabel(campaign.country)} · ${statusesText(campaign.buyer_statuses, statusLabels)}`;
 }
 
 /**
@@ -86,6 +111,13 @@ const statusList = z
 
 export const campaignSchema = z.object({
   name: z.string({ error: "Enter a name" }).trim().min(1, "Enter a name").max(120, "Name must be 120 characters or fewer"),
+  audience: z.enum(CAMPAIGN_AUDIENCES, { error: "Choose who it goes to" }).default("buyers"),
+  supplier_country: z
+    .string()
+    .trim()
+    .max(60, "Country must be 60 characters or fewer")
+    .default("")
+    .transform((value) => (value === "" ? null : value)),
   country: z
     .string()
     .trim()
@@ -100,10 +132,15 @@ export type CampaignInput = z.output<typeof campaignSchema>;
 
 /** Reads the campaign form: the statuses are checkboxes, so they come as several values. */
 export function campaignFormInput(form: FormData): Record<string, unknown> {
+  const audience = form.get("audience") ?? "buyers";
+  const statuses = form.getAll("buyer_statuses");
   return {
     name: form.get("name") ?? "",
-    country: form.get("country") ?? "",
-    buyer_statuses: form.getAll("buyer_statuses"),
+    audience,
+    // A supplier campaign has no buyer country; buyer statuses are kept as ticked, or the default.
+    country: audience === "suppliers" ? "" : (form.get("country") ?? ""),
+    supplier_country: audience === "suppliers" ? (form.get("supplier_country") ?? "") : "",
+    buyer_statuses: audience === "suppliers" && statuses.length === 0 ? ["not_contacted"] : statuses,
     notes: form.get("notes") ?? "",
   };
 }
@@ -123,6 +160,15 @@ export type AudienceBuyer = {
 };
 
 export const AUDIENCE_COLUMNS = "id, company, country, status, contact_person, email, city, email_opt_out, unsubscribe_token";
+
+/** The same fields for a supplier, renamed to fit AudienceBuyer (status is blank). */
+export const SUPPLIER_AUDIENCE_COLUMNS =
+  "id, company:name, country, contact_person, email, city, email_opt_out, unsubscribe_token";
+
+/** A supplier row read with SUPPLIER_AUDIENCE_COLUMNS, as an audience member. */
+export function supplierAsAudience(row: Omit<AudienceBuyer, "status">): AudienceBuyer {
+  return { ...row, status: "" };
+}
 
 const EMAIL_PATTERN = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
 
@@ -206,13 +252,17 @@ export type MergeValues = {
   unsubscribe_url: string;
 };
 
-/** The merge values for one buyer. */
-export function mergeValuesFor(buyer: Pick<AudienceBuyer, "contact_person" | "company" | "city" | "country" | "unsubscribe_token">, siteUrl: string): MergeValues {
+/** The merge values for one buyer (or, with audience "suppliers", one supplier). */
+export function mergeValuesFor(
+  buyer: Pick<AudienceBuyer, "contact_person" | "company" | "city" | "country" | "unsubscribe_token">,
+  siteUrl: string,
+  audience: CampaignAudience = "buyers",
+): MergeValues {
   return {
     first_name: firstName(buyer.contact_person),
     company: buyer.company.trim() || "your company",
     city: buyer.city.trim(),
-    country_line: countryLine(buyer.country),
+    country_line: audience === "suppliers" ? supplierCountryLine(buyer.country) : countryLine(buyer.country),
     unsubscribe_url: unsubscribeUrl(siteUrl, buyer.unsubscribe_token),
   };
 }

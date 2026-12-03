@@ -963,6 +963,51 @@ describe("email campaigns", () => {
     expect(notes.data).toEqual([{ body: "Unsubscribed from campaign emails." }]);
   });
 
+  it("supplier campaigns: a send is recorded per supplier, the daily claim holds, and the token unsubscribes the supplier", async () => {
+    const supplier = await service
+      .from("suppliers")
+      .insert({ name: `Campaign supplier ${run}`, country: "China", city: "Taian", email: `supplier-${run}@example.test` })
+      .select("id, unsubscribe_token, email_opt_out")
+      .single();
+    expect(supplier.error).toBeNull();
+    expect(supplier.data?.email_opt_out).toBe(false);
+    const supplierId = supplier.data!.id as string;
+
+    const campaign = await admin
+      .from("email_campaigns")
+      .insert({ name: `Sourcing ${run}`, audience: "suppliers", supplier_country: "China" })
+      .select("id, audience, supplier_country")
+      .single();
+    expect(campaign.error).toBeNull();
+    expect(campaign.data).toMatchObject({ audience: "suppliers", supplier_country: "China" });
+    expect((await admin.from("email_campaigns").insert({ name: "x", audience: "everyone" })).error?.code).toBe("23514");
+
+    const row = { campaign_id: campaign.data!.id, supplier_id: supplierId, email: "s@b.test", status: "sent" };
+    expect((await admin.from("email_campaign_recipients").upsert(row, { onConflict: "campaign_id,supplier_id" })).error).toBeNull();
+    expect((await admin.from("email_campaign_recipients").upsert(row, { onConflict: "campaign_id,supplier_id" })).error).toBeNull();
+    const rows = await admin.from("email_campaign_recipients").select("supplier_id, buyer_id").eq("campaign_id", campaign.data!.id);
+    expect(rows.data).toEqual([{ supplier_id: supplierId, buyer_id: null }]);
+
+    // Only the server may claim, and a second claim on the same day is refused.
+    const items = [{ supplier_id: supplierId, email: `Supplier-${run}@example.test` }];
+    expect((await admin.rpc("claim_supplier_emails", { p_items: items, p_what: "x" })).error).not.toBeNull();
+    const first = await service.rpc("claim_supplier_emails", { p_items: items, p_what: "test" });
+    expect(first.error).toBeNull();
+    expect(first.data).toHaveLength(1);
+    const second = await service.rpc("claim_supplier_emails", { p_items: items, p_what: "test" });
+    expect(second.data).toEqual([]);
+    await service.rpc("finish_buyer_emails", { p_sent: [], p_failed: [first.data![0].claim_id] });
+
+    const result = await anon.rpc("unsubscribe_buyer", { token: supplier.data!.unsubscribe_token });
+    expect(result.data).toBe(true);
+    const after = await service.from("suppliers").select("email_opt_out, unsubscribed_at").eq("id", supplierId).single();
+    expect(after.data?.email_opt_out).toBe(true);
+    expect(after.data?.unsubscribed_at).not.toBeNull();
+
+    await admin.from("email_campaigns").delete().eq("id", campaign.data!.id);
+    await service.from("suppliers").delete().eq("id", supplierId);
+  });
+
   afterAll(async () => {
     await service.from("wholesale_buyers").delete().eq("id", buyerId);
   });

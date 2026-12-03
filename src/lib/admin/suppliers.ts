@@ -11,6 +11,10 @@ const PAGE_PATTERN = /^\d{1,6}$/;
 export type SupplierFilters = {
   /** Part of a supplier name, or "" for no search. */
   q: string;
+  /** A country as written on suppliers (matched without case), or "" for all. */
+  country: string;
+  /** A city as written on suppliers (matched without case), or "" for all. */
+  city: string;
   page: number;
 };
 
@@ -24,12 +28,19 @@ function firstValue(value: string | string[] | undefined): string | undefined {
 export function parseSupplierFilters(params: SearchParams): SupplierFilters {
   const rawPage = firstValue(params.page);
   const page = rawPage !== undefined && PAGE_PATTERN.test(rawPage) ? Number(rawPage) : 0;
-  return { q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX), page: page >= 1 ? page : 1 };
+  return {
+    q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
+    country: (firstValue(params.country) ?? "").trim().slice(0, SEARCH_MAX),
+    city: (firstValue(params.city) ?? "").trim().slice(0, SEARCH_MAX),
+    page: page >= 1 ? page : 1,
+  };
 }
 
-/** The address of the list with these filters. A blank search and page 1 are not written. */
+/** The address of the list with these filters. Blank filters and page 1 are not written. */
 export function suppliersHref(filters: Partial<SupplierFilters>): string {
   const query = new URLSearchParams();
+  if (filters.country) query.set("country", filters.country);
+  if (filters.city) query.set("city", filters.city);
   if (filters.q) query.set("q", filters.q);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
@@ -39,7 +50,8 @@ export function suppliersHref(filters: Partial<SupplierFilters>): string {
 export const supplierSchema = z.object({
   name: z.string({ error: "Enter the company name" }).trim().min(1, "Enter the company name").max(200, "Company must be 200 characters or fewer"),
   country: z.string().trim().max(100, "Country must be 100 characters or fewer").default("").transform((value) => value || "China"),
-  location: line("City / province", 200),
+  city: line("City", 100),
+  location: line("Area / address", 200),
   contact_person: line("Contact person", 200),
   phone: line("Phone", 100),
   mobile: line("Mobile / WhatsApp / WeChat", 100),

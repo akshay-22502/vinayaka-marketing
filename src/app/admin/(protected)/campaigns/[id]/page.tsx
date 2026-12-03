@@ -8,7 +8,8 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { BUYER_STATUSES, BUYER_STATUS_LABELS } from "@/lib/admin/buyers";
-import { CAMPAIGN_COUNTRIES, campaignCountryLabel, statusesText, type AudienceBuyer } from "@/lib/admin/campaigns";
+import { CAMPAIGN_AUDIENCES, CAMPAIGN_AUDIENCE_LABELS, CAMPAIGN_COUNTRIES, campaignAudienceText, campaignCountryLabel, type AudienceBuyer } from "@/lib/admin/campaigns";
+import { distinctCities } from "@/lib/admin/buyers";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow } from "@/lib/campaigns/audience";
@@ -20,19 +21,34 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type RecipientRow = { id: string; buyer_id: string | null; email: string; company: string; status: "sent" | "failed"; error: string; sent_at: string };
+type RecipientRow = { id: string; buyer_id: string | null; supplier_id: string | null; email: string; company: string; status: "sent" | "failed"; error: string; sent_at: string };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   return { title: id === "new" ? "New campaign" : "Campaign" };
 }
 
-function CampaignFields({ campaign }: { campaign: CampaignRow | null }) {
+function CampaignFields({ campaign, supplierCountries, audience }: { campaign: CampaignRow | null; supplierCountries: readonly string[]; audience: string }) {
   return (
     <div key={campaign?.updated_at ?? "new"} className="space-y-6">
       <Field label="Campaign name" name="name" required maxLength={120} defaultValue={campaign?.name} hint="For example UAE traders intro, December 2026." />
       <Field
-        label="Country"
+        label="Send to"
+        name="audience"
+        type="select"
+        defaultValue={campaign?.audience ?? audience}
+        options={CAMPAIGN_AUDIENCES.map((value) => ({ value, label: CAMPAIGN_AUDIENCE_LABELS[value] }))}
+        hint="Suppliers are the manufacturers in Admin > Suppliers. For suppliers only the supplier country below counts."
+      />
+      <Field
+        label="Supplier country (supplier campaigns)"
+        name="supplier_country"
+        type="select"
+        defaultValue={campaign?.supplier_country ?? ""}
+        options={[{ value: "", label: "All countries" }, ...supplierCountries.map((value) => ({ value, label: value }))]}
+      />
+      <Field
+        label="Buyer country (buyer campaigns)"
         name="country"
         type="select"
         defaultValue={campaign?.country ?? ""}
@@ -42,7 +58,7 @@ function CampaignFields({ campaign }: { campaign: CampaignRow | null }) {
         ]}
       />
       <CheckboxGroup
-        legend="Send to buyers whose status is"
+        legend="Send to buyers whose status is (buyer campaigns)"
         name="buyer_statuses"
         options={BUYER_STATUSES.map((status) => ({ value: status, label: BUYER_STATUS_LABELS[status] }))}
         selected={campaign?.buyer_statuses ?? ["not_contacted"]}
@@ -53,12 +69,12 @@ function CampaignFields({ campaign }: { campaign: CampaignRow | null }) {
   );
 }
 
-function BuyerList({ buyers }: { buyers: AudienceBuyer[] }) {
+function BuyerList({ buyers, basePath = "/admin/buyers" }: { buyers: AudienceBuyer[]; basePath?: string }) {
   return (
     <ul className="mt-2 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white text-sm">
       {buyers.map((buyer) => (
         <li key={buyer.id} className="px-3 py-2 [overflow-wrap:anywhere]">
-          <Link href={`/admin/buyers/${buyer.id}`} className="font-semibold text-navy underline underline-offset-4">
+          <Link href={`${basePath}/${buyer.id}`} className="font-semibold text-navy underline underline-offset-4">
             {buyer.company}
           </Link>
           {buyer.email ? <span className="text-slate-600"> · {buyer.email}</span> : null}
@@ -71,6 +87,14 @@ function BuyerList({ buyers }: { buyers: AudienceBuyer[] }) {
 export default async function CampaignPage({ params, searchParams }: Props) {
   const { supabase } = await requireAdmin();
   const { id } = await params;
+  const query = await searchParams;
+
+  // The countries written on suppliers, for the supplier country choice. A failed lookup only
+  // leaves "All countries".
+  const supplierCountryRows = await supabase.from("suppliers").select("country");
+  if (supplierCountryRows.error) console.error("Could not load the supplier countries", supplierCountryRows.error);
+  const supplierCountries = distinctCities(((supplierCountryRows.data ?? []) as { country: string }[]).map((row) => ({ city: row.country })));
+  const audienceDefault = query.audience === "suppliers" ? "suppliers" : "buyers";
 
   if (id === "new") {
     return (
@@ -83,7 +107,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         </div>
         <div className="mt-8 max-w-2xl">
           <EntityForm action={saveCampaign} listHref="/admin/campaigns" submitLabel="Save campaign">
-            <CampaignFields campaign={null} />
+            <CampaignFields campaign={null} supplierCountries={supplierCountries} audience={audienceDefault} />
           </EntityForm>
         </div>
       </>
@@ -100,7 +124,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
     loadAudience(supabase, campaign),
     supabase
       .from("email_campaign_recipients")
-      .select("id, buyer_id, email, company, status, error, sent_at")
+      .select("id, buyer_id, supplier_id, email, company, status, error, sent_at")
       .eq("campaign_id", id)
       .order("sent_at", { ascending: false })
       .order("company"),
@@ -111,7 +135,9 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const sent = recipients.filter((row) => row.status === "sent");
 
   // Just sent from the send page: ?sent=N&failed=M.
-  const query = await searchParams;
+  const forSuppliers = campaign.audience === "suppliers";
+  const noun = (n: number) => (forSuppliers ? (n === 1 ? "supplier" : "suppliers") : n === 1 ? "buyer" : "buyers");
+  const memberPath = forSuppliers ? "/admin/suppliers" : "/admin/buyers";
   const justSent = typeof query.sent === "string" && /^\d{1,5}$/.test(query.sent) ? Number(query.sent) : null;
   const justFailed = typeof query.failed === "string" && /^\d{1,5}$/.test(query.failed) ? Number(query.failed) : 0;
   const justSkipped = typeof query.skipped === "string" && /^\d{1,5}$/.test(query.skipped) ? Number(query.skipped) : 0;
@@ -124,7 +150,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       <div className="mt-3">
         <PageHeader
           title={campaign.name}
-          intro={`${campaignCountryLabel(campaign.country)} · ${statusesText(campaign.buyer_statuses, BUYER_STATUS_LABELS)}`}
+          intro={campaignAudienceText(campaign, BUYER_STATUS_LABELS)}
           action={
             audience.ready.length > 0 ? (
               <Link href={`/admin/campaigns/${campaign.id}/send`} className="btn btn-primary">
@@ -143,10 +169,10 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       {justSent !== null ? (
         <div role="status" className="mt-4 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900">
           <p className="font-semibold">
-            Sent to {justSent} {justSent === 1 ? "buyer" : "buyers"}.{justFailed > 0 ? ` ${justFailed} failed; see below why.` : ""}
+            Sent to {justSent} {noun(justSent)}.{justFailed > 0 ? ` ${justFailed} failed; see below why.` : ""}
             {justSkipped > 0 ? ` ${justSkipped} skipped because they had an email from us in the last 24 hours.` : ""}
           </p>
-          <p className="mt-1 text-sm">Each buyer got a dated note, and buyers who were Not contacted are now Contacted.</p>
+          {forSuppliers ? null : <p className="mt-1 text-sm">Each buyer got a dated note, and buyers who were Not contacted are now Contacted.</p>}
         </div>
       ) : null}
 
@@ -171,17 +197,17 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         {audience.ready.length > 0 ? (
           <details className="mt-4">
             <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-navy">
-              {audience.ready.length === 1 ? "Show the buyer who will get it" : `Show the ${audience.ready.length} buyers who will get it`}
+              {audience.ready.length === 1 ? `Show the ${noun(1)} who will get it` : `Show the ${audience.ready.length} ${noun(2)} who will get it`}
             </summary>
-            <BuyerList buyers={audience.ready} />
+            <BuyerList buyers={audience.ready} basePath={memberPath} />
           </details>
         ) : null}
         {audience.noEmail.length > 0 ? (
           <details className="mt-2">
             <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-navy">
-              {audience.noEmail.length === 1 ? "Show the buyer" : `Show the ${audience.noEmail.length} buyers`} with no email address (call or WhatsApp instead)
+              {audience.noEmail.length === 1 ? `Show the ${noun(1)}` : `Show the ${audience.noEmail.length} ${noun(2)}`} with no email address (call or WhatsApp instead)
             </summary>
-            <BuyerList buyers={audience.noEmail} />
+            <BuyerList buyers={audience.noEmail} basePath={memberPath} />
           </details>
         ) : null}
       </section>
@@ -197,8 +223,11 @@ export default async function CampaignPage({ params, searchParams }: Props) {
           <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
             {recipients.map((row) => (
               <li key={row.id} className="px-3 py-2.5 [overflow-wrap:anywhere]">
-                {row.buyer_id ? (
-                  <Link href={`/admin/buyers/${row.buyer_id}`} className="font-semibold text-navy underline underline-offset-4">
+                {row.buyer_id || row.supplier_id ? (
+                  <Link
+                    href={row.supplier_id ? `/admin/suppliers/${row.supplier_id}` : `/admin/buyers/${row.buyer_id}`}
+                    className="font-semibold text-navy underline underline-offset-4"
+                  >
                     {row.company}
                   </Link>
                 ) : (
@@ -222,7 +251,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         </h2>
         <div className="mt-4">
           <EntityForm action={saveCampaign} id={campaign.id} listHref="/admin/campaigns" submitLabel="Save campaign">
-            <CampaignFields campaign={campaign} />
+            <CampaignFields campaign={campaign} supplierCountries={supplierCountries} audience={campaign.audience} />
           </EntityForm>
         </div>
         <DeleteButton id={campaign.id} name={campaign.name} noun="campaign" action={deleteCampaign} listHref="/admin/campaigns" />

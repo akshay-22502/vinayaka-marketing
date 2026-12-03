@@ -6,7 +6,7 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
-import { websiteHref } from "@/lib/admin/buyers";
+import { buyerPlace, websiteHref } from "@/lib/admin/buyers";
 import { PURCHASE_LIST_COLUMNS, withSums, type PurchaseListRow } from "@/lib/admin/purchase-list";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -21,6 +21,7 @@ type SupplierRow = {
   name: string;
   country: string;
   location: string;
+  city: string;
   contact_person: string;
   phone: string;
   mobile: string;
@@ -32,7 +33,7 @@ type SupplierRow = {
   updated_at: string;
 };
 
-const COLUMNS = "id, name, country, location, contact_person, phone, mobile, email, website, makes, payment_terms, notes, updated_at";
+const COLUMNS = "id, name, country, city, location, contact_person, phone, mobile, email, website, makes, payment_terms, notes, updated_at";
 
 const contactLink =
   "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50";
@@ -48,7 +49,8 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
     <div key={supplier?.updated_at ?? "new"} className="space-y-6">
       <Field label="Company" name="name" required maxLength={200} defaultValue={supplier?.name} />
       <Field label="Country" name="country" maxLength={100} defaultValue={supplier?.country ?? "China"} />
-      <Field label="City / province" name="location" maxLength={200} defaultValue={supplier?.location} hint="For example Tai'an, Shandong." />
+      <Field label="City" name="city" maxLength={100} defaultValue={supplier?.city} hint="For example Tai'an or Ahmedabad. Used by the City filter." />
+      <Field label="Area / address" name="location" maxLength={200} defaultValue={supplier?.location} hint="For example High-tech Zone, Shandong." />
       <Field
         label="What they make"
         name="makes"
@@ -125,7 +127,7 @@ export default async function SupplierPage({ params }: Props) {
   const whatsapp = whatsappHref(supplier.mobile);
   const mailto = safeMailto(supplier.email);
   const website = websiteHref(supplier.website);
-  const place = [supplier.location, supplier.country].filter(Boolean).join(", ");
+  const place = buyerPlace({ location: supplier.location, city: supplier.city, state: "" }, supplier.country);
 
   // Everything here is shown as plain text by React (escaped); links are only made from values that passed a strict check.
   return (

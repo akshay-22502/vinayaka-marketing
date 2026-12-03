@@ -23,7 +23,7 @@ import { hitRateLimit, LIMITS, RATE_LIMITED_MESSAGE } from "@/lib/admin/rate-lim
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN, parseForm, parseInput } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow, type TemplateRow } from "@/lib/campaigns/audience";
-import { claimDailyEmails, finishDailyEmails } from "@/lib/campaigns/daily-limit";
+import { claimDailyEmails, claimDailySupplierEmails, finishDailyEmails } from "@/lib/campaigns/daily-limit";
 import { addUtmTags, campaignTag } from "@/lib/campaigns/tracking";
 import { NOT_CONFIGURED_MESSAGE, campaignSendingReady, sendCampaignEmails, type CampaignEmail } from "@/lib/campaigns/sender";
 import { env } from "@/lib/env";
@@ -174,12 +174,19 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
 
   try {
     const audience = await loadAudience(supabase, campaign);
-    // One email a day: claim the buyers in the database; anyone emailed in the last 24 hours
-    // (perhaps by a send that started a moment ago) is left out.
-    const claims = await claimDailyEmails(
-      audience.ready.map((buyer) => ({ buyerId: buyer.id, email: firstEmail(buyer.email) as string })),
-      `Campaign: ${campaign.name}`,
-    );
+    const forSuppliers = campaign.audience === "suppliers";
+    const who = forSuppliers ? "suppliers" : "buyers";
+    // One email a day: claim the buyers (or suppliers) in the database; anyone emailed in the last
+    // 24 hours (perhaps by a send that started a moment ago) is left out.
+    const claims = forSuppliers
+      ? await claimDailySupplierEmails(
+          audience.ready.map((supplier) => ({ supplierId: supplier.id, email: firstEmail(supplier.email) as string })),
+          `Campaign: ${campaign.name}`,
+        )
+      : await claimDailyEmails(
+          audience.ready.map((buyer) => ({ buyerId: buyer.id, email: firstEmail(buyer.email) as string })),
+          `Campaign: ${campaign.name}`,
+        );
     const ready = audience.ready.filter((buyer) => claims.has(buyer.id));
     const skipped = audience.ready.length - ready.length;
     if (ready.length === 0) {
@@ -187,14 +194,14 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
       return failure({
         [FORM_ERROR]:
           audience.ready.length > 0
-            ? "No buyers to send to: every matching buyer already had an email from us in the last 24 hours. Try again tomorrow."
-            : "No buyers to send to: every matching buyer has had it, opted out or has no email address.",
+            ? `No ${who} to send to: every match already had an email from us in the last 24 hours. Try again tomorrow.`
+            : `No ${who} to send to: every match has had it, opted out or has no email address.`,
       });
     }
 
     const siteUrl = env.NEXT_PUBLIC_SITE_URL;
     const emails: CampaignEmail[] = ready.map((buyer) => {
-      const values = mergeValuesFor(buyer, siteUrl);
+      const values = mergeValuesFor(buyer, siteUrl, campaign.audience);
       const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(campaign.name));
       return {
         to: firstEmail(buyer.email) as string,
@@ -216,7 +223,7 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
       const outcome = outcomes[index] ?? { ok: false as const, error: "Not sent" };
       return {
         campaign_id: campaign.id,
-        buyer_id: buyer.id,
+        ...(forSuppliers ? { supplier_id: buyer.id } : { buyer_id: buyer.id }),
         email: emails[index].to,
         company: buyer.company,
         status: outcome.ok ? "sent" : "failed",
@@ -225,11 +232,14 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
         sent_at: now,
       };
     });
-    const saved = await supabase.from("email_campaign_recipients").upsert(recipients, { onConflict: "campaign_id,buyer_id" });
+    const saved = await supabase
+      .from("email_campaign_recipients")
+      .upsert(recipients, { onConflict: forSuppliers ? "campaign_id,supplier_id" : "campaign_id,buyer_id" });
     if (saved.error) console.error("Could not record campaign recipients", saved.error);
 
     const sentBuyers = ready.filter((_, index) => outcomes[index]?.ok);
-    if (sentBuyers.length > 0) {
+    // Buyers get a dated note (suppliers have no notes log; the campaign keeps who got it).
+    if (sentBuyers.length > 0 && !forSuppliers) {
       const notes = sentBuyers.map((buyer) => ({
         buyer_id: buyer.id,
         body: `Emailed campaign "${campaign.name}" (template: ${template.name}).`,
@@ -250,7 +260,7 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
       .eq("id", campaign.id);
 
     refresh();
-    revalidatePath("/admin/buyers", "layout");
+    revalidatePath(forSuppliers ? "/admin/suppliers" : "/admin/buyers", "layout");
     return { ok: true, sent: sentBuyers.length, failed: recipients.length - sentBuyers.length, skipped };
   } catch (error) {
     await supabase.from("email_campaigns").update({ status: previousStatus, sending_started_at: null }).eq("id", campaign.id);

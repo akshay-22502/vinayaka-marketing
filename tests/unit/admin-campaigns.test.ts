@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   SAMPLE_MERGE_VALUES,
+  SUPPLIER_COUNTRY_LINES,
+  campaignAudienceText,
   campaignBuyerCountries,
   campaignCountryLabel,
   campaignFormInput,
@@ -11,6 +13,7 @@ import {
   htmlToText,
   mergeValuesFor,
   splitAudience,
+  supplierAsAudience,
   templateSchema,
   unknownMergeTags,
   type AudienceBuyer,
@@ -147,7 +150,7 @@ describe("schemas", () => {
     form.append("buyer_statuses", "not_contacted");
     form.append("buyer_statuses", "contacted");
     const parsed = parseInput(campaignSchema, campaignFormInput(form));
-    expect(parsed).toEqual({ ok: true, data: { name: "UAE intro", country: null, buyer_statuses: ["not_contacted", "contacted"], notes: "" } });
+    expect(parsed).toEqual({ ok: true, data: { name: "UAE intro", audience: "buyers", supplier_country: null, country: null, buyer_statuses: ["not_contacted", "contacted"], notes: "" } });
   });
 
   it("a campaign needs at least one known status", () => {
@@ -170,5 +173,55 @@ describe("htmlToText", () => {
     expect(text).toContain("- Geogrid");
     expect(text).toContain("our quote form (https://x.test/quote)");
     expect(text).toContain("+91");
+  });
+});
+
+describe("supplier campaigns", () => {
+  it("a supplier campaign needs no buyer statuses and keeps its supplier country", () => {
+    const form = new FormData();
+    form.set("name", "China sourcing");
+    form.set("audience", "suppliers");
+    form.set("supplier_country", " China ");
+    form.set("country", "AE");
+    const parsed = parseInput(campaignSchema, campaignFormInput(form));
+    expect(parsed).toEqual({
+      ok: true,
+      data: { name: "China sourcing", audience: "suppliers", supplier_country: "China", country: null, buyer_statuses: ["not_contacted"], notes: "" },
+    });
+  });
+
+  it("a buyer campaign ignores the supplier country", () => {
+    const form = new FormData();
+    form.set("name", "x");
+    form.set("supplier_country", "China");
+    form.append("buyer_statuses", "contacted");
+    const parsed = parseInput(campaignSchema, campaignFormInput(form));
+    expect(parsed.ok && parsed.data.supplier_country).toBe(null);
+    expect(parsed.ok && parsed.data.audience).toBe("buyers");
+  });
+
+  it("describes the audience", () => {
+    const labels = { not_contacted: "Not contacted" } as Record<string, string> as never;
+    expect(campaignAudienceText({ audience: "suppliers", country: null, supplier_country: "India", buyer_statuses: [] }, labels)).toBe("Suppliers · India");
+    expect(campaignAudienceText({ audience: "suppliers", country: null, supplier_country: null, buyer_statuses: [] }, labels)).toBe("Suppliers · All countries");
+    expect(campaignAudienceText({ audience: "buyers", country: "IN", buyer_statuses: ["not_contacted"] }, labels)).toBe("India · Not contacted");
+  });
+
+  it("asks Indian suppliers for delivered prices and others for FOB/CIF", () => {
+    const supplier = supplierAsAudience({
+      id: "s1",
+      company: "Shandong Example Co.",
+      country: "China",
+      contact_person: "Mr. Allen",
+      email: "sales@example.cn",
+      city: "Taian",
+      email_opt_out: false,
+      unsubscribe_token: "22222222-2222-4222-8222-222222222222",
+    });
+    const values = mergeValuesFor(supplier, "https://site.example", "suppliers");
+    expect(values.country_line).toBe(SUPPLIER_COUNTRY_LINES.abroad);
+    expect(values.first_name).toBe("Allen");
+    expect(values.unsubscribe_url).toBe("https://site.example/unsubscribe?t=22222222-2222-4222-8222-222222222222");
+    expect(mergeValuesFor({ ...supplier, country: "india" }, "https://site.example", "suppliers").country_line).toBe(SUPPLIER_COUNTRY_LINES.india);
   });
 });

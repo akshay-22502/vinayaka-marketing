@@ -33,7 +33,7 @@ test.afterEach(async () => {
 async function createSupplier(page: Page, name: string) {
   await page.goto("/admin/suppliers/new");
   await page.getByLabel("Company").fill(name);
-  await page.getByLabel("City / province").fill("Tai'an, Shandong");
+  await page.getByLabel("City", { exact: true }).fill("Tai'an");
   await page.getByLabel("Mobile / WhatsApp / WeChat").fill("+86 138 0000 0000");
   await saveForm(page);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
