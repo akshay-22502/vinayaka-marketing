@@ -82,6 +82,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       status: "in_discussion",
       q: "dutco",
       campaign: "",
+      has: [],
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -90,6 +91,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       status: null,
       q: "",
       campaign: "",
+      has: [],
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);

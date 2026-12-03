@@ -204,3 +204,44 @@ test("the list shows which campaigns a buyer was sent and filters by them", asyn
     await db.from("email_campaigns").delete().eq("id", campaign.data!.id);
   }
 });
+
+test("the Contact filter lists only buyers with the chosen contact details", async ({ page }) => {
+  const withEmail = company("contact-email");
+  const withMobile = company("contact-mobile");
+  const without = company("contact-none");
+  // One insert per row: a bulk insert sends NULL for keys a row leaves out.
+  const rows: Record<string, string>[] = [
+    { company: withEmail, country: "IN", email: "a@example.com" },
+    { company: withMobile, country: "IN", mobile: "+91 98765 43210", website: "example.com" },
+    { company: without, country: "IN", website: "example.org" },
+  ];
+  for (const row of rows) {
+    const inserted = await service().from("wholesale_buyers").insert(row);
+    expect(inserted.error).toBeNull();
+  }
+
+  await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E contact")}`);
+  await expect(page.getByRole("link", { name: without })).toBeVisible();
+
+  const contact = page.getByRole("group", { name: "Filter by contact" });
+  await contact.getByRole("link", { name: "Has email or phone" }).click();
+  await expect(page).toHaveURL(/has=contact$/);
+  await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
+  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
+  await expect(page.getByRole("link", { name: without })).toHaveCount(0);
+
+  // A second pill narrows further: email or phone, and a phone.
+  await contact.getByRole("link", { name: "Has phone" }).click();
+  await expect(page).toHaveURL(/has=contact%2Cphone$/);
+  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+
+  // Tapping a picked pill switches it off; "No email or phone" finds the buyers to research.
+  await contact.getByRole("link", { name: "Has phone" }).click();
+  await expect(page).toHaveURL(/has=contact$/);
+  await contact.getByRole("link", { name: "No email or phone" }).click();
+  await expect(page).toHaveURL(/has=no-contact$/);
+  await expect(page.getByRole("link", { name: without })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+});

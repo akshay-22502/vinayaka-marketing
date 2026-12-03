@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
 import { line, paragraphs } from "./schemas";
 
 // The suppliers list in the admin: the manufacturers we buy from. Plain module (no server or
@@ -15,6 +16,8 @@ export type SupplierFilters = {
   country: string;
   /** A city as written on suppliers (matched without case), or "" for all. */
   city: string;
+  /** Which contact details a supplier must have (or lack); see contact-filters.ts. */
+  has: ContactFilter[];
   page: number;
 };
 
@@ -32,6 +35,7 @@ export function parseSupplierFilters(params: SearchParams): SupplierFilters {
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
     country: (firstValue(params.country) ?? "").trim().slice(0, SEARCH_MAX),
     city: (firstValue(params.city) ?? "").trim().slice(0, SEARCH_MAX),
+    has: parseContactFilters(params.has),
     page: page >= 1 ? page : 1,
   };
 }
@@ -42,6 +46,7 @@ export function suppliersHref(filters: Partial<SupplierFilters>): string {
   if (filters.country) query.set("country", filters.country);
   if (filters.city) query.set("city", filters.city);
   if (filters.q) query.set("q", filters.q);
+  if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/suppliers?${text}` : "/admin/suppliers";

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { buyerPlace, containsPattern, distinctCities } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, applyContactFilters, contactFiltersParam, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
 
@@ -38,6 +39,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
   if (filters.country) countQuery = countQuery.eq("country", filters.country);
   if (filters.city) countQuery = countQuery.eq("city", filters.city);
   if (filters.q) countQuery = countQuery.ilike("name", containsPattern(filters.q));
+  countQuery = applyContactFilters(countQuery, filters.has);
   const counted = await countQuery;
   if (counted.error) throw new Error(`Could not count suppliers: ${counted.error.message}`);
 
@@ -51,6 +53,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
   if (filters.country) listQuery = listQuery.eq("country", filters.country);
   if (filters.city) listQuery = listQuery.eq("city", filters.city);
   if (filters.q) listQuery = listQuery.ilike("name", containsPattern(filters.q));
+  listQuery = applyContactFilters(listQuery, filters.has);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load suppliers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as SupplierListRow[];
@@ -72,7 +75,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
     }
   }
 
-  const anyFilter = filters.q !== "" || filters.country !== "" || filters.city !== "";
+  const anyFilter = filters.q !== "" || filters.country !== "" || filters.city !== "" || filters.has.length > 0;
 
   return (
     <>
@@ -88,6 +91,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
 
       <form action="/admin/suppliers" method="get" role="search" className="mt-6 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] sm:items-end">
         {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
+        {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
         <div className="min-w-0">
           <label htmlFor="supplier-search" className="text-sm font-semibold text-slate-800">
             Search by name
@@ -126,6 +130,25 @@ export default async function SuppliersPage({ searchParams }: Props) {
               className={`${pill} ${active ? pillActive : pillIdle}`}
             >
               {option.label}
+            </Link>
+          );
+        })}
+      </div>
+      <div role="group" aria-label="Filter by contact" className="mt-2 flex flex-wrap items-center gap-2">
+        <span aria-hidden="true" className="w-16 text-sm font-semibold text-slate-700">
+          Contact
+        </span>
+        {[null, ...CONTACT_FILTERS].map((filter) => {
+          const active = filter === null ? filters.has.length === 0 : filters.has.includes(filter);
+          const has = filter === null ? [] : toggleContactFilter(filters.has, filter);
+          return (
+            <Link
+              key={filter ?? "any"}
+              href={suppliersHref({ ...filters, has, page: 1 })}
+              aria-current={active ? "true" : undefined}
+              className={`${pill} ${active ? pillActive : pillIdle}`}
+            >
+              {filter === null ? "Any" : CONTACT_FILTER_LABELS[filter]}
             </Link>
           );
         })}
