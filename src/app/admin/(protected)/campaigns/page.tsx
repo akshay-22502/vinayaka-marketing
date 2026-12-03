@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { BUYER_STATUS_LABELS } from "@/lib/admin/buyers";
-import { campaignCountryLabel, statusesText } from "@/lib/admin/campaigns";
+import { campaignAudienceText } from "@/lib/admin/campaigns";
 import { CampaignStatusBadge } from "@/components/admin/CampaignStatusBadge";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { CAMPAIGN_COLUMNS, type CampaignRow } from "@/lib/campaigns/audience";
@@ -31,7 +31,7 @@ export default async function CampaignsPage() {
     <>
       <PageHeader
         title="Campaigns"
-        intro="Email your wholesale buyers from info@terratechbharat.com. Each campaign picks buyers by country and status."
+        intro="Email your wholesale buyers, or your suppliers, from info@terratechbharat.com. Each campaign picks buyers by country and status, or suppliers by country."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/admin/campaigns/templates" className="btn btn-secondary">
@@ -73,7 +73,7 @@ export default async function CampaignsPage() {
                       {row.name}
                     </Link>
                     <span className="mt-1 block text-xs text-slate-600">
-                      {campaignCountryLabel(row.country)} · {statusesText(row.buyer_statuses, BUYER_STATUS_LABELS)}
+                      {campaignAudienceText(row, BUYER_STATUS_LABELS)}
                     </span>
                   </td>
                   <td className={cell}>

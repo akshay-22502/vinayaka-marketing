@@ -35,3 +35,18 @@ export async function finishDailyEmails(sentClaimIds: readonly string[], failedC
     console.error("Could not finish the one-email-a-day claims", error);
   }
 }
+
+/**
+ * The same daily claim for suppliers (claim_supplier_emails): returns supplier id to claim id for
+ * the suppliers who may be emailed now. Finish the claims with finishDailyEmails.
+ */
+export async function claimDailySupplierEmails(items: readonly { supplierId: string; email: string }[], what: string): Promise<Map<string, string>> {
+  if (items.length === 0) return new Map();
+  const { data, error } = await getServiceClient().rpc("claim_supplier_emails", {
+    p_items: items.map((item) => ({ supplier_id: item.supplierId, email: item.email })),
+    p_what: what,
+  });
+  if (error) throw new Error(`Could not check the one-email-a-day limit: ${error.message}`);
+  const rows = (data ?? []) as { supplier_id: string; claim_id: string }[];
+  return new Map(rows.map((row) => [row.supplier_id, row.claim_id]));
+}

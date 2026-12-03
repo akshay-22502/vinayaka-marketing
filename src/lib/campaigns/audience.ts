@@ -2,10 +2,13 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   AUDIENCE_COLUMNS,
+  SUPPLIER_AUDIENCE_COLUMNS,
   campaignBuyerCountries,
+  supplierAsAudience,
   splitAudience,
   type Audience,
   type AudienceBuyer,
+  type CampaignAudience,
   type CampaignCountry,
   type RecentlyEmailed,
 } from "@/lib/admin/campaigns";
@@ -13,7 +16,9 @@ import {
 export type CampaignRow = {
   id: string;
   name: string;
+  audience: CampaignAudience;
   country: CampaignCountry | null;
+  supplier_country: string | null;
   buyer_statuses: string[];
   notes: string;
   status: "draft" | "sending" | "sent";
@@ -25,7 +30,7 @@ export type CampaignRow = {
 };
 
 export const CAMPAIGN_COLUMNS =
-  "id, name, country, buyer_statuses, notes, status, template_id, sent_subject, last_sent_at, created_at, updated_at";
+  "id, name, audience, country, supplier_country, buyer_statuses, notes, status, template_id, sent_subject, last_sent_at, created_at, updated_at";
 
 export type TemplateRow = { id: string; name: string; subject: string; html: string; updated_at: string };
 
@@ -33,7 +38,11 @@ export type TemplateRow = { id: string; name: string; subject: string; html: str
  * The buyers a campaign matches (country and status), split into who gets it now and why the
  * others don't. Runs with the admin's session, so row level security applies.
  */
-export async function loadAudience(supabase: SupabaseClient, campaign: Pick<CampaignRow, "id" | "country" | "buyer_statuses">): Promise<Audience> {
+export async function loadAudience(
+  supabase: SupabaseClient,
+  campaign: Pick<CampaignRow, "id" | "audience" | "country" | "supplier_country" | "buyer_statuses">,
+): Promise<Audience> {
+  if (campaign.audience === "suppliers") return loadSupplierAudience(supabase, campaign);
   let query = supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).in("status", campaign.buyer_statuses).order("company").order("id");
   const countries = campaignBuyerCountries(campaign.country);
   if (countries) query = query.in("country", countries);
@@ -50,14 +59,36 @@ export async function loadAudience(supabase: SupabaseClient, campaign: Pick<Camp
   return splitAudience((buyers.data ?? []) as AudienceBuyer[], sentIds, recent);
 }
 
-/** Buyers and addresses that had an email from us in the last 24 hours (public.buyer_email_log). */
+/**
+ * The suppliers a supplier campaign matches (its country, compared without case, or every country),
+ * split the same way as buyers. Suppliers have no status, so buyer statuses play no part.
+ */
+async function loadSupplierAudience(supabase: SupabaseClient, campaign: Pick<CampaignRow, "id" | "supplier_country">): Promise<Audience> {
+  let query = supabase.from("suppliers").select(SUPPLIER_AUDIENCE_COLUMNS).order("name").order("id");
+  if (campaign.supplier_country) query = query.ilike("country", campaign.supplier_country.replace(/[\\%_]/g, (character) => `\\${character}`));
+
+  const [suppliers, sent, recent] = await Promise.all([
+    query,
+    supabase.from("email_campaign_recipients").select("supplier_id").eq("campaign_id", campaign.id).eq("status", "sent"),
+    loadRecentlyEmailed(supabase),
+  ]);
+  if (suppliers.error) throw new Error(`Could not load the campaign's suppliers: ${suppliers.error.message}`);
+  if (sent.error) throw new Error(`Could not load who already had this campaign: ${sent.error.message}`);
+
+  const sentIds = new Set((sent.data ?? []).map((row) => row.supplier_id as string).filter(Boolean));
+  const members = ((suppliers.data ?? []) as unknown as Omit<AudienceBuyer, "status">[]).map(supplierAsAudience);
+  return splitAudience(members, sentIds, recent);
+}
+
+/** Buyers, suppliers and addresses that had an email from us in the last 24 hours (public.buyer_email_log). */
 export async function loadRecentlyEmailed(supabase: SupabaseClient): Promise<RecentlyEmailed> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase.from("buyer_email_log").select("buyer_id, email").gt("claimed_at", since);
+  const { data, error } = await supabase.from("buyer_email_log").select("buyer_id, supplier_id, email").gt("claimed_at", since);
   if (error) throw new Error(`Could not load who was emailed today: ${error.message}`);
-  const rows = (data ?? []) as { buyer_id: string | null; email: string }[];
+  const rows = (data ?? []) as { buyer_id: string | null; supplier_id: string | null; email: string }[];
   return {
-    buyerIds: new Set(rows.map((row) => row.buyer_id).filter((id): id is string => Boolean(id))),
+    // Buyer and supplier ids together: they are random UUIDs, so they never collide.
+    buyerIds: new Set(rows.flatMap((row) => [row.buyer_id, row.supplier_id]).filter((id): id is string => Boolean(id))),
     emails: new Set(rows.map((row) => row.email.toLowerCase())),
   };
 }

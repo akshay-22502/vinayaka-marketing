@@ -158,7 +158,9 @@ describe("filters", () => {
   });
 
   it("reads the supplier search", () => {
-    expect(parseSupplierFilters({ q: "  Taian ", page: "x" })).toEqual({ q: "Taian", page: 1 });
+    expect(parseSupplierFilters({ q: "  Taian ", page: "x" })).toEqual({ q: "Taian", country: "", city: "", page: 1 });
+    expect(parseSupplierFilters({ country: " China ", city: "Taian" })).toEqual({ q: "", country: "China", city: "Taian", page: 1 });
+    expect(suppliersHref({ country: "India", city: "Ahmedabad", page: 1 })).toBe("/admin/suppliers?country=India&city=Ahmedabad");
     expect(suppliersHref({ q: "A&B", page: 2 })).toBe("/admin/suppliers?q=A%26B&page=2");
     expect(suppliersHref({ q: "" })).toBe("/admin/suppliers");
   });

@@ -51,7 +51,9 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
   const ready = campaignSendingReady();
   const from = campaignFrom();
 
-  const values = previewBuyer ? mergeValuesFor(previewBuyer, env.NEXT_PUBLIC_SITE_URL) : null;
+  const values = previewBuyer ? mergeValuesFor(previewBuyer, env.NEXT_PUBLIC_SITE_URL, campaign.audience) : null;
+  const forSuppliers = campaign.audience === "suppliers";
+  const noun = (n: number) => (forSuppliers ? (n === 1 ? "supplier" : "suppliers") : n === 1 ? "buyer" : "buyers");
   const sendHref = (templateId: string, buyerId?: string) =>
     `/admin/campaigns/${campaign.id}/send?template=${templateId}${buyerId ? `&buyer=${buyerId}` : ""}`;
 
@@ -61,7 +63,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
         Back to {campaign.name}
       </Link>
       <div className="mt-3">
-        <PageHeader title="Send campaign" intro={`${campaign.name}: ${audience.ready.length} ${audience.ready.length === 1 ? "buyer" : "buyers"} will get it.`} />
+        <PageHeader title="Send campaign" intro={`${campaign.name}: ${audience.ready.length} ${noun(audience.ready.length)} will get it.`} />
       </div>
 
       {!ready ? (
@@ -72,7 +74,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
 
       {audience.ready.length === 0 ? (
         <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
-          No buyers to send to: every matching buyer has had this campaign, had another email from us in the last 24 hours,
+          No {noun(2)} to send to: every match has had this campaign, had another email from us in the last 24 hours,
           unsubscribed or has no email address.
         </p>
       ) : (
@@ -167,11 +169,13 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
                   3. Send
                 </h2>
                 <p className="mt-1 text-sm text-slate-700">
-                  Each buyer gets their own copy with their name and an unsubscribe link. Buyers who were Not contacted move to Contacted.
+                  {forSuppliers
+                    ? "Each supplier gets their own copy with their name and an unsubscribe link."
+                    : "Each buyer gets their own copy with their name and an unsubscribe link. Buyers who were Not contacted move to Contacted."}
                 </p>
                 <div className="mt-3">
                   {ready ? (
-                    <SendCampaignConfirm campaignId={campaign.id} templateId={template.id} count={audience.ready.length} from={from} action={sendCampaign} />
+                    <SendCampaignConfirm campaignId={campaign.id} templateId={template.id} count={audience.ready.length} from={from} action={sendCampaign} noun={forSuppliers ? "supplier" : "buyer"} />
                   ) : (
                     <p className="text-sm font-semibold text-amber-900">Sending is off until email sending is set up (SMTP_PASSWORD on Vercel).</p>
                   )}

@@ -20,6 +20,7 @@ test.afterEach(async () => {
     (async () => {
       await service().from("email_campaigns").delete().like("name", `E2E % ${RUN}`);
       await service().from("wholesale_buyers").delete().like("company", `E2E % ${RUN}`);
+      await service().from("suppliers").delete().like("name", `E2E % ${RUN}`);
     })(),
     10_000,
     "campaign cleanup",
@@ -41,7 +42,7 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
 
   await page.goto("/admin/campaigns/new");
   await page.getByLabel("Campaign name").fill(company("intro"));
-  await page.getByLabel("Country").selectOption({ label: "India" });
+  await page.getByLabel("Buyer country (buyer campaigns)").selectOption({ label: "India" });
   await page.getByRole("button", { name: "Save campaign" }).click();
   await expect(page.getByRole("heading", { level: 1, name: company("intro") })).toBeVisible();
 
@@ -81,6 +82,65 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
   await expect(page.getByRole("status")).toContainText("You are unsubscribed");
   const after = await db.from("wholesale_buyers").select("email_opt_out").eq("id", emailed.id).single();
   expect(after.data?.email_opt_out).toBe(true);
+});
+
+test("a supplier campaign goes only to suppliers in the chosen country", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("suppliers")
+    .insert([
+      { name: company("china maker"), country: "China", city: "Taian", email: `cn-${RUN}@example.com`, contact_person: "Mr. Allen" },
+      { name: company("india maker"), country: "India", city: "Ahmedabad", email: `in-${RUN}@example.com`, contact_person: "" },
+    ])
+    .select("id, name");
+  expect(inserted.error).toBeNull();
+  const china = inserted.data!.find((row) => row.name === company("china maker"))!;
+
+  await page.goto("/admin/campaigns/new");
+  await page.getByLabel("Campaign name").fill(company("sourcing"));
+  await page.getByLabel("Send to").selectOption({ label: "Suppliers" });
+  await page.getByLabel("Supplier country (supplier campaigns)").selectOption({ label: "China" });
+  await page.getByRole("button", { name: "Save campaign" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: company("sourcing") })).toBeVisible();
+  await expect(page.getByText("Suppliers · China")).toBeVisible();
+
+  await page.getByText(/Show the (\d+ suppliers|supplier) who will get it/).click();
+  await expect(page.getByRole("link", { name: company("china maker") })).toHaveAttribute("href", `/admin/suppliers/${china.id}`);
+  await expect(page.getByRole("link", { name: company("india maker") })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Send campaign" }).click();
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await page.getByLabel("Preview as").selectOption({ label: company("china maker") });
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Allen,")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Send to \d+ suppliers?$/ }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Sent to \d+ suppliers?/ })).toBeVisible();
+
+  const recipients = await db.from("email_campaign_recipients").select("supplier_id, buyer_id, status").eq("supplier_id", china.id);
+  expect(recipients.data).toEqual([{ supplier_id: china.id, buyer_id: null, status: "sent" }]);
+});
+
+test("the suppliers list filters by country and city", async ({ page }) => {
+  const db = service();
+  const inserted = await db.from("suppliers").insert([
+    { name: company("taian"), country: "China", city: "Taian" },
+    { name: company("jinan"), country: "China", city: "Jinan" },
+    { name: company("ahmedabad"), country: "India", city: "Ahmedabad" },
+  ]);
+  expect(inserted.error).toBeNull();
+
+  await page.goto(`/admin/suppliers?q=${encodeURIComponent(RUN)}`);
+  await page.getByRole("group", { name: "Filter by country" }).getByRole("link", { name: "China" }).click();
+  await expect(page.getByRole("link", { name: company("taian") })).toBeVisible();
+  await expect(page.getByRole("link", { name: company("ahmedabad") })).toHaveCount(0);
+
+  await page.getByLabel("City").selectOption("Taian");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page.getByRole("link", { name: company("taian") })).toBeVisible();
+  await expect(page.getByRole("link", { name: company("jinan") })).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
 });
 
 test("templates can be created with a live preview, and must keep an unsubscribe link", async ({ page }) => {

@@ -6,6 +6,8 @@ import { FORM_ERROR } from "@/lib/admin/action-result";
 import type { SendResult } from "@/app/admin/(protected)/campaigns/actions";
 
 type Props = {
+  /** What the recipients are called: "buyer" (default) or "supplier". */
+  noun?: "buyer" | "supplier";
   campaignId: string;
   templateId: string;
   count: number;
@@ -18,14 +20,14 @@ type Props = {
  * Focus starts on Cancel so a stray Enter sends nothing. Afterwards it opens the campaign page,
  * which says how many went out.
  */
-export function SendCampaignConfirm({ campaignId, templateId, count, from, action }: Props) {
+export function SendCampaignConfirm({ campaignId, templateId, count, from, action, noun = "buyer" }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
-  const buyers = count === 1 ? "1 buyer" : `${count} buyers`;
+  const buyers = count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 
   useEffect(() => {
     if (confirming) cancelRef.current?.focus();
