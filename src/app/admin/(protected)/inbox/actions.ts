@@ -1,0 +1,174 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib/admin/action-result";
+import { dbFailure } from "@/lib/admin/crud";
+import { hitRateLimit, LIMITS, RATE_LIMITED_MESSAGE } from "@/lib/admin/rate-limit";
+import { requireAdmin } from "@/lib/admin/require-admin";
+import { UUID_PATTERN } from "@/lib/admin/schemas";
+import { loadContactIndex } from "@/lib/email/contacts";
+import { INBOX_NOT_CONFIGURED_MESSAGE, INBOX_UNREACHABLE_MESSAGE, inboxReady, moveToTrash, readMessage, setSeen } from "@/lib/email/imap";
+import {
+  buildReplyHtml,
+  buildReplyText,
+  domainOf,
+  extractAddresses,
+  isPublicDomain,
+  matchContacts,
+  parseFolder,
+  quoteHeader,
+  replyReferences,
+  replySubject,
+} from "@/lib/email/inbox";
+import { sendFromMailbox } from "@/lib/email/reply";
+
+// Admin > Inbox: replying, read/unread, delete, and "this buyer replied". The mailbox itself is
+// the record (nothing is stored here), so every action reads the message again from the server
+// rather than trusting what the page sent.
+
+const MAX_REPLY_LENGTH = 20_000;
+const GONE_MESSAGE = "This email is no longer in the mailbox. It may have been moved or deleted in webmail.";
+
+function message(uid: unknown): number | null {
+  return typeof uid === "number" && Number.isInteger(uid) && uid > 0 ? uid : null;
+}
+
+function refresh(): void {
+  revalidatePath("/admin/inbox", "layout");
+}
+
+/**
+ * Sends a reply to an email, from info@, with the original quoted below and the thread headers
+ * set, so it lands in the same conversation in the other person's mail program. A reply to one of
+ * our own sent emails goes to the people it was sent to. Buyers the reply goes to get a note.
+ */
+export async function sendInboxReply(folderKey: unknown, uidValue: unknown, bodyValue: unknown): Promise<ActionResult> {
+  const { supabase, userId } = await requireAdmin();
+  const folder = parseFolder(folderKey);
+  const uid = message(uidValue);
+  if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+  const body = typeof bodyValue === "string" ? bodyValue.trim() : "";
+  if (!body) return failure({ body: "Write your reply first." });
+  if (body.length > MAX_REPLY_LENGTH) return failure({ body: `Keep the reply under ${MAX_REPLY_LENGTH.toLocaleString("en-IN")} characters.` });
+  if (!inboxReady()) return failure({ [FORM_ERROR]: INBOX_NOT_CONFIGURED_MESSAGE });
+  if (!(await hitRateLimit(`inbox-reply:${userId}`, LIMITS.inboxRepliesPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
+
+  let original;
+  try {
+    original = await readMessage(folder, uid, false);
+  } catch (error) {
+    console.error("Could not read the email to reply to", error);
+    return failure({ [FORM_ERROR]: INBOX_UNREACHABLE_MESSAGE });
+  }
+  if (!original) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+
+  const to = folder === "sent" ? original.to[0]?.address : (original.replyTo ?? original.from)?.address;
+  if (!to) return failure({ [FORM_ERROR]: "This email has no address to reply to." });
+
+  const fromLabel = original.from ? original.from.name || original.from.address : "They";
+  const header = quoteHeader(fromLabel, original.date ? new Date(original.date) : null);
+  const originalText = original.text || "";
+  try {
+    await sendFromMailbox({
+      to,
+      subject: replySubject(original.subject),
+      text: buildReplyText(body, header, originalText),
+      html: buildReplyHtml(body, header, originalText),
+      inReplyTo: original.messageId ?? undefined,
+      references: replyReferences(original.messageId, original.references),
+    });
+  } catch (error) {
+    console.error("Could not send the inbox reply", error);
+    return failure({ [FORM_ERROR]: "The reply was not sent. The mail server refused it or could not be reached. Please try again." });
+  }
+
+  // A note on each buyer whose exact address the reply went to, so their page tells the story.
+  try {
+    const index = await loadContactIndex(supabase);
+    const buyers = matchContacts(to, index).filter((contact) => contact.kind === "buyer" && contact.match === "address");
+    if (buyers.length) {
+      const noted = await supabase
+        .from("wholesale_buyer_notes")
+        .insert(buyers.map((buyer) => ({ buyer_id: buyer.id, body: `Replied by email to ${to}: "${replySubject(original.subject)}".` })));
+      if (noted.error) console.error("Could not add the reply note", noted.error);
+      revalidatePath("/admin/buyers", "layout");
+    }
+  } catch (error) {
+    console.error("Could not note the reply on the buyer", error);
+  }
+
+  refresh();
+  return { ok: true };
+}
+
+/** Marks an email read or unread in the mailbox. */
+export async function setInboxSeen(folderKey: unknown, uidValue: unknown, seen: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const uid = message(uidValue);
+  if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+  try {
+    await setSeen(parseFolder(folderKey), uid, seen === true);
+  } catch (error) {
+    console.error("Could not change the read flag", error);
+    return failure({ [FORM_ERROR]: INBOX_UNREACHABLE_MESSAGE });
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Moves an email to the mailbox's Trash (it can still be restored in webmail). */
+export async function trashInboxMessage(folderKey: unknown, uidValue: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const uid = message(uidValue);
+  if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+  try {
+    if (!(await moveToTrash(parseFolder(folderKey), uid))) return failure({ [FORM_ERROR]: "The mailbox has no Trash folder, so nothing was deleted." });
+  } catch (error) {
+    console.error("Could not move the email to Trash", error);
+    return failure({ [FORM_ERROR]: INBOX_UNREACHABLE_MESSAGE });
+  }
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * "This buyer replied": a note that moves the buyer to In discussion, which also takes them out
+ * of the follow-up emails (those go only to buyers who are Contacted). Checks on the server that
+ * the email really is from one of the buyer's addresses.
+ */
+export async function markBuyerReplied(buyerId: unknown, folderKey: unknown, uidValue: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
+  const uid = message(uidValue);
+  if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+
+  const buyer = await supabase.from("wholesale_buyers").select("id, email").eq("id", buyerId).maybeSingle();
+  if (buyer.error) return dbFailure(buyer.error);
+  if (!buyer.data) return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
+
+  let original;
+  try {
+    original = await readMessage(parseFolder(folderKey), uid, false);
+  } catch (error) {
+    console.error("Could not read the email", error);
+    return failure({ [FORM_ERROR]: INBOX_UNREACHABLE_MESSAGE });
+  }
+  if (!original) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+
+  const sender = original.from?.address ?? "";
+  const theirs = extractAddresses(buyer.data.email as string);
+  const senderDomain = domainOf(sender);
+  const sameDomain = !isPublicDomain(senderDomain) && theirs.some((address) => domainOf(address) === senderDomain);
+  if (!theirs.includes(sender) && !sameDomain) return failure({ [FORM_ERROR]: "This email is not from this buyer's address." });
+
+  const noted = await supabase.from("wholesale_buyer_notes").insert({
+    buyer_id: buyerId,
+    body: `They replied by email from ${sender}: "${original.subject}".`,
+    status: "in_discussion",
+  });
+  if (noted.error) return dbFailure(noted.error);
+
+  revalidatePath("/admin/buyers", "layout");
+  refresh();
+  return { ok: true };
+}

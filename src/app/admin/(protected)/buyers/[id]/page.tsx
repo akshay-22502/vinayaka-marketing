@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BuyerNoteForm } from "@/components/admin/BuyerNoteForm";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
+import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
 import { NoteDeleteButton } from "@/components/admin/NoteDeleteButton";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -210,6 +212,15 @@ export default async function BuyerPage({ params, searchParams }: Props) {
           {/* A new key after each saved note (or status change) brings the form back empty. */}
           <BuyerNoteForm key={`${notes[0]?.id ?? "none"}-${buyer.status}`} buyerId={buyer.id} status={buyer.status} add={addBuyerNote} />
         </div>
+      </section>
+
+      <section aria-labelledby="emails-heading" className="mt-10 max-w-2xl">
+        <h2 id="emails-heading" className="text-lg font-semibold text-navy">
+          Emails
+        </h2>
+        <Suspense fallback={<ContactEmailsLoading />}>
+          <ContactEmails email={buyer.email} />
+        </Suspense>
       </section>
 
       <section aria-labelledby="campaigns-heading" className="mt-10 max-w-2xl">

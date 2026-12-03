@@ -22,6 +22,8 @@ export const LIMITS = {
   testEmailsPerUser: { max: 10, windowSeconds: 60 * 60 },
   /** Emails sent from a buyer's page. */
   buyerEmailsPerUser: { max: 30, windowSeconds: 60 * 60 },
+  /** Replies sent from Admin > Inbox. */
+  inboxRepliesPerUser: { max: 30, windowSeconds: 60 * 60 },
 } as const;
 
 export type Limit = { max: number; windowSeconds: number };
