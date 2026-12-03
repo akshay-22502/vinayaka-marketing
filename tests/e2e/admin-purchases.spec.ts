@@ -171,3 +171,33 @@ test("the supplier and purchase pages do not scroll sideways on a phone", async 
   await expect(rowLink(page, name)).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+test("the Contact filter on suppliers keeps the search and lists only suppliers with an email", async ({ page }) => {
+  const withEmail = supplierName("contact-email");
+  const without = supplierName("contact-none");
+  // One insert per row: a bulk insert sends NULL for keys a row leaves out.
+  const rows: Record<string, string>[] = [
+    { name: withEmail, country: "China", email: "sales@example.com" },
+    { name: without, country: "China", website: "example.com" },
+  ];
+  for (const row of rows) {
+    const inserted = await service().from("suppliers").insert(row);
+    expect(inserted.error).toBeNull();
+  }
+
+  await page.goto(`/admin/suppliers?q=${encodeURIComponent("E2E contact")}`);
+  await expect(page.getByRole("link", { name: without })).toBeVisible();
+
+  const contact = page.getByRole("group", { name: "Filter by contact" });
+  await contact.getByRole("link", { name: "Has email", exact: true }).click();
+  await expect(page).toHaveURL(/has=email/);
+  await expect(page).toHaveURL(/q=E2E/);
+  await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
+  await expect(page.getByRole("link", { name: without })).toHaveCount(0);
+
+  await contact.getByRole("link", { name: "No email", exact: true }).click();
+  await expect(page).toHaveURL(/has=no-email/);
+  await expect(page.getByRole("link", { name: without })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+});

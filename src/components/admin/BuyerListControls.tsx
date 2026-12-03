@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { buyersHref, type BuyerFilters } from "@/lib/admin/buyers";
+import { contactFiltersParam } from "@/lib/admin/contact-filters";
 
 // The search box and City filter on the buyers list. The list updates as you type (after a short
 // pause) and as soon as a city is picked, by replacing the address, so the server page reloads the
@@ -64,6 +65,8 @@ export function BuyerListControls({ filters, cities }: Props) {
     >
       {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
       {filters.status ? <input type="hidden" name="status" value={filters.status} /> : null}
+      {filters.campaign ? <input type="hidden" name="campaign" value={filters.campaign} /> : null}
+      {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
       <div className="min-w-0">
         <label htmlFor="buyer-search" className="text-sm font-semibold text-slate-800">
           Search by company

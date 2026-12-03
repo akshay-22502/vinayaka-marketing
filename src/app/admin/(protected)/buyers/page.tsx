@@ -16,6 +16,7 @@ import {
   type BuyerCountry,
   type BuyerPriority,
 } from "@/lib/admin/buyers";
+import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, applyContactFilters, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { emailedBuyerIds, sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
@@ -91,7 +92,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (filters.city) countQuery = countQuery.eq("city", filters.city);
   if (filters.status) countQuery = countQuery.eq("status", filters.status);
   if (filters.q) countQuery = countQuery.ilike("company", containsPattern(filters.q));
-  countQuery = byCampaign(countQuery);
+  countQuery = applyContactFilters(byCampaign(countQuery), filters.has);
   const counted = await countQuery;
   if (counted.error) throw new Error(`Could not count buyers: ${counted.error.message}`);
 
@@ -106,7 +107,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (filters.city) listQuery = listQuery.eq("city", filters.city);
   if (filters.status) listQuery = listQuery.eq("status", filters.status);
   if (filters.q) listQuery = listQuery.ilike("company", containsPattern(filters.q));
-  listQuery = byCampaign(listQuery);
+  listQuery = applyContactFilters(byCampaign(listQuery), filters.has);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as BuyerListRow[];
@@ -134,7 +135,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows.map((row) => row.id),
   );
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "";
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0;
 
   return (
     <>
@@ -158,6 +159,16 @@ export default async function BuyersPage({ searchParams }: Props) {
           {BUYER_COUNTRIES.map((country) => (
             <FilterLink key={country} href={buyersHref({ ...filters, country, city: "", page: 1 })} active={filters.country === country}>
               {countryName(country)}
+            </FilterLink>
+          ))}
+        </FilterGroup>
+        <FilterGroup label="Contact">
+          <FilterLink href={buyersHref({ ...filters, has: [], page: 1 })} active={filters.has.length === 0}>
+            Any
+          </FilterLink>
+          {CONTACT_FILTERS.map((filter) => (
+            <FilterLink key={filter} href={buyersHref({ ...filters, has: toggleContactFilter(filters.has, filter), page: 1 })} active={filters.has.includes(filter)}>
+              {CONTACT_FILTER_LABELS[filter]}
             </FilterLink>
           ))}
         </FilterGroup>

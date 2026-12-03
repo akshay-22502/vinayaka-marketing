@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
 import { line, paragraphs } from "./schemas";
 
 // The wholesale buyers list in the admin: statuses, the list's query parameters and the form
@@ -52,6 +53,8 @@ export type BuyerFilters = {
    * campaign, "any" for buyers sent at least one, or a campaign id for buyers sent that campaign.
    */
   campaign: string;
+  /** Which contact details a buyer must have (or lack); see contact-filters.ts. */
+  has: ContactFilter[];
   page: number;
 };
 
@@ -85,6 +88,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     status: oneOf(BUYER_STATUSES, firstValue(params.status)),
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
     campaign: campaignFilter(firstValue(params.campaign)),
+    has: parseContactFilters(params.has),
     page: page >= 1 ? page : 1,
   };
 }
@@ -97,6 +101,7 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.status) query.set("status", filters.status);
   if (filters.q) query.set("q", filters.q);
   if (filters.campaign) query.set("campaign", filters.campaign);
+  if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";
