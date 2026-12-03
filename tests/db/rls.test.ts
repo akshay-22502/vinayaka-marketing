@@ -947,6 +947,55 @@ describe("email campaigns", () => {
     await admin.from("email_campaigns").delete().eq("id", campaign.data!.id);
   });
 
+  it("opens and clicks are counted by tracking token, for sent emails only, and old rows stay untracked", async () => {
+    const campaign = await admin.from("email_campaigns").insert({ name: `Tracking ${run}`, country: "IN" }).select("id").single();
+    expect(campaign.error).toBeNull();
+    const tracked = randomUUID();
+    const failedToken = randomUUID();
+    const inserted = await admin
+      .from("email_campaign_recipients")
+      .insert({ campaign_id: campaign.data!.id, buyer_id: buyerId, email: "a@b.test", status: "sent", tracking_token: tracked, tracked: true })
+      .select("tracked")
+      .single();
+    expect(inserted.error).toBeNull();
+    const untracked = await admin
+      .from("email_campaign_recipients")
+      .insert({ campaign_id: campaign.data!.id, email: "c@d.test", status: "failed", tracking_token: failedToken })
+      .select("tracked, tracking_token")
+      .single();
+    expect(untracked.data?.tracked).toBe(false);
+
+    expect((await anon.rpc("record_email_open", { token: randomUUID() })).data).toBe(false);
+    expect((await anon.rpc("record_email_open", { token: failedToken })).data).toBe(false);
+    expect((await anon.rpc("record_email_open", { token: tracked })).data).toBe(true);
+    expect((await anon.rpc("record_email_open", { token: tracked })).data).toBe(true);
+    let row = await service.from("email_campaign_recipients").select("open_count, opened_at, click_count, clicked_at").eq("tracking_token", tracked).single();
+    expect(row.data?.open_count).toBe(2);
+    expect(row.data?.opened_at).not.toBeNull();
+    expect(row.data?.clicked_at).toBeNull();
+
+    expect((await anon.rpc("record_email_click", { token: tracked })).data).toBe(true);
+    row = await service.from("email_campaign_recipients").select("open_count, opened_at, click_count, clicked_at").eq("tracking_token", tracked).single();
+    expect(row.data?.click_count).toBe(1);
+    expect(row.data?.clicked_at).not.toBeNull();
+
+    // A visitor still cannot read or change the log directly.
+    expect((await anon.from("email_campaign_recipients").select("*")).data ?? []).toHaveLength(0);
+    await admin.from("email_campaigns").delete().eq("id", campaign.data!.id);
+  });
+
+  it("a click alone also marks the email opened (the image may have been blocked)", async () => {
+    const campaign = await admin.from("email_campaigns").insert({ name: `Click only ${run}`, country: "IN" }).select("id").single();
+    const tokenValue = randomUUID();
+    await admin
+      .from("email_campaign_recipients")
+      .insert({ campaign_id: campaign.data!.id, buyer_id: buyerId, email: "a@b.test", status: "sent", tracking_token: tokenValue, tracked: true });
+    expect((await anon.rpc("record_email_click", { token: tokenValue })).data).toBe(true);
+    const row = await service.from("email_campaign_recipients").select("opened_at, open_count").eq("tracking_token", tokenValue).single();
+    expect(row.data?.opened_at).not.toBeNull();
+    await admin.from("email_campaigns").delete().eq("id", campaign.data!.id);
+  });
+
   it("a visitor with the token can unsubscribe that buyer (once), and a wrong token does nothing", async () => {
     const wrong = await anon.rpc("unsubscribe_buyer", { token: randomUUID() });
     expect(wrong.data).toBe(false);

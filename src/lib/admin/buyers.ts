@@ -103,14 +103,29 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
 }
 
 /** A campaign email a buyer was sent, for the list and the buyer page. */
-export type SentCampaign = { campaign_id: string; name: string; sent_at: string | null };
+export type SentCampaign = {
+  campaign_id: string;
+  name: string;
+  sent_at: string | null;
+  /** Whether the email carried open and click tracking, and how far it got. */
+  tracked?: boolean;
+  opened_at?: string | null;
+  clicked_at?: string | null;
+};
 
 /**
  * Each buyer's sent campaign emails, newest first, from the recipients log joined to campaign
  * names. Campaigns no longer in the list show as "Deleted campaign".
  */
 export function sentCampaignsByBuyer(
-  recipients: readonly { buyer_id: string | null; campaign_id: string; sent_at: string | null }[],
+  recipients: readonly {
+    buyer_id: string | null;
+    campaign_id: string;
+    sent_at: string | null;
+    tracked?: boolean;
+    opened_at?: string | null;
+    clicked_at?: string | null;
+  }[],
   names: ReadonlyMap<string, string>,
 ): Map<string, SentCampaign[]> {
   const byBuyer = new Map<string, SentCampaign[]>();
@@ -118,7 +133,14 @@ export function sentCampaignsByBuyer(
     if (!row.buyer_id) continue;
     const list = byBuyer.get(row.buyer_id) ?? [];
     if (!list.some((sent) => sent.campaign_id === row.campaign_id)) {
-      list.push({ campaign_id: row.campaign_id, name: names.get(row.campaign_id) ?? "Deleted campaign", sent_at: row.sent_at });
+      list.push({
+        campaign_id: row.campaign_id,
+        name: names.get(row.campaign_id) ?? "Deleted campaign",
+        sent_at: row.sent_at,
+        tracked: row.tracked ?? false,
+        opened_at: row.opened_at ?? null,
+        clicked_at: row.clicked_at ?? null,
+      });
     }
     byBuyer.set(row.buyer_id, list);
   }

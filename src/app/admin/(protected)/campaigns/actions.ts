@@ -24,6 +24,7 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN, parseForm, parseInput } from "@/lib/admin/schemas";
 import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow, type TemplateRow } from "@/lib/campaigns/audience";
 import { claimDailyEmails, claimDailySupplierEmails, finishDailyEmails } from "@/lib/campaigns/daily-limit";
+import { addOpenPixel, openPixelUrl, trackClicks } from "@/lib/campaigns/open-tracking";
 import { addUtmTags, campaignTag } from "@/lib/campaigns/tracking";
 import { NOT_CONFIGURED_MESSAGE, campaignSendingReady, sendCampaignEmails, type CampaignEmail } from "@/lib/campaigns/sender";
 import { env } from "@/lib/env";
@@ -140,7 +141,7 @@ export type SendResult = { ok: true; sent: number; failed: number; skipped: numb
  * Sends a campaign with the chosen template to every matching buyer who has an email address,
  * has not opted out, has not had this campaign yet and has not had any email from us in the last
  * 24 hours (claimed in the database first, so a second send cannot reach them twice in a day).
- * Each email is filled in for its buyer.
+ * Each email is filled in for its buyer, and carries an open image and tracked links.
  * Then it records who got it, adds a dated note to each buyer (moving "Not contacted" buyers to
  * "Contacted"), and keeps a copy of the subject and HTML on the campaign.
  */
@@ -200,14 +201,18 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
     }
 
     const siteUrl = env.NEXT_PUBLIC_SITE_URL;
-    const emails: CampaignEmail[] = ready.map((buyer) => {
+    // Each email gets its own tracking token: an invisible image counts the open, and links to our
+    // site go through the click counter. The plain-text version keeps the direct links.
+    const tokens = ready.map(() => crypto.randomUUID());
+    const emails: CampaignEmail[] = ready.map((buyer, index) => {
       const values = mergeValuesFor(buyer, siteUrl, campaign.audience);
-      const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(campaign.name));
+      const tagged = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(campaign.name));
+      const html = addOpenPixel(trackClicks(tagged, siteUrl, tokens[index]), openPixelUrl(siteUrl, tokens[index]));
       return {
         to: firstEmail(buyer.email) as string,
         subject: fillMergeTags(template.subject, values, { html: false }),
         html,
-        text: htmlToText(html),
+        text: htmlToText(tagged),
         oneClickUnsubscribeUrl: oneClickUnsubscribeUrl(siteUrl, buyer.unsubscribe_token),
       };
     });
@@ -230,6 +235,8 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
         error: outcome.ok ? "" : outcome.error.slice(0, 500),
         provider_id: outcome.ok ? outcome.id : "",
         sent_at: now,
+        tracking_token: tokens[index],
+        tracked: true,
       };
     });
     const saved = await supabase
