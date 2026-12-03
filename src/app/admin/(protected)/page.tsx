@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { inboxReady, unreadCount } from "@/lib/email/imap";
 import { loadEmailStats } from "@/lib/campaigns/email-stats";
 import { formatRate, type EmailStats } from "@/lib/campaigns/open-tracking";
 
@@ -43,6 +45,22 @@ async function campaignEmailStats(supabase: Awaited<ReturnType<typeof requireAdm
   }
 }
 
+/** Unread emails in info@, read live from the mailbox (inside Suspense, so a slow server never holds up the page). */
+async function UnreadEmailsCard() {
+  let value: number | string = "–";
+  let hint = "In the info@ inbox";
+  if (!inboxReady()) hint = "Inbox not set up yet";
+  else {
+    try {
+      value = await unreadCount();
+    } catch (error) {
+      console.error("Could not count unread emails", error);
+      hint = "Could not reach the mailbox";
+    }
+  }
+  return <StatCard href="/admin/inbox" label="Unread emails" value={value} hint={hint} testId="count-unread-emails" />;
+}
+
 export default async function DashboardPage() {
   const { supabase } = await requireAdmin();
 
@@ -61,7 +79,7 @@ export default async function DashboardPage() {
       <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Dashboard</h1>
       <p className="mt-1 text-slate-600">What needs attention, and what is live on the site.</p>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           href="/admin/quotes?status=new"
           label="New quote requests"
@@ -69,6 +87,9 @@ export default async function DashboardPage() {
           hint="Waiting for a first reply"
           testId="count-new-quotes"
         />
+        <Suspense fallback={<StatCard href="/admin/inbox" label="Unread emails" value="…" hint="Opening the mailbox" testId="count-unread-emails" />}>
+          <UnreadEmailsCard />
+        </Suspense>
         <StatCard
           href="/admin/products"
           label="Published products"

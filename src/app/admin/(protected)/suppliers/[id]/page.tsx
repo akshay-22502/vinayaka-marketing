@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
+import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
@@ -171,6 +173,15 @@ export default async function SupplierPage({ params }: Props) {
           ) : null}
         </div>
       ) : null}
+
+      <section aria-labelledby="emails-heading" className="mt-8 max-w-2xl">
+        <h2 id="emails-heading" className="text-lg font-semibold text-navy">
+          Emails
+        </h2>
+        <Suspense fallback={<ContactEmailsLoading />}>
+          <ContactEmails email={supplier.email} />
+        </Suspense>
+      </section>
 
       <section aria-labelledby="purchases-heading" className="mt-8">
         <h2 id="purchases-heading" className="text-lg font-semibold text-navy">
