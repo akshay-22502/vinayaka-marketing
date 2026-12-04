@@ -8,9 +8,11 @@ import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/Co
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
+import { QuoteStatusBadge } from "@/components/admin/SupplierQuoteBadges";
 import { buyerPlace, websiteHref } from "@/lib/admin/buyers";
 import { PURCHASE_LIST_COLUMNS, withSums, type PurchaseListRow } from "@/lib/admin/purchase-list";
 import { safeMailto } from "@/lib/admin/quote-view";
+import { PRICE_BASIS_LABELS, deliveryText, formatUnitPrice, type QuotePriceBasis } from "@/lib/admin/supplier-quotes";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { telHref, whatsappHref } from "@/lib/contact";
@@ -33,6 +35,19 @@ type SupplierRow = {
   payment_terms: string;
   notes: string;
   updated_at: string;
+};
+
+type SupplierQuoteRow = {
+  id: string;
+  comparison_id: string;
+  status: string;
+  currency: string;
+  unit_price: number | string;
+  price_basis: string;
+  incoterm: string | null;
+  delivery_place: string;
+  quote_date: string | null;
+  quote_comparisons: { title: string } | null;
 };
 
 const COLUMNS = "id, name, country, city, location, contact_person, phone, mobile, email, website, makes, payment_terms, notes, updated_at";
@@ -110,7 +125,7 @@ export default async function SupplierPage({ params }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [supplierResult, purchasesResult] = await Promise.all([
+  const [supplierResult, purchasesResult, quotesResult] = await Promise.all([
     supabase.from("suppliers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase
       .from("purchases")
@@ -118,10 +133,17 @@ export default async function SupplierPage({ params }: Props) {
       .eq("supplier_id", id)
       .order("order_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("supplier_quotes")
+      .select("id, comparison_id, status, currency, unit_price, price_basis, incoterm, delivery_place, quote_date, quote_comparisons(title)")
+      .eq("supplier_id", id)
+      .order("created_at", { ascending: false }),
   ]);
   if (supplierResult.error) throw new Error(`Could not load the supplier: ${supplierResult.error.message}`);
   if (purchasesResult.error) throw new Error(`Could not load the supplier's purchases: ${purchasesResult.error.message}`);
+  if (quotesResult.error) throw new Error(`Could not load the supplier's quotes: ${quotesResult.error.message}`);
   if (!supplierResult.data) notFound();
+  const quotes = (quotesResult.data ?? []) as unknown as SupplierQuoteRow[];
   const supplier = supplierResult.data as SupplierRow;
   const purchases = await withSums(supabase, (purchasesResult.data ?? []) as unknown as PurchaseListRow[]);
 
@@ -181,6 +203,41 @@ export default async function SupplierPage({ params }: Props) {
         <Suspense fallback={<ContactEmailsLoading />}>
           <ContactEmails email={supplier.email} />
         </Suspense>
+      </section>
+
+      <section aria-labelledby="quotes-heading" className="mt-8 max-w-2xl">
+        <h2 id="quotes-heading" className="text-lg font-semibold text-navy">
+          Quotes
+        </h2>
+        {quotes.length === 0 ? (
+          <p className="mt-3 text-slate-600">
+            No quotes from this supplier yet. Add one from a comparison in{" "}
+            <Link href="/admin/supplier-quotes" className="font-semibold text-navy underline underline-offset-4">
+              Supplier quotes
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+            {quotes.map((quote) => (
+              <li key={quote.id} className="flex flex-wrap items-start justify-between gap-2 p-3">
+                <span className="min-w-0">
+                  <Link
+                    href={`/admin/supplier-quotes/${quote.comparison_id}/quotes/${quote.id}`}
+                    className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]"
+                  >
+                    {quote.quote_comparisons?.title ?? "Quote"}
+                  </Link>
+                  <span className="block text-sm text-slate-700">
+                    {formatUnitPrice(Number(quote.unit_price), quote.currency)} {PRICE_BASIS_LABELS[quote.price_basis as QuotePriceBasis] ?? ""}
+                    {deliveryText(quote) ? ` · ${deliveryText(quote)}` : ""}
+                  </span>
+                </span>
+                <QuoteStatusBadge status={quote.status} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="purchases-heading" className="mt-8">

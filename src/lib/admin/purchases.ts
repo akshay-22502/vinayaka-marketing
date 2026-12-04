@@ -34,7 +34,7 @@ export const PURCHASE_STEP_LABELS: Record<PurchaseStep, string> = {
 };
 
 /** Delivery terms on a quotation: they decide which costs the supplier's price already covers. */
-export const INCOTERMS = ["EXW", "FOB", "CFR", "CIF", "DAP", "DDP"] as const;
+export const INCOTERMS = ["EXW", "FOB", "CFR", "CIF", "DAP", "DDP", "FOR"] as const;
 export type Incoterm = (typeof INCOTERMS)[number];
 
 export const INCOTERM_LABELS: Record<Incoterm, string> = {
@@ -44,15 +44,22 @@ export const INCOTERM_LABELS: Record<Incoterm, string> = {
   CIF: "CIF (supplier pays sea freight and insurance)",
   DAP: "DAP (delivered, we pay duty)",
   DDP: "DDP (delivered, duty paid)",
+  FOR: "FOR (Indian terms: delivered to the named place)",
 };
 
 export const PURCHASE_DESTINATIONS = ["IN", "AE"] as const satisfies readonly Country[];
 
 /** The currencies a supplier is paid in. */
-export const PURCHASE_CURRENCIES = ["USD", "CNY"] as const;
+export const PURCHASE_CURRENCIES = ["USD", "CNY", "INR", "AED", "EUR"] as const;
 export type PurchaseCurrency = (typeof PURCHASE_CURRENCIES)[number];
 
-export const PURCHASE_CURRENCY_LABELS: Record<PurchaseCurrency, string> = { USD: "US dollar (USD)", CNY: "Chinese yuan (CNY)" };
+export const PURCHASE_CURRENCY_LABELS: Record<PurchaseCurrency, string> = {
+  USD: "US dollar (USD)",
+  CNY: "Chinese yuan (CNY)",
+  INR: "Indian rupee (INR)",
+  AED: "UAE dirham (AED)",
+  EUR: "Euro (EUR)",
+};
 
 /** The currency costs and the landed cost are counted in: rupees for India, dirhams for the UAE. */
 export function localCurrency(destination: Country): "INR" | "AED" {

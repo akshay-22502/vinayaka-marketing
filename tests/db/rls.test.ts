@@ -546,6 +546,51 @@ describe("wholesale buyers", () => {
   });
 });
 
+describe("supplier quotes", () => {
+  let supplierId: string;
+  let comparisonId: string;
+  let quoteId: string;
+
+  beforeAll(async () => {
+    supplierId = await insert("suppliers", { name: `Quoting supplier ${run}` });
+    comparisonId = await insert("quote_comparisons", { title: `HDPE 1.5 mm ${run}`, usd_inr: 85 });
+    quoteId = await insert("supplier_quotes", { comparison_id: comparisonId, supplier_id: supplierId, currency: "INR", unit_price: 136 });
+  });
+
+  it("are hidden from visitors and signed-in non-admins, who cannot write them either", async () => {
+    for (const client of [anon, member]) {
+      for (const table of ["quote_comparisons", "supplier_quotes"]) {
+        const { data } = await client.from(table).select("*");
+        expect(data ?? [], table).toHaveLength(0);
+      }
+      expect((await client.from("quote_comparisons").insert({ title: "x" })).error).not.toBeNull();
+      expect((await client.from("supplier_quotes").insert({ comparison_id: comparisonId, supplier_id: supplierId, unit_price: 1 })).error).not.toBeNull();
+      const update = await client.from("supplier_quotes").update({ unit_price: 1 }).eq("id", quoteId).select();
+      expect(update.data ?? []).toHaveLength(0);
+    }
+  });
+
+  it("an admin can read and write them, a supplier with quotes cannot be deleted, and a comparison takes its quotes with it", async () => {
+    const quotes = await admin.from("supplier_quotes").select("id").eq("comparison_id", comparisonId);
+    expect(quotes.data).toHaveLength(1);
+    expect((await admin.from("suppliers").delete().eq("id", supplierId)).error?.code).toBe("23503");
+
+    const bad = async (row: Record<string, unknown>) =>
+      (await service.from("supplier_quotes").insert({ comparison_id: comparisonId, supplier_id: supplierId, unit_price: 1, ...row })).error?.code;
+    expect(await bad({ currency: "GBP" })).toBe("23514");
+    expect(await bad({ price_basis: "bundle" })).toBe("23514");
+    expect(await bad({ unit_price: -1 })).toBe("23514");
+    expect(await bad({ status: "won" })).toBe("23514");
+    expect((await service.from("quote_comparisons").insert({ title: "" })).error?.code).toBe("23514");
+    expect((await service.from("quote_comparisons").insert({ title: "x", currency: "CNY" })).error?.code).toBe("23514");
+
+    const removed = await admin.from("quote_comparisons").delete().eq("id", comparisonId).select("id");
+    expect(removed.data).toHaveLength(1);
+    expect((await service.from("supplier_quotes").select("id").eq("id", quoteId)).data).toEqual([]);
+    await service.from("suppliers").delete().eq("id", supplierId);
+  });
+});
+
 describe("suppliers and purchases", () => {
   const tables = ["suppliers", "purchases", "purchase_items", "purchase_costs"];
   let supplierId: string;
@@ -592,7 +637,7 @@ describe("suppliers and purchases", () => {
     expect(await bad("suppliers", { name: "" })).toBe("23514");
     expect(await bad("purchases", { supplier_id: supplierId, destination: "US", exchange_rate: 1 })).toBe("23514");
     expect(await bad("purchases", { supplier_id: supplierId, destination: "IN", exchange_rate: 0 })).toBe("23514");
-    expect(await bad("purchases", { supplier_id: supplierId, destination: "IN", exchange_rate: 1, currency: "EUR" })).toBe("23514");
+    expect(await bad("purchases", { supplier_id: supplierId, destination: "IN", exchange_rate: 1, currency: "GBP" })).toBe("23514");
     expect(await bad("purchases", { supplier_id: supplierId, destination: "IN", exchange_rate: 1, status: "lost" })).toBe("23514");
     expect(await bad("purchase_items", { purchase_id: purchaseId, rolls: 0, sqm_per_roll: 1, unit_price: 1 })).toBe("23514");
     expect(await bad("purchase_items", { purchase_id: purchaseId, rolls: 1, sqm_per_roll: 1, unit_price: -1 })).toBe("23514");
@@ -638,8 +683,8 @@ describe("database guards", () => {
         "categories", "certifications", "document_categories", "email_campaign_recipients",
         "email_campaigns", "email_templates", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
-        "quote_recipients", "quote_requests", "rate_limits", "site_settings", "spec_models", "spec_properties", "spec_values",
-        "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
+        "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "site_settings", "spec_models", "spec_properties",
+        "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
       ],
     );
     expect(rows.filter((row) => !row.rowsecurity).map((row) => row.tablename)).toEqual([]);
@@ -659,7 +704,7 @@ describe("database guards", () => {
     const { rows } = await db.query<{ tablename: string }>(
       `select t.tablename from (${publicTables}) t
        where t.tablename in ('quote_requests', 'quote_recipients', 'admins', 'wholesale_buyers', 'wholesale_buyer_notes',
-                             'suppliers', 'purchases', 'purchase_items', 'purchase_costs')
+                             'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes')
          and has_table_privilege('anon', t.oid, 'select')`,
     );
     expect(rows).toEqual([]);
