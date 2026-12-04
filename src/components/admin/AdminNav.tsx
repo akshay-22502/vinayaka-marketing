@@ -14,6 +14,7 @@ const SECTIONS = [
   { label: "Buyers", href: "/admin/buyers" },
   { label: "Campaigns", href: "/admin/campaigns" },
   { label: "Suppliers", href: "/admin/suppliers" },
+  { label: "Supplier quotes", href: "/admin/supplier-quotes" },
   { label: "Purchases", href: "/admin/purchases" },
   { label: "Document categories", href: "/admin/document-categories" },
   { label: "Products", href: "/admin/products" },

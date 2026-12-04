@@ -18,6 +18,7 @@ export const NOT_FOUND_MESSAGE = "This item no longer exists. It may have been d
 export const CATEGORY_GONE_MESSAGE = "This category no longer exists. Choose another one.";
 export const SUPPLIER_HAS_PURCHASES_MESSAGE = "This supplier has purchases. Delete those purchases first.";
 export const SUPPLIER_GONE_MESSAGE = "This supplier no longer exists. Choose another one.";
+export const SUPPLIER_HAS_QUOTES_MESSAGE = "This supplier has quotes in Supplier quotes. Delete those quotes first.";
 const NOT_ALLOWED_MESSAGE = "You do not have permission to do that. Sign in again with an admin account.";
 const INVALID_VALUES_MESSAGE =
   "Some values are not valid. Check the model codes, property names and values, then save again.";
@@ -75,6 +76,12 @@ export function fromPgError(error: unknown): ActionFailure {
       return /insert or update on table "purchases"/.test(detail)
         ? failure({ supplier_id: SUPPLIER_GONE_MESSAGE })
         : failure({ [FORM_ERROR]: SUPPLIER_HAS_PURCHASES_MESSAGE });
+    }
+    if (/supplier_quotes_supplier_id/.test(detail)) {
+      // A quote and its supplier (`supplier_quotes.supplier_id` is ON DELETE RESTRICT).
+      return /insert or update on table "supplier_quotes"/.test(detail)
+        ? failure({ supplier_id: SUPPLIER_GONE_MESSAGE })
+        : failure({ [FORM_ERROR]: SUPPLIER_HAS_QUOTES_MESSAGE });
     }
     return failure({ [FORM_ERROR]: LINKED_MESSAGE });
   }
