@@ -8,16 +8,19 @@ import {
   taxLabel,
   termLines,
   unitPriceText,
+  itemTitle,
+  lineAmount,
+  type QuotationItemRow,
   type QuotationRow,
 } from "@/lib/admin/quotations";
 import { formatDate } from "@/lib/format";
 import { LOGO_ASPECT, LOGO_WHITE_PNG } from "./logo";
 import { pdfText } from "./text";
 
-// A quotation as an A4 portrait PDF: our letterhead, who it is for, the product line with the
-// totals and the amount in words, payment and delivery terms, the numbered terms, a signature
-// block, then the product's description, features, the quoted grade's specifications and the
-// applications, all from the catalogue. Built with the PDF standard fonts (Helvetica), so every
+// A quotation as an A4 portrait PDF: our letterhead, who it is for, one price line per product
+// with the totals and the amount in words, payment and delivery terms, the numbered terms, a
+// signature block, then for each product its description, features, the quoted grades'
+// specifications and the applications, all from the catalogue. Built with the PDF standard fonts (Helvetica), so every
 // text goes through pdfText(), which keeps it to the characters those fonts have.
 
 const NAVY = "#253F70";
@@ -27,15 +30,20 @@ const SLATE = "#475569";
 const LINE = "#CBD5E1";
 const TINT = "#F1F5F9";
 
+/** One product on the quotation, for the "About the products" pages. */
 export type QuotationPdfProduct = {
+  id: string;
   name: string;
   category: string;
   summary: string;
   overview: string;
   features: string[];
+  /** The quoted grades' codes, one column each in the specification table. */
+  grades: string[];
+  /** Each property with one value per quoted grade. */
+  specs: { name: string; unit: string; test_method: string; values: string[] }[];
+  applications: { name: string; summary: string }[];
 };
-
-export type QuotationPdfSpec = { name: string; unit: string; test_method: string; value: string };
 
 export type QuotationPdfCompany = {
   name: string;
@@ -48,9 +56,8 @@ export type QuotationPdfCompany = {
 
 export type QuotationPdfData = {
   quote: QuotationRow;
-  product: QuotationPdfProduct | null;
-  specs: QuotationPdfSpec[];
-  applications: { name: string; summary: string }[];
+  items: QuotationItemRow[];
+  products: QuotationPdfProduct[];
   company: QuotationPdfCompany;
 };
 
@@ -152,19 +159,116 @@ function paragraphsOf(text: string): string[] {
         .replace(/__(.+?)__/g, "$1")
         .replace(/\[(.+?)\]\((.+?)\)/g, "$1")
         .replace(/\s*\n\s*/g, " ")
-        .trim(),
+        .trim()
+        // A paragraph in italics, as _..._ or *...*.
+        .replace(/^([_*])(.+)\1$/, "$2"),
     )
     .filter(Boolean);
 }
 
+/** At most this many grade columns side by side; more grades get a second table. */
+const GRADES_PER_TABLE = 4;
+
+function chunks<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let index = 0; index < list.length; index += size) out.push(list.slice(index, index + size));
+  return out;
+}
+
+/** One product's description, features, the quoted grades' specifications and applications. */
+function ProductSection({ product, first }: { product: QuotationPdfProduct; first: boolean }) {
+  const description = paragraphsOf(product.overview || product.summary);
+  const features = product.features.filter((feature) => feature.trim());
+  const gradeGroups = chunks(
+    product.grades.map((grade, column) => ({ grade, column })),
+    GRADES_PER_TABLE,
+  );
+  return (
+    <View break={first} style={first ? undefined : { marginTop: 18 }}>
+      {first ? <Text style={[styles.sectionTitle, { marginTop: 0 }]}>About the products</Text> : null}
+      <View minPresenceAhead={80}>
+        <Text style={styles.productName}>{t(product.name)}</Text>
+        {product.category ? <Text style={styles.muted}>{t(product.category)}</Text> : null}
+      </View>
+      {product.summary && product.overview ? <Text style={[styles.paragraph, styles.bold]}>{t(product.summary)}</Text> : null}
+      {description.map((paragraph, index) => (
+        <Text key={index} style={styles.paragraph}>
+          {t(paragraph)}
+        </Text>
+      ))}
+
+      {features.length > 0 ? (
+        <View>
+          <Text style={[styles.bold, { marginTop: 8, color: NAVY }]} minPresenceAhead={30}>
+            Key features
+          </Text>
+          {features.map((feature, index) => (
+            <View key={index} style={styles.bulletRow} wrap={false}>
+              <Text style={styles.bullet}>•</Text>
+              <Text style={{ flex: 1 }}>{t(feature)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {product.specs.length > 0
+        ? gradeGroups.map((group, groupIndex) => (
+            <View key={groupIndex}>
+              <Text style={[styles.bold, { marginTop: 10, marginBottom: 4, color: NAVY }]} minPresenceAhead={60}>
+                {t(`Specifications: ${group.map((entry) => entry.grade || "quoted grade").join(", ")}`)}
+              </Text>
+              <View style={styles.table}>
+                <View style={styles.headRow}>
+                  <Text style={[styles.headCell, { flex: 1 }]}>Property</Text>
+                  <Text style={[styles.headCell, { width: 100 }]}>Test method</Text>
+                  {group.map((entry) => (
+                    <Text key={entry.column} style={[styles.headCell, { width: 70, textAlign: "right" }]}>
+                      {t(entry.grade || "Value")}
+                    </Text>
+                  ))}
+                </View>
+                {product.specs
+                  .filter((spec) => group.some((entry) => (spec.values[entry.column] ?? "").trim() !== ""))
+                  .map((spec, index) => (
+                    <View key={index} style={[styles.row, index % 2 === 1 ? { backgroundColor: TINT } : {}]} wrap={false}>
+                      <Text style={[styles.specCell, { flex: 1 }]}>{t(spec.unit ? `${spec.name} (${spec.unit})` : spec.name)}</Text>
+                      <Text style={[styles.specCell, styles.muted, { width: 100 }]}>{t(spec.test_method || "-")}</Text>
+                      {group.map((entry) => (
+                        <Text key={entry.column} style={[styles.specCell, styles.bold, { width: 70, textAlign: "right" }]}>
+                          {t(spec.values[entry.column] || "-")}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
+              </View>
+            </View>
+          ))
+        : null}
+
+      {product.applications.length > 0 ? (
+        <View>
+          <Text style={[styles.bold, { marginTop: 10, marginBottom: 2, color: NAVY }]} minPresenceAhead={50}>
+            Applications
+          </Text>
+          {product.applications.map((application, index) => (
+            <View key={index} style={index === 0 ? [styles.appRow, { borderTopWidth: 0 }] : styles.appRow} wrap={false}>
+              <Text style={styles.appName}>{t(application.name)}</Text>
+              <Text style={{ flex: 1 }}>{t(application.summary)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function QuotationDocument({ data }: { data: QuotationPdfData }) {
-  const { quote, product, specs, applications, company } = data;
+  const { quote, items, products, company } = data;
   const currency = quote.currency;
-  const quantity = Number(quote.quantity_sqm);
-  const price = Number(quote.price_per_sqm);
-  const sums = quotationSums(quote);
+  const sums = quotationSums(items, quote.tax_percent);
   const terms = termLines(quote.terms);
-  const productTitle = [quote.product_name, quote.grade].filter(Boolean).join(" - ");
+  const categoryOf = new Map(products.map((product) => [product.id, product.category]));
+  const subject = items.length === 1 ? itemTitle(items[0]) : `${items.length} products`;
   const commercial: [string, string][] = [
     ["Payment terms", quote.payment_terms],
     ["Incoterm", incotermText(quote)],
@@ -174,11 +278,9 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
     ["Delivery time", quote.delivery_time],
     ["Delivery terms", quote.delivery_terms],
   ].filter((entry): entry is [string, string] => Boolean(entry[1]));
-  const featureList = (product?.features ?? []).filter((feature) => feature.trim());
-  const description = product ? paragraphsOf(product.overview || product.summary) : [];
 
   return (
-    <Document title={t(`Quotation ${quote.quote_number}`)} author={t(company.name)} subject={t(`${productTitle} for ${quote.company}`)} creator={t(company.name)} producer={t(company.name)}>
+    <Document title={t(`Quotation ${quote.quote_number}`)} author={t(company.name)} subject={t(`${subject} for ${quote.company}`)} creator={t(company.name)} producer={t(company.name)}>
       <Page size="A4" orientation="portrait" style={styles.page}>
         <View style={styles.footer} fixed>
           <Text>{t(`${company.name}  |  ${company.website}  |  ${company.email}`)}</Text>
@@ -244,17 +346,19 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
               <Text style={[styles.headCell, styles.colRate]}>{`Rate (${currency}/m²)`}</Text>
               <Text style={[styles.headCell, styles.colAmount]}>{`Amount (${currency})`}</Text>
             </View>
-            <View style={styles.row} wrap={false}>
-              <Text style={[styles.cell, styles.colNo]}>1</Text>
-              <View style={[styles.cell, styles.colProduct]}>
-                <Text style={styles.bold}>{t(productTitle)}</Text>
-                {product?.category ? <Text style={styles.muted}>{t(product.category)}</Text> : null}
-                {quote.specification ? <Text style={{ marginTop: 2 }}>{t(quote.specification)}</Text> : null}
+            {items.map((item, index) => (
+              <View key={item.id} style={styles.row} wrap={false}>
+                <Text style={[styles.cell, styles.colNo]}>{index + 1}</Text>
+                <View style={[styles.cell, styles.colProduct]}>
+                  <Text style={styles.bold}>{t(itemTitle(item))}</Text>
+                  {item.product_id && categoryOf.get(item.product_id) ? <Text style={styles.muted}>{t(categoryOf.get(item.product_id))}</Text> : null}
+                  {item.specification ? <Text style={{ marginTop: 2 }}>{t(item.specification)}</Text> : null}
+                </View>
+                <Text style={[styles.cell, styles.colQty]}>{quantityText(Number(item.quantity_sqm), currency)}</Text>
+                <Text style={[styles.cell, styles.colRate]}>{unitPriceText(Number(item.price_per_sqm), currency)}</Text>
+                <Text style={[styles.cell, styles.colAmount, styles.bold]}>{moneyText(lineAmount(item), currency).replace(`${currency} `, "")}</Text>
               </View>
-              <Text style={[styles.cell, styles.colQty]}>{quantityText(quantity, currency)}</Text>
-              <Text style={[styles.cell, styles.colRate]}>{unitPriceText(price, currency)}</Text>
-              <Text style={[styles.cell, styles.colAmount, styles.bold]}>{moneyText(sums.amount, currency).replace(`${currency} `, "")}</Text>
-            </View>
+            ))}
           </View>
           <View style={styles.totals} wrap={false}>
             <View style={styles.totalsBox}>
@@ -321,70 +425,9 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
             </View>
           </View>
 
-          {product ? (
-            <View break>
-              <Text style={[styles.sectionTitle, { marginTop: 0 }]}>
-                About the product
-              </Text>
-              <Text style={styles.productName}>{t(quote.product_name)}</Text>
-              {product.summary && product.overview ? <Text style={[styles.paragraph, styles.bold]}>{t(product.summary)}</Text> : null}
-              {description.map((paragraph, index) => (
-                <Text key={index} style={styles.paragraph}>
-                  {t(paragraph)}
-                </Text>
-              ))}
-
-              {featureList.length > 0 ? (
-                <View>
-                  <Text style={[styles.bold, { marginTop: 8, color: NAVY }]} minPresenceAhead={30}>
-                    Key features
-                  </Text>
-                  {featureList.map((feature, index) => (
-                    <View key={index} style={styles.bulletRow} wrap={false}>
-                      <Text style={styles.bullet}>•</Text>
-                      <Text style={{ flex: 1 }}>{t(feature)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {specs.length > 0 ? (
-                <View>
-                  <Text style={styles.sectionTitle} minPresenceAhead={60}>
-                    {t(`Specifications${quote.grade ? `: ${quote.grade}` : ""}`)}
-                  </Text>
-                  <View style={styles.table}>
-                    <View style={styles.headRow}>
-                      <Text style={[styles.headCell, { flex: 1 }]}>Property</Text>
-                      <Text style={[styles.headCell, { width: 120 }]}>Test method</Text>
-                      <Text style={[styles.headCell, { width: 110, textAlign: "right" }]}>Value</Text>
-                    </View>
-                    {specs.map((spec, index) => (
-                      <View key={index} style={[styles.row, index % 2 === 1 ? { backgroundColor: TINT } : {}]} wrap={false}>
-                        <Text style={[styles.specCell, { flex: 1 }]}>{t(spec.unit ? `${spec.name} (${spec.unit})` : spec.name)}</Text>
-                        <Text style={[styles.specCell, styles.muted, { width: 120 }]}>{t(spec.test_method || "-")}</Text>
-                        <Text style={[styles.specCell, styles.bold, { width: 110, textAlign: "right" }]}>{t(spec.value || "-")}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              ) : null}
-
-              {applications.length > 0 ? (
-                <View>
-                  <Text style={styles.sectionTitle} minPresenceAhead={50}>
-                    Applications
-                  </Text>
-                  {applications.map((application, index) => (
-                    <View key={index} style={index === 0 ? [styles.appRow, { borderTopWidth: 0 }] : styles.appRow} wrap={false}>
-                      <Text style={styles.appName}>{t(application.name)}</Text>
-                      <Text style={{ flex: 1 }}>{t(application.summary)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-          ) : null}
+          {products.map((product, index) => (
+            <ProductSection key={product.id} product={product} first={index === 0} />
+          ))}
         </View>
 
       </Page>

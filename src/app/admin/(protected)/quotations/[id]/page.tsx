@@ -6,7 +6,19 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { QuotationFields, type QuotationBuyerOption, type QuotationProductOption } from "@/components/admin/QuotationFields";
 import { QuotationStatusBadge } from "@/components/admin/QuotationStatusBadge";
-import { DEFAULT_VALID_DAYS, QUOTATION_COLUMNS, addDays, moneyText, quotationSums, todayInIndia, type QuotationCurrency, type QuotationRow } from "@/lib/admin/quotations";
+import {
+  DEFAULT_VALID_DAYS,
+  QUOTATION_COLUMNS,
+  QUOTATION_ITEM_COLUMNS,
+  addDays,
+  itemTitle,
+  moneyText,
+  quotationSums,
+  todayInIndia,
+  type QuotationCurrency,
+  type QuotationItemRow,
+  type QuotationRow,
+} from "@/lib/admin/quotations";
 import { PORT_COLUMNS, type PortRow } from "@/lib/admin/ports";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
@@ -116,11 +128,18 @@ export default async function QuotationPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [found, options] = await Promise.all([supabase.from("sales_quotations").select(QUOTATION_COLUMNS).eq("id", id).maybeSingle(), loadOptions(supabase)]);
+  const [found, itemsResult, options] = await Promise.all([
+    supabase.from("sales_quotations").select(QUOTATION_COLUMNS).eq("id", id).maybeSingle(),
+    supabase.from("sales_quotation_items").select(QUOTATION_ITEM_COLUMNS).eq("quotation_id", id).order("sort_order"),
+    loadOptions(supabase),
+  ]);
   if (found.error) throw new Error(`Could not load the quotation: ${found.error.message}`);
+  if (itemsResult.error) throw new Error(`Could not load the quotation's products: ${itemsResult.error.message}`);
   if (!found.data) notFound();
   const quote = found.data as unknown as QuotationRow;
-  const sums = quotationSums(quote);
+  const items = (itemsResult.data ?? []) as unknown as QuotationItemRow[];
+  const sums = quotationSums(items, quote.tax_percent);
+  const productsLine = items.map(itemTitle).join(" · ");
   const justSaved = query.saved === "1";
   const pdfHref = `/admin/quotations/${quote.id}/pdf`;
 
@@ -130,7 +149,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
         All quotations
       </Link>
       <div className="mt-3">
-        <PageHeader title={quote.company} intro={`${quote.quote_number} · ${[quote.product_name, quote.grade].filter(Boolean).join(" · ")}`} />
+        <PageHeader title={quote.company} intro={productsLine ? `${quote.quote_number} · ${productsLine}` : quote.quote_number} />
         <p className="mt-2">
           <QuotationStatusBadge status={quote.status} />
         </p>
@@ -165,7 +184,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
 
       <div className="mt-8 max-w-2xl">
         <EntityForm action={saveQuotation} id={quote.id} listHref="/admin/quotations">
-          <QuotationFields key={quote.updated_at} quote={quote} buyers={options.buyers} products={options.products} ports={options.ports} today={today} validUntil={validUntil} />
+          <QuotationFields key={quote.updated_at} quote={quote} items={items} buyers={options.buyers} products={options.products} ports={options.ports} today={today} validUntil={validUntil} />
         </EntityForm>
         <DeleteButton id={quote.id} name={quote.quote_number} noun="quotation" action={deleteQuotation} listHref="/admin/quotations" />
       </div>

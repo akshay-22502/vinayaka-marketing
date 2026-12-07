@@ -5,6 +5,7 @@ import { QuotationStatusBadge } from "@/components/admin/QuotationStatusBadge";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import {
   QUOTATION_COLUMNS,
+  QUOTATION_ITEM_COLUMNS,
   QUOTATION_STATUSES,
   QUOTATION_STATUS_LABELS,
   moneyText,
@@ -12,6 +13,8 @@ import {
   quantityText,
   quotationSums,
   quotationsHref,
+  itemTitle,
+  type QuotationItemRow,
   type QuotationRow,
 } from "@/lib/admin/quotations";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -44,11 +47,30 @@ export default async function QuotationsPage({ searchParams }: Props) {
   if (listed.error) throw new Error(`Could not load quotations: ${listed.error.message}`);
   const quotes = (listed.data ?? []) as unknown as QuotationRow[];
 
+  // The product lines of the quotations on this page.
+  const itemsOf = new Map<string, QuotationItemRow[]>();
+  if (quotes.length > 0) {
+    const itemsResult = await supabase
+      .from("sales_quotation_items")
+      .select(QUOTATION_ITEM_COLUMNS)
+      .in(
+        "quotation_id",
+        quotes.map((quote) => quote.id),
+      )
+      .order("sort_order");
+    if (itemsResult.error) throw new Error(`Could not load the quotations' products: ${itemsResult.error.message}`);
+    for (const item of (itemsResult.data ?? []) as unknown as QuotationItemRow[]) {
+      const list = itemsOf.get(item.quotation_id) ?? [];
+      list.push(item);
+      itemsOf.set(item.quotation_id, list);
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="Quote maker"
-        intro="Make a quotation for a buyer: product, quantity, price per m² and payment terms. Download it as a PDF with the product's description and applications."
+        intro="Make a quotation for a buyer: one or more products, quantity, price per m² and payment terms. Download it as a PDF with each product's description and applications."
         action={
           <Link href="/admin/quotations/new" className="btn btn-primary">
             New quotation
@@ -91,7 +113,9 @@ export default async function QuotationsPage({ searchParams }: Props) {
       ) : (
         <ul className="mt-6 space-y-3">
           {quotes.map((quote) => {
-            const sums = quotationSums(quote);
+            const items = itemsOf.get(quote.id) ?? [];
+            const sums = quotationSums(items, quote.tax_percent);
+            const totalSqm = items.reduce((sum, item) => sum + Number(item.quantity_sqm), 0);
             return (
               <li key={quote.id} className="rounded-lg border border-slate-200 bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -101,7 +125,7 @@ export default async function QuotationsPage({ searchParams }: Props) {
                   <QuotationStatusBadge status={quote.status} />
                 </div>
                 <p className="mt-1 text-sm text-slate-700">
-                  {[quote.product_name, quote.grade].filter(Boolean).join(" · ")} · {quantityText(Number(quote.quantity_sqm), quote.currency)} m²
+                  {items.map(itemTitle).join(" · ")} · {quantityText(totalSqm, quote.currency)} m²
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
                   {quote.quote_number} · {formatDate(quote.quote_date)} ·{" "}

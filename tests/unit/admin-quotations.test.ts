@@ -8,7 +8,9 @@ import {
   amountInWords,
   incotermText,
   moneyText,
+  lineAmount,
   parseQuotationFilters,
+  parseQuotationForm,
   quotationFileName,
   quotationSchema,
   quotationSums,
@@ -16,6 +18,7 @@ import {
   taxLabel,
   termLines,
   unitPriceText,
+  type QuotationItemRow,
   type QuotationRow,
 } from "@/lib/admin/quotations";
 import { portLabel, portSchema, portsFor, type PortRow } from "@/lib/admin/ports";
@@ -41,14 +44,15 @@ const { saveQuotation, deleteQuotation, duplicateQuotation } = await import("@/a
 const QUOTE_ID = "4f9c6a5b-2b1e-4a7f-9c65-9e0d1b2a3f54";
 const PRODUCT_ID = "5a0d7b6c-3c2f-4b8a-8d76-0f1e2c3b4a65";
 const MODEL_ID = "0b5f2c1e-8d7a-4c3b-9e21-5a6f7d8c9b10";
+const PRODUCT_2_ID = "6b1e8c7d-4d3a-4c9b-9e87-1a2f3d4c5b76";
 const BUYER_ID = "1c6f3d2e-9e8b-4d4c-8f32-6b7a8e9d0c21";
 const LOADING_ID = "2d7a4e3f-0f9c-4e5d-9a43-7c8b9f0e1d32";
 const DISCHARGE_ID = "3e8b5f4a-1a0d-4f6e-8b54-8d9c0a1f2e43";
 const PORTS = { data: [{ id: LOADING_ID, name: "Mundra", country: "India" }, { id: DISCHARGE_ID, name: "Mombasa", country: "Kenya" }] };
 
-function form(fields: Record<string, string>): FormData {
+function form(fields: Record<string, string | string[]>): FormData {
   const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.append(name, value);
+  for (const [name, value] of Object.entries(fields)) for (const entry of Array.isArray(value) ? value : [value]) data.append(name, entry);
   return data;
 }
 
@@ -68,12 +72,12 @@ const fields = {
   email: "buy@example.com",
   phone: "+91 98250 00000",
   address: "Plot 12\r\nAhmedabad",
-  product_id: PRODUCT_ID,
-  spec_model_id: MODEL_ID,
-  specification: "Rolls 7 m x 100 m",
+  item_product_id: PRODUCT_ID,
+  item_spec_model_id: MODEL_ID,
+  item_specification: "Rolls 7 m x 100 m",
+  item_quantity_sqm: "25,000",
+  item_price_per_sqm: "68.50",
   currency: "INR",
-  quantity_sqm: "25,000",
-  price_per_sqm: "68.50",
   tax_percent: "18",
   payment_terms: "30% advance, 70% before dispatch",
   incoterm: "CIF",
@@ -93,9 +97,19 @@ beforeEach(() => {
 
 describe("quotation sums", () => {
   it("multiplies quantity by price and adds tax when a rate is given", () => {
-    expect(quotationSums({ quantity_sqm: 25000, price_per_sqm: 68.5, tax_percent: 18 })).toEqual({ amount: 1712500, tax: 308250, total: 2020750 });
-    expect(quotationSums({ quantity_sqm: "67200", price_per_sqm: "1.445", tax_percent: null })).toEqual({ amount: 97104, tax: null, total: 97104 });
-    expect(quotationSums({ quantity_sqm: 3, price_per_sqm: 0.335, tax_percent: "5" })).toEqual({ amount: 1.01, tax: 0.05, total: 1.06 });
+    expect(quotationSums([{ quantity_sqm: 25000, price_per_sqm: 68.5 }], 18)).toEqual({ amount: 1712500, tax: 308250, total: 2020750 });
+    expect(quotationSums([{ quantity_sqm: "67200", price_per_sqm: "1.445" }], null)).toEqual({ amount: 97104, tax: null, total: 97104 });
+    expect(quotationSums([{ quantity_sqm: 3, price_per_sqm: 0.335 }], "5")).toEqual({ amount: 1.01, tax: 0.05, total: 1.06 });
+  });
+
+  it("adds up several product lines, each rounded first", () => {
+    const lines = [
+      { quantity_sqm: 25000, price_per_sqm: 68.5 },
+      { quantity_sqm: "3", price_per_sqm: "0.335" },
+    ];
+    expect(lines.map(lineAmount)).toEqual([1712500, 1.01]);
+    expect(quotationSums(lines, 18)).toEqual({ amount: 1712501.01, tax: 308250.18, total: 2020751.19 });
+    expect(quotationSums([], null)).toEqual({ amount: 0, tax: null, total: 0 });
   });
 
   it("writes money and prices the local way", () => {
@@ -125,45 +139,75 @@ describe("amount in words", () => {
 });
 
 describe("quotation form", () => {
-  it("cleans and accepts a full quotation", () => {
-    const parsed = parseForm(quotationSchema, form(fields));
+  it("cleans and accepts a full quotation with its product line", () => {
+    const parsed = parseQuotationForm(form(fields));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.data).toMatchObject({
-      company: "Sample Infra Pvt Ltd",
-      address: "Plot 12\nAhmedabad",
-      quantity_sqm: 25000,
-      price_per_sqm: 68.5,
-      tax_percent: 18,
-      buyer_id: BUYER_ID,
-      spec_model_id: MODEL_ID,
-      valid_until: "2026-12-14",
-    });
+    expect(parsed.quote).toMatchObject({ company: "Sample Infra Pvt Ltd", address: "Plot 12\nAhmedabad", tax_percent: 18, buyer_id: BUYER_ID, valid_until: "2026-12-14" });
+    expect(parsed.items).toEqual([{ product_id: PRODUCT_ID, spec_model_id: MODEL_ID, specification: "Rolls 7 m x 100 m", quantity_sqm: 25000, price_per_sqm: 68.5 }]);
+  });
+
+  it("reads several product lines in order", () => {
+    const parsed = parseQuotationForm(
+      form({
+        ...fields,
+        item_product_id: [PRODUCT_ID, PRODUCT_2_ID],
+        item_spec_model_id: [MODEL_ID, ""],
+        item_specification: ["", "White"],
+        item_quantity_sqm: ["1000", "2,500.5"],
+        item_price_per_sqm: ["10", "1.2345"],
+      }),
+    );
+    expect(parsed.ok && parsed.items).toEqual([
+      { product_id: PRODUCT_ID, spec_model_id: MODEL_ID, specification: "", quantity_sqm: 1000, price_per_sqm: 10 },
+      { product_id: PRODUCT_2_ID, spec_model_id: null, specification: "White", quantity_sqm: 2500.5, price_per_sqm: 1.2345 },
+    ]);
   });
 
   it("leaves optional parts empty as null", () => {
-    const parsed = parseForm(quotationSchema, form({ ...fields, buyer_id: "", spec_model_id: "", tax_percent: "", valid_until: "" }));
-    expect(parsed.ok && parsed.data).toMatchObject({ buyer_id: null, spec_model_id: null, tax_percent: null, valid_until: null });
+    const parsed = parseQuotationForm(form({ ...fields, buyer_id: "", item_spec_model_id: "", tax_percent: "", valid_until: "" }));
+    expect(parsed.ok && parsed.quote).toMatchObject({ buyer_id: null, tax_percent: null, valid_until: null });
+    expect(parsed.ok && parsed.items[0].spec_model_id).toBeNull();
   });
 
-  it("says what is missing or wrong", () => {
-    const parsed = parseForm(
-      quotationSchema,
-      form({ ...fields, company: " ", product_id: "", quantity_sqm: "0", price_per_sqm: "abc", payment_terms: "", email: "nope", valid_until: "2026-12-01" }),
+  it("says what is missing or wrong, per product line", () => {
+    const parsed = parseQuotationForm(
+      form({
+        ...fields,
+        company: " ",
+        payment_terms: "",
+        email: "nope",
+        item_product_id: [PRODUCT_ID, ""],
+        item_spec_model_id: ["", ""],
+        item_specification: ["", ""],
+        item_quantity_sqm: ["10", "0"],
+        item_price_per_sqm: ["1", "abc"],
+      }),
     );
     expect(parsed.ok).toBe(false);
     if (parsed.ok) return;
-    expect(parsed.errors).toMatchObject({
+    expect(parsed.errors).toEqual({
       company: "Enter the company",
-      product_id: "Choose the product",
-      quantity_sqm: "Enter a number above 0",
-      price_per_sqm: "Enter a number, for example 12.5",
       payment_terms: "Enter the payment terms",
       email: "Enter a valid email address",
+      "items.1.product_id": "Choose the product",
+      "items.1.quantity_sqm": "Enter a number above 0",
+      "items.1.price_per_sqm": "Enter a number, for example 12.5",
     });
     // The date check needs the rest of the form to be valid first.
-    const dates = parseForm(quotationSchema, form({ ...fields, valid_until: "2026-12-01" }));
+    const dates = parseQuotationForm(form({ ...fields, valid_until: "2026-12-01" }));
     expect(!dates.ok && dates.errors.valid_until).toBe("Valid until must be on or after the quotation date");
+  });
+
+  it("needs at least one product line, and not too many", () => {
+    const none: Record<string, string> = { ...fields };
+    for (const key of Object.keys(none)) if (key.startsWith("item_")) delete none[key];
+    expect(parseQuotationForm(form(none))).toEqual({ ok: false, errors: { items: "Add at least one product" } });
+    const many = (value: string) => Array.from({ length: 31 }, () => value);
+    const tooMany = parseQuotationForm(
+      form({ ...fields, item_product_id: many(PRODUCT_ID), item_spec_model_id: many(""), item_specification: many(""), item_quantity_sqm: many("1"), item_price_per_sqm: many("1") }),
+    );
+    expect(!tooMany.ok && tooMany.errors.items).toMatch(/at most 30/);
   });
 
   it("numbers the terms and names the file", () => {
@@ -218,59 +262,79 @@ describe("PDF text", () => {
 });
 
 describe("quotation actions", () => {
-  it("saves a new quotation with the product's name and the grade's code, then opens it", async () => {
-    const fake = fakeSupabase((query) => {
-      if (query.table === "products") return { data: { id: PRODUCT_ID, name: "HDPE Geomembrane" } };
-      if (query.table === "spec_models") return { data: { code: "1.5 mm" } };
-      if (query.table === "ports") return PORTS;
-      return { data: { id: QUOTE_ID } };
-    });
-    await expect(saveQuotation(null, form(fields))).rejects.toThrow(`REDIRECT /admin/quotations/${QUOTE_ID}?saved=1`);
+  const catalogue = (query: Query): Outcome | null => {
+    if (query.table === "products") return { data: [{ id: PRODUCT_ID, name: "HDPE Geomembrane" }, { id: PRODUCT_2_ID, name: "Non-woven Geotextile" }] };
+    if (query.table === "spec_models") return { data: [{ id: MODEL_ID, code: "1.5 mm", product_id: PRODUCT_ID }] };
+    if (query.table === "ports") return PORTS;
+    return null;
+  };
+  const twoLines = {
+    ...fields,
+    item_product_id: [PRODUCT_ID, PRODUCT_2_ID],
+    item_spec_model_id: [MODEL_ID, ""],
+    item_specification: ["Rolls 7 m x 100 m", ""],
+    item_quantity_sqm: ["25000", "4000"],
+    item_price_per_sqm: ["68.5", "22"],
+  };
+
+  it("saves a new quotation and its product lines with the names and grade codes, then opens it", async () => {
+    const fake = fakeSupabase((query) => catalogue(query) ?? { data: { id: QUOTE_ID } });
+    await expect(saveQuotation(null, form(twoLines))).rejects.toThrow(`REDIRECT /admin/quotations/${QUOTE_ID}?saved=1`);
     const insert = fake.queries.find((query) => query.table === "sales_quotations")?.ops.find((op) => op.name === "insert");
     expect(insert?.args[0]).toMatchObject({
-      product_name: "HDPE Geomembrane",
-      grade: "1.5 mm",
       company: "Sample Infra Pvt Ltd",
-      quantity_sqm: 25000,
       incoterm: "CIF",
       port_of_loading: "Mundra, India",
       port_of_discharge: "Mombasa, Kenya",
       production_time: "15-20 days",
       delivery_time: "18-22 days by sea",
     });
-    // The grade must belong to the product.
-    const gradeQuery = fake.queries.find((query) => query.table === "spec_models");
-    expect(gradeQuery?.ops).toContainEqual({ name: "eq", args: ["product_id", PRODUCT_ID] });
+    expect(insert?.args[0]).not.toHaveProperty("product_id");
+    const lines = fake.queries.find((query) => query.table === "sales_quotation_items")?.ops.find((op) => op.name === "insert");
+    expect(lines?.args[0]).toEqual([
+      { quotation_id: QUOTE_ID, sort_order: 0, product_id: PRODUCT_ID, product_name: "HDPE Geomembrane", spec_model_id: MODEL_ID, grade: "1.5 mm", specification: "Rolls 7 m x 100 m", quantity_sqm: 25000, price_per_sqm: 68.5 },
+      { quotation_id: QUOTE_ID, sort_order: 1, product_id: PRODUCT_2_ID, product_name: "Non-woven Geotextile", spec_model_id: null, grade: "", specification: "", quantity_sqm: 4000, price_per_sqm: 22 },
+    ]);
+  });
+
+  it("removes the new quotation again when its lines cannot be saved", async () => {
+    const fake = fakeSupabase((query) => {
+      if (query.table === "sales_quotation_items") return { error: { code: "XX000", message: "boom" } };
+      return catalogue(query) ?? { data: { id: QUOTE_ID } };
+    });
+    expect(await saveQuotation(null, form(fields))).toMatchObject({ ok: false });
+    const deletes = fake.queries.filter((query) => query.table === "sales_quotations" && query.ops.some((op) => op.name === "delete"));
+    expect(deletes).toHaveLength(1);
   });
 
   it("refuses a port that is gone", async () => {
-    fakeSupabase((query) => {
-      if (query.table === "products") return { data: { id: PRODUCT_ID, name: "P" } };
-      if (query.table === "spec_models") return { data: { code: "1.5 mm" } };
-      if (query.table === "ports") return { data: [PORTS.data[0]] };
-      return { data: { id: "x" } };
-    });
+    fakeSupabase((query) => (query.table === "ports" ? { data: [PORTS.data[0]] } : (catalogue(query) ?? { data: { id: "x" } })));
     expect(await saveQuotation(null, form(fields))).toEqual({ ok: false, errors: { port_of_discharge_id: "This port no longer exists. Choose another one." } });
   });
 
-  it("refuses a product or grade that is gone", async () => {
-    fakeSupabase((query) => (query.table === "products" ? { data: null } : { data: { id: "x" } }));
-    expect(await saveQuotation(null, form(fields))).toEqual({ ok: false, errors: { product_id: "This product no longer exists. Choose another one." } });
+  it("refuses a product that is gone, or a grade of another product, on the right line", async () => {
+    fakeSupabase((query) => (query.table === "products" ? { data: [{ id: PRODUCT_ID, name: "P" }] } : (catalogue(query) ?? { data: { id: "x" } })));
+    expect(await saveQuotation(null, form(twoLines))).toEqual({ ok: false, errors: { "items.1.product_id": "This product no longer exists. Choose another one." } });
 
-    fakeSupabase((query) => (query.table === "products" ? { data: { id: PRODUCT_ID, name: "P" } } : query.table === "spec_models" ? { data: null } : { data: { id: "x" } }));
-    expect(await saveQuotation(null, form(fields))).toMatchObject({ ok: false, errors: { spec_model_id: expect.any(String) } });
+    fakeSupabase((query) =>
+      query.table === "spec_models" ? { data: [{ id: MODEL_ID, code: "1.5 mm", product_id: PRODUCT_2_ID }] } : (catalogue(query) ?? { data: { id: "x" } }),
+    );
+    expect(await saveQuotation(null, form(twoLines))).toMatchObject({ ok: false, errors: { "items.0.spec_model_id": expect.any(String) } });
   });
 
-  it("updates an existing quotation in place", async () => {
+  it("updates an existing quotation in place and replaces its lines", async () => {
     const fake = fakeSupabase((query) => {
-      if (query.table === "products") return { data: { id: PRODUCT_ID, name: "HDPE Geomembrane" } };
-      if (query.table === "spec_models") return { data: { code: "1.5 mm" } };
-      if (query.table === "ports") return PORTS;
-      return { data: [{ id: QUOTE_ID }] };
+      if (query.table === "sales_quotation_items" && query.ops[0]?.name === "select") return { data: [{ id: "old-1" }, { id: "old-2" }] };
+      return catalogue(query) ?? { data: [{ id: QUOTE_ID }] };
     });
-    await expect(saveQuotation(null, form({ ...fields, id: QUOTE_ID }))).resolves.toEqual({ ok: true });
+    await expect(saveQuotation(null, form({ ...twoLines, id: QUOTE_ID }))).resolves.toEqual({ ok: true });
     const ops = fake.queries.find((query) => query.table === "sales_quotations")?.ops ?? [];
     expect(ops.map((op) => op.name)).toEqual(["update", "eq", "select"]);
+    const itemQueries = fake.queries.filter((query) => query.table === "sales_quotation_items").map((query) => query.ops.map((op) => op.name));
+    // Read the old lines, add the new ones, then remove the old ones: a failure never leaves it empty.
+    expect(itemQueries).toEqual([["select", "eq"], ["insert"], ["delete", "in"]]);
+    const removed = fake.queries.filter((query) => query.table === "sales_quotation_items").at(-1)?.ops.find((op) => op.name === "in");
+    expect(removed?.args).toEqual(["id", ["old-1", "old-2"]]);
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/quotations/${QUOTE_ID}`);
   });
 
@@ -279,14 +343,16 @@ describe("quotation actions", () => {
     expect(await deleteQuotation("not-an-id")).toMatchObject({ ok: false });
     expect(await deleteQuotation(QUOTE_ID)).toEqual({ ok: true });
 
-    const fake = fakeSupabase((query) =>
-      query.ops.some((op) => op.name === "insert")
-        ? { data: { id: "new-id" } }
-        : { data: { id: QUOTE_ID, quote_number: "TTB-QT-261201-01", status: "sent", notes: "", created_at: "x", updated_at: "y", company: "A" } },
-    );
+    const fake = fakeSupabase((query) => {
+      if (query.ops.some((op) => op.name === "insert")) return { data: { id: "new-id" } };
+      if (query.table === "sales_quotation_items") return { data: [{ id: "line-1", quotation_id: QUOTE_ID, sort_order: 0, product_id: PRODUCT_ID, product_name: "P", quantity_sqm: "10", price_per_sqm: "2" }] };
+      return { data: { id: QUOTE_ID, quote_number: "TTB-QT-261201-01", status: "sent", notes: "", created_at: "x", updated_at: "y", company: "A" } };
+    });
     await expect(duplicateQuotation(QUOTE_ID)).rejects.toThrow("REDIRECT /admin/quotations/new-id");
-    const insert = fake.queries.at(-1)?.ops.find((op) => op.name === "insert")?.args[0] as Record<string, unknown>;
+    const insert = fake.queries.find((query) => query.table === "sales_quotations" && query.ops.some((op) => op.name === "insert"))?.ops.find((op) => op.name === "insert")?.args[0] as Record<string, unknown>;
     expect(insert).toMatchObject({ status: "draft", company: "A", notes: "Copied from TTB-QT-261201-01." });
+    const lines = fake.queries.find((query) => query.table === "sales_quotation_items" && query.ops.some((op) => op.name === "insert"))?.ops[0].args[0];
+    expect(lines).toEqual([{ quotation_id: "new-id", sort_order: 0, product_id: PRODUCT_ID, product_name: "P", quantity_sqm: "10", price_per_sqm: "2" }]);
     expect(insert).not.toHaveProperty("quote_number");
     expect(insert).not.toHaveProperty("id");
   });
@@ -305,14 +371,7 @@ describe("quotation PDF", () => {
     email: "",
     phone: "",
     address: "Ahmedabad",
-    product_id: PRODUCT_ID,
-    product_name: "HDPE Geomembrane",
-    spec_model_id: MODEL_ID,
-    grade: "1.5 mm",
-    specification: "",
     currency: "INR",
-    quantity_sqm: "25000",
-    price_per_sqm: "68.5",
     tax_percent: "18",
     payment_terms: "100% advance before dispatch",
     incoterm: "CIF",
@@ -328,11 +387,33 @@ describe("quotation PDF", () => {
     created_at: "",
     updated_at: "",
   };
+  const line = (id: string, productId: string, name: string, grade: string, modelId: string | null): QuotationItemRow => ({
+    id,
+    quotation_id: QUOTE_ID,
+    sort_order: 0,
+    product_id: productId,
+    product_name: name,
+    spec_model_id: modelId,
+    grade,
+    specification: "",
+    quantity_sqm: "25000",
+    price_per_sqm: "68.5",
+  });
+  const geomembrane = {
+    id: PRODUCT_ID,
+    name: "HDPE Geomembrane",
+    category: "Geomembrane",
+    summary: "Smooth liner.",
+    overview: "Extruded **HDPE**.",
+    features: ["Low permeability"],
+    grades: ["1.0 mm", "1.5 mm", "2.0 mm", "2.5 mm", "3.0 mm"],
+    specs: [{ name: "Density", unit: "g/cm³", test_method: "ASTM D1505", values: ["≥ 0.940", "≥ 0.940", "≥ 0.940", "≥ 0.940", "≥ 0.940"] }],
+    applications: [{ name: "Ponds and canals", summary: "Stops seepage." }],
+  };
   const data: QuotationPdfData = {
     quote,
-    product: { name: "HDPE Geomembrane", category: "Geomembrane", summary: "Smooth liner.", overview: "Extruded **HDPE**.", features: ["Low permeability"] },
-    specs: [{ name: "Density", unit: "g/cm³", test_method: "ASTM D1505", value: "≥ 0.940" }],
-    applications: [{ name: "Ponds and canals", summary: "Stops seepage." }],
+    items: [line("l1", PRODUCT_ID, "HDPE Geomembrane", "1.5 mm", MODEL_ID), line("l2", PRODUCT_2_ID, "Non-woven Geotextile", "", null)],
+    products: [geomembrane, { ...geomembrane, id: PRODUCT_2_ID, name: "Non-woven Geotextile", grades: [], specs: [], features: [] }],
     company: { name: "TerraTechBharat", address: "Ahmedabad", indiaPhone: "+91 1", uaePhone: "+971 2", email: "info@example.com", website: "www.example.com" },
   };
 

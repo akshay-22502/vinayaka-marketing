@@ -12,9 +12,14 @@ import {
   QUOTATION_STATUS_LABELS,
   amountInWords,
   moneyText,
+  MAX_QUOTATION_ITEMS,
+  itemErrorKey,
+  itemFieldName,
+  lineAmount,
   quotationSums,
   taxLabel,
   type QuotationCurrency,
+  type QuotationItemRow,
   type QuotationRow,
 } from "@/lib/admin/quotations";
 import { INCOTERMS } from "@/lib/admin/purchases";
@@ -22,9 +27,10 @@ import { portLabel, portsFor, type PortRow } from "@/lib/admin/ports";
 import { useFormErrors } from "./EntityForm";
 import { Field, controlClass } from "./Field";
 
-// The quote maker's form: company (picked from the buyers or typed), product and grade, quantity,
-// price, payment terms and the rest. Picking a buyer fills in their contact details; the total is
-// worked out as you type, so it can be checked on the phone before the PDF is made.
+// The quote maker's form: company (picked from the buyers or typed), one or more product lines
+// (product, grade, size, m², price per m²), payment terms and the rest. Picking a buyer fills in
+// their contact details; each line's amount and the total are worked out as you type, so they can
+// be checked on the phone before the PDF is made. Each line posts the same item_* fields, in order.
 
 export type QuotationBuyerOption = {
   id: string;
@@ -43,6 +49,8 @@ export type QuotationProductOption = { id: string; name: string; category: strin
 
 type Props = {
   quote: QuotationRow | null;
+  /** The saved quotation's product lines, in order (empty for a new one). */
+  items?: QuotationItemRow[];
   buyers: QuotationBuyerOption[];
   products: QuotationProductOption[];
   ports: PortRow[];
@@ -92,9 +100,12 @@ function Input({
   maxLength,
   placeholder,
   autoComplete = "off",
+  errorKey,
 }: {
   label: string;
   name: string;
+  /** The key of this field's error, when it is not the name (a product line's field). */
+  errorKey?: string;
   value: string;
   onChange: (value: string) => void;
   hint?: string;
@@ -107,7 +118,7 @@ function Input({
   autoComplete?: string;
 }) {
   const errors = useFormErrors();
-  const error = errors[name];
+  const error = errors[errorKey ?? name];
   const id = useId();
   return (
     <div>
@@ -145,6 +156,7 @@ function Select({
   options,
   hint,
   required,
+  errorKey,
 }: {
   label: string;
   name: string;
@@ -153,9 +165,10 @@ function Select({
   options: { value: string; label: string }[];
   hint?: string;
   required?: boolean;
+  errorKey?: string;
 }) {
   const errors = useFormErrors();
-  const error = errors[name];
+  const error = errors[errorKey ?? name];
   const id = useId();
   return (
     <div>
@@ -192,10 +205,136 @@ function portOptions(list: PortRow[], savedId: string | null, savedName: string)
   return options;
 }
 
+type Line = { key: number; productId: string; gradeId: string; specification: string; quantity: string; price: string };
+
+let nextLineKey = 1;
+const newLine = (from?: Partial<Line>): Line => ({ key: nextLineKey++, productId: "", gradeId: "", specification: "", quantity: "", price: "", ...from });
+
+const numberOf = (value: string) => Number(value.replace(/[\s,]/g, ""));
+const isNumber = (value: string) => value.trim() !== "" && Number.isFinite(numberOf(value));
+
+/** One product line: product, grade, size, m², price per m² and the line's amount. */
+function LineFields({
+  line,
+  index,
+  count,
+  products,
+  currency,
+  onChange,
+  onRemove,
+}: {
+  line: Line;
+  index: number;
+  count: number;
+  products: QuotationProductOption[];
+  currency: QuotationCurrency;
+  onChange: (patch: Partial<Line>) => void;
+  onRemove: () => void;
+}) {
+  const errors = useFormErrors();
+  const id = useId();
+  const product = products.find((entry) => entry.id === line.productId) ?? null;
+  const grades = product?.grades ?? [];
+  const specError = errors[itemErrorKey(index, "specification")];
+  const amount = isNumber(line.quantity) && isNumber(line.price) ? lineAmount({ quantity_sqm: numberOf(line.quantity), price_per_sqm: numberOf(line.price) }) : null;
+  // A grade that has since been deleted from the product: keep it so the line still saves as it was.
+  const gradeOptions = [{ value: "", label: "No grade (no specification table)" }, ...grades.map((grade) => ({ value: grade.id, label: grade.code }))];
+  if (line.gradeId && !grades.some((grade) => grade.id === line.gradeId)) gradeOptions.push({ value: line.gradeId, label: "Saved grade" });
+  return (
+    <div className="space-y-4 rounded-md border border-slate-200 p-3 sm:p-4" data-testid="quotation-line">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-slate-900">{count > 1 ? `Product ${index + 1}` : "Product"}</p>
+        {count > 1 ? (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            aria-label={`Remove product ${index + 1}${product ? ` (${product.name})` : ""}`}
+          >
+            Remove
+          </button>
+        ) : null}
+      </div>
+      <Select
+        label="Product"
+        name={itemFieldName("product_id")}
+        errorKey={itemErrorKey(index, "product_id")}
+        required
+        value={line.productId}
+        onChange={(value) => onChange({ productId: value, gradeId: "" })}
+        options={[{ value: "", label: "Choose a product" }, ...products.map((entry) => ({ value: entry.id, label: `${entry.name} (${entry.category})` }))]}
+        hint={index === 0 ? "Its description and applications go on the PDF." : undefined}
+      />
+      {grades.length > 0 || line.gradeId ? (
+        <Select
+          label="Grade"
+          name={itemFieldName("spec_model_id")}
+          errorKey={itemErrorKey(index, "spec_model_id")}
+          value={line.gradeId}
+          onChange={(value) => onChange({ gradeId: value })}
+          options={gradeOptions}
+          hint="Optional. The grade's specification table goes on the PDF."
+        />
+      ) : (
+        <input type="hidden" name={itemFieldName("spec_model_id")} value="" />
+      )}
+      <div>
+        <FieldLabel id={`${id}-spec`} label="Size and details" hint="Optional. For example: black, smooth, rolls 7 m × 100 m." />
+        <textarea
+          id={`${id}-spec`}
+          name={itemFieldName("specification")}
+          rows={2}
+          maxLength={1000}
+          value={line.specification}
+          onChange={(event) => onChange({ specification: event.target.value })}
+          aria-invalid={specError ? true : undefined}
+          aria-describedby={[`${id}-spec-hint`, specError ? `${id}-spec-error` : null].filter(Boolean).join(" ")}
+          className={controlClass}
+        />
+        {specError ? (
+          <p id={`${id}-spec-error`} role="alert" className="mt-1.5 text-sm font-medium text-red-700">
+            {specError}
+          </p>
+        ) : null}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label="How many m²"
+          name={itemFieldName("quantity_sqm")}
+          errorKey={itemErrorKey(index, "quantity_sqm")}
+          value={line.quantity}
+          onChange={(value) => onChange({ quantity: value })}
+          required
+          inputMode="decimal"
+          maxLength={20}
+          placeholder="for example 25000"
+        />
+        <Input
+          label={`Price per m² (${currency})`}
+          name={itemFieldName("price_per_sqm")}
+          errorKey={itemErrorKey(index, "price_per_sqm")}
+          value={line.price}
+          onChange={(value) => onChange({ price: value })}
+          required
+          inputMode="decimal"
+          maxLength={20}
+          placeholder="for example 68.50"
+        />
+      </div>
+      {count > 1 ? (
+        <p className="flex justify-between gap-3 text-sm text-slate-700">
+          <span>Amount for this product</span>
+          <span className="tabular-nums font-semibold">{amount !== null ? moneyText(amount, currency) : "-"}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 const section = "space-y-5 rounded-lg border border-slate-200 bg-white p-4 sm:p-5";
 const legend = "text-base font-semibold text-navy";
 
-export function QuotationFields({ quote, buyers, products, ports, today, validUntil, initialBuyer = null }: Props) {
+export function QuotationFields({ quote, items = [], buyers, products, ports, today, validUntil, initialBuyer = null }: Props) {
   const listId = useId();
   const start = quote ?? (initialBuyer ? { ...initialBuyer, buyer_id: initialBuyer.id, contact_person: initialBuyer.contact_person } : null);
   const [buyerId, setBuyerId] = useState(start?.buyer_id ?? "");
@@ -205,11 +344,20 @@ export function QuotationFields({ quote, buyers, products, ports, today, validUn
   const [phone, setPhone] = useState(start?.phone ?? "");
   const [address, setAddress] = useState(start?.address ?? "");
 
-  const [productId, setProductId] = useState(quote?.product_id ?? "");
-  const [gradeId, setGradeId] = useState(quote?.spec_model_id ?? "");
+  const [lines, setLines] = useState<Line[]>(() =>
+    items.length > 0
+      ? items.map((item) =>
+          newLine({
+            productId: item.product_id ?? "",
+            gradeId: item.spec_model_id ?? "",
+            specification: item.specification,
+            quantity: text(item.quantity_sqm),
+            price: text(item.price_per_sqm),
+          }),
+        )
+      : [newLine()],
+  );
   const [currency, setCurrency] = useState<QuotationCurrency>(quote?.currency ?? initialBuyer?.currency ?? "INR");
-  const [quantity, setQuantity] = useState(text(quote?.quantity_sqm));
-  const [price, setPrice] = useState(text(quote?.price_per_sqm));
   const [tax, setTax] = useState(text(quote?.tax_percent));
   const [payment, setPayment] = useState(quote?.payment_terms ?? "");
   const [delivery, setDelivery] = useState(quote?.delivery_terms ?? "");
@@ -243,14 +391,19 @@ export function QuotationFields({ quote, buyers, products, ports, today, validUn
     }
   }
 
-  const product = products.find((entry) => entry.id === productId) ?? null;
-  const grades = product?.grades ?? [];
+  const errors = useFormErrors();
+  const taxNumber = tax.trim() === "" ? null : numberOf(tax);
+  const canTotal = lines.every((line) => isNumber(line.quantity) && isNumber(line.price)) && (taxNumber === null || Number.isFinite(taxNumber));
+  const sums = canTotal
+    ? quotationSums(
+        lines.map((line) => ({ quantity_sqm: numberOf(line.quantity), price_per_sqm: numberOf(line.price) })),
+        taxNumber,
+      )
+    : null;
 
-  const quantityNumber = Number(quantity.replace(/[\s,]/g, ""));
-  const priceNumber = Number(price.replace(/[\s,]/g, ""));
-  const taxNumber = tax.trim() === "" ? null : Number(tax.replace(/[\s,]/g, ""));
-  const canTotal = quantity.trim() !== "" && price.trim() !== "" && Number.isFinite(quantityNumber) && Number.isFinite(priceNumber) && (taxNumber === null || Number.isFinite(taxNumber));
-  const sums = canTotal ? quotationSums({ quantity_sqm: quantityNumber, price_per_sqm: priceNumber, tax_percent: taxNumber }) : null;
+  function changeLine(key: number, patch: Partial<Line>) {
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+  }
 
   return (
     <div className="space-y-6">
@@ -293,47 +446,34 @@ export function QuotationFields({ quote, buyers, products, ports, today, validUn
       </fieldset>
 
       <fieldset className={section}>
-        <legend className={legend}>2. Product</legend>
-        <Select
-          label="Product"
-          name="product_id"
-          required
-          value={productId}
-          onChange={(value) => {
-            setProductId(value);
-            setGradeId("");
-          }}
-          options={[{ value: "", label: "Choose a product" }, ...products.map((entry) => ({ value: entry.id, label: `${entry.name} (${entry.category})` }))]}
-          hint="Its description and applications go on the PDF."
-        />
-        {grades.length > 0 ? (
-          <Select
-            label="Grade"
-            name="spec_model_id"
-            value={gradeId}
-            onChange={setGradeId}
-            options={[{ value: "", label: "No grade (no specification table)" }, ...grades.map((grade) => ({ value: grade.id, label: grade.code }))]}
-            hint="Optional. The grade's specification table goes on the PDF."
+        <legend className={legend}>2. Products, quantity and price</legend>
+        {lines.map((line, index) => (
+          <LineFields
+            key={line.key}
+            line={line}
+            index={index}
+            count={lines.length}
+            products={products}
+            currency={currency}
+            onChange={(patch) => changeLine(line.key, patch)}
+            onRemove={() => setLines((current) => current.filter((entry) => entry.key !== line.key))}
           />
-        ) : (
-          <input type="hidden" name="spec_model_id" value="" />
-        )}
-        <Field
-          label="Size and details"
-          name="specification"
-          type="textarea"
-          rows={2}
-          maxLength={1000}
-          defaultValue={quote?.specification}
-          hint="Optional. For example: black, smooth, rolls 7 m × 100 m."
-        />
-      </fieldset>
-
-      <fieldset className={section}>
-        <legend className={legend}>3. Quantity and price</legend>
+        ))}
+        {errors.items ? (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {errors.items}
+          </p>
+        ) : null}
+        {lines.length < MAX_QUOTATION_ITEMS ? (
+          <button
+            type="button"
+            onClick={() => setLines((current) => [...current, newLine()])}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-dashed border-navy px-4 text-sm font-semibold text-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:w-auto"
+          >
+            + Add another product
+          </button>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="How many m²" name="quantity_sqm" value={quantity} onChange={setQuantity} required inputMode="decimal" maxLength={20} placeholder="for example 25000" />
-          <Input label={`Price per m² (${currency})`} name="price_per_sqm" value={price} onChange={setPrice} required inputMode="decimal" maxLength={20} placeholder="for example 68.50" />
           <Select
             label="Currency"
             name="currency"
@@ -374,13 +514,13 @@ export function QuotationFields({ quote, buyers, products, ports, today, validUn
               <p className="mt-1 text-xs text-slate-600">{amountInWords(sums.total, currency)}</p>
             </>
           ) : (
-            <p>The total shows here once the quantity and price are filled in.</p>
+            <p>The total shows here once every product has its m² and price filled in.</p>
           )}
         </div>
       </fieldset>
 
       <fieldset className={section}>
-        <legend className={legend}>4. Shipping and timing</legend>
+        <legend className={legend}>3. Shipping and timing</legend>
         <Select
           label="Incoterm"
           name="incoterm"
@@ -425,7 +565,7 @@ export function QuotationFields({ quote, buyers, products, ports, today, validUn
       </fieldset>
 
       <fieldset className={section}>
-        <legend className={legend}>5. Payment and terms</legend>
+        <legend className={legend}>4. Payment and terms</legend>
         <Input
           label="Payment terms"
           name="payment_terms"
@@ -458,7 +598,7 @@ export function QuotationFields({ quote, buyers, products, ports, today, validUn
       </fieldset>
 
       <fieldset className={section}>
-        <legend className={legend}>6. For you only</legend>
+        <legend className={legend}>5. For you only</legend>
         <Field
           label="Status"
           name="status"

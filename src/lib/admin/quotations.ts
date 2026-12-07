@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INCOTERMS, optionalDate, type Incoterm } from "./purchases";
-import { UUID_PATTERN, line, paragraphs } from "./schemas";
+import { UUID_PATTERN, line, paragraphs, parseForm, parseInput } from "./schemas";
 
 // Quotations we send to buyers (Admin > Quote maker): one product for one company, an amount in
 // square metres at a price per square metre, payment terms and the other terms. The admin page
@@ -137,13 +137,7 @@ export const quotationSchema = z
     phone: line("Phone", 100),
     address: paragraphs("Address", 500),
 
-    product_id: z.string({ error: "Choose the product" }).trim().regex(UUID_PATTERN, "Choose the product"),
-    spec_model_id: optionalId("Choose the grade again"),
-    specification: paragraphs("Size and details", 1000),
-
     currency: z.enum(QUOTATION_CURRENCIES, { error: "Choose the currency" }),
-    quantity_sqm: decimal("Enter how many m²", 1_000_000_000, { positive: true, places: 2 }),
-    price_per_sqm: decimal("Enter the price per m²", 10_000_000, { places: 4 }),
     tax_percent: z
       .string()
       .default("")
@@ -175,20 +169,75 @@ export const quotationSchema = z
 
 export type QuotationInput = z.output<typeof quotationSchema>;
 
+/** The most product lines one quotation can have. */
+export const MAX_QUOTATION_ITEMS = 30;
+
+export const quotationItemSchema = z.object({
+  product_id: z.string({ error: "Choose the product" }).trim().regex(UUID_PATTERN, "Choose the product"),
+  spec_model_id: optionalId("Choose the grade again"),
+  specification: paragraphs("Size and details", 1000),
+  quantity_sqm: decimal("Enter how many m²", 1_000_000_000, { positive: true, places: 2 }),
+  price_per_sqm: decimal("Enter the price per m²", 10_000_000, { places: 4 }),
+});
+
+export type QuotationItemInput = z.output<typeof quotationItemSchema>;
+
+/** The form's field for one line's value: `item_quantity_sqm` and so on, posted once per line, in order. */
+export const ITEM_FIELDS = ["product_id", "spec_model_id", "specification", "quantity_sqm", "price_per_sqm"] as const;
+export const itemFieldName = (field: (typeof ITEM_FIELDS)[number]) => `item_${field}`;
+/** Where a message for one line's field is returned: `items.2.quantity_sqm`. */
+export const itemErrorKey = (index: number, field: string) => `items.${index}.${field}`;
+
+export const NO_ITEMS_MESSAGE = "Add at least one product";
+export const TOO_MANY_ITEMS_MESSAGE = `A quotation can have at most ${MAX_QUOTATION_ITEMS} products`;
+
+/**
+ * The quotation and its product lines from the posted form. Each line's fields are posted once per
+ * line under the same name (item_product_id, item_quantity_sqm, ...), so the n-th values make the
+ * n-th line. Messages come back per field, a line's as `items.<n>.<field>`.
+ */
+export function parseQuotationForm(
+  form: FormData,
+): { ok: true; quote: QuotationInput; items: QuotationItemInput[] } | { ok: false; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const head = parseForm(quotationSchema, form);
+  if (!head.ok) Object.assign(errors, head.errors);
+
+  const columns = ITEM_FIELDS.map((field) => form.getAll(itemFieldName(field)).map((value) => (typeof value === "string" ? value : "")));
+  const count = Math.max(0, ...columns.map((column) => column.length));
+  const items: QuotationItemInput[] = [];
+  if (count === 0) errors.items = NO_ITEMS_MESSAGE;
+  else if (count > MAX_QUOTATION_ITEMS) errors.items = TOO_MANY_ITEMS_MESSAGE;
+  else {
+    for (let index = 0; index < count; index += 1) {
+      const raw = Object.fromEntries(ITEM_FIELDS.map((field, column) => [field, columns[column][index] ?? ""]));
+      const parsed = parseInput(quotationItemSchema, raw);
+      if (parsed.ok) items.push(parsed.data);
+      else for (const [field, message] of Object.entries(parsed.errors)) errors[itemErrorKey(index, field)] = message;
+    }
+  }
+  if (Object.keys(errors).length > 0 || !head.ok) return { ok: false, errors };
+  return { ok: true, quote: head.data, items };
+}
+
 // Sums ---------------------------------------------------------------------------------------
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 export type QuotationSums = { amount: number; tax: number | null; total: number };
 
-/** Amount (quantity × price), tax when a rate is given, and the total, each rounded to 2 decimals. */
-export function quotationSums(input: {
-  quantity_sqm: number | string;
-  price_per_sqm: number | string;
-  tax_percent: number | string | null;
-}): QuotationSums {
-  const amount = round2(Number(input.quantity_sqm) * Number(input.price_per_sqm));
-  const rate = input.tax_percent === null || input.tax_percent === "" ? null : Number(input.tax_percent);
+/** One line's amount (m² × price per m²), rounded to 2 decimals. */
+export function lineAmount(line: { quantity_sqm: number | string; price_per_sqm: number | string }): number {
+  return round2(Number(line.quantity_sqm) * Number(line.price_per_sqm));
+}
+
+/** The lines' amounts added up, tax when a rate is given, and the total, each rounded to 2 decimals. */
+export function quotationSums(
+  lines: { quantity_sqm: number | string; price_per_sqm: number | string }[],
+  taxPercent: number | string | null,
+): QuotationSums {
+  const amount = round2(lines.reduce((sum, line) => sum + lineAmount(line), 0));
+  const rate = taxPercent === null || taxPercent === "" ? null : Number(taxPercent);
   const tax = rate === null || !Number.isFinite(rate) ? null : round2((amount * rate) / 100);
   return { amount, tax, total: round2(amount + (tax ?? 0)) };
 }
@@ -327,7 +376,7 @@ export function quotationsHref(filters: Partial<QuotationFilters>): string {
 
 export const QUOTATION_COLUMNS =
   "id, quote_number, quote_date, valid_until, status, buyer_id, company, contact_person, email, phone, address, " +
-  "product_id, product_name, spec_model_id, grade, specification, currency, quantity_sqm, price_per_sqm, tax_percent, " +
+  "currency, tax_percent, " +
   "payment_terms, incoterm, port_of_loading_id, port_of_loading, port_of_discharge_id, port_of_discharge, delivery_terms, " +
   "production_time, delivery_time, terms, notes, created_at, updated_at";
 
@@ -343,14 +392,7 @@ export type QuotationRow = {
   email: string;
   phone: string;
   address: string;
-  product_id: string | null;
-  product_name: string;
-  spec_model_id: string | null;
-  grade: string;
-  specification: string;
   currency: QuotationCurrency;
-  quantity_sqm: number | string;
-  price_per_sqm: number | string;
   tax_percent: number | string | null;
   payment_terms: string;
   incoterm: Incoterm | null;
@@ -366,6 +408,27 @@ export type QuotationRow = {
   created_at: string;
   updated_at: string;
 };
+
+export const QUOTATION_ITEM_COLUMNS =
+  "id, quotation_id, sort_order, product_id, product_name, spec_model_id, grade, specification, quantity_sqm, price_per_sqm";
+
+export type QuotationItemRow = {
+  id: string;
+  quotation_id: string;
+  sort_order: number;
+  product_id: string | null;
+  product_name: string;
+  spec_model_id: string | null;
+  grade: string;
+  specification: string;
+  quantity_sqm: number | string;
+  price_per_sqm: number | string;
+};
+
+/** "HDPE Geomembrane 1.5 mm": a line's product with its grade. */
+export function itemTitle(item: { product_name: string; grade: string }): string {
+  return [item.product_name, item.grade].filter(Boolean).join(" - ");
+}
 
 /** The file name of a quotation's PDF: "TTB-QT-261207-01 Acme Infra.pdf" (safe characters only). */
 export function quotationFileName(quote: { quote_number: string; company: string }): string {
