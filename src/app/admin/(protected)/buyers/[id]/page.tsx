@@ -19,7 +19,9 @@ import {
   BUYER_PRIORITY_LABELS,
   BUYER_STATUSES,
   BUYER_STATUS_LABELS,
+  CONTACT_METHOD_LABELS,
   buyerPlace,
+  isContactMethod,
   websiteHref,
 } from "@/lib/admin/buyers";
 import { firstEmail } from "@/lib/admin/campaigns";
@@ -59,7 +61,7 @@ type BuyerRow = {
   updated_at: string;
 };
 
-type NoteRow = { id: string; body: string; status: string | null; created_at: string };
+type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
   "id, company, country, buyer_type, interested_in, location, city, state, contact_person, phone, mobile, email, website, priority, status, source, email_opt_out, created_at, updated_at";
@@ -143,7 +145,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   if (!UUID_PATTERN.test(id)) notFound();
   const [buyerResult, notesResult, peopleResult, portalResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(COLUMNS).eq("id", id).maybeSingle(),
-    supabase.from("wholesale_buyer_notes").select("id, body, status, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
+    supabase.from("wholesale_buyer_notes").select("id, body, status, method, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
     supabase.from("people").select(PERSON_CARD_COLUMNS).eq("buyer_id", id).order("is_primary", { ascending: false }).order("created_at"),
     supabase.from("portal_members").select(PORTAL_MEMBER_COLUMNS).eq("buyer_id", id).order("status").order("invited_at"),
   ]);
@@ -167,6 +169,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const portalNote = typeof query.portal === "string" ? query.portal : undefined;
   const portalMembers = (portalResult.data ?? []) as PortalMemberCard[];
   const portalPeople = people.map((person) => ({ id: person.id, label: person.email ? `${personName(person)} (${person.email})` : `${personName(person)} (no email)` }));
+  const logMethod = isContactMethod(query.log) ? query.log : "";
   const place = buyerPlace(buyer, countryName(buyer.country));
 
   // Everything here is shown as plain text by React (escaped); links are only made from values that passed a strict check.
@@ -199,6 +202,9 @@ export default async function BuyerPage({ params, searchParams }: Props) {
             Call
           </a>
         ) : null}
+        <Link href={`/admin/buyers/${buyer.id}?log=call#update-heading`} className={contactLink}>
+          Log a call
+        </Link>
         {whatsapp ? (
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={contactLink}>
             WhatsApp
@@ -226,7 +232,13 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </h2>
         <div className="mt-4">
           {/* A new key after each saved note (or status change) brings the form back empty. */}
-          <BuyerNoteForm key={`${notes[0]?.id ?? "none"}-${buyer.status}`} buyerId={buyer.id} status={buyer.status} add={addBuyerNote} />
+          <BuyerNoteForm
+            key={`${notes[0]?.id ?? "none"}-${buyer.status}-${logMethod}`}
+            buyerId={buyer.id}
+            status={buyer.status}
+            method={logMethod}
+            add={addBuyerNote}
+          />
         </div>
       </section>
 
@@ -281,6 +293,11 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-700">
                     {formatDateTimeIst(note.created_at)}
+                    {isContactMethod(note.method) ? (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
+                        {CONTACT_METHOD_LABELS[note.method]}
+                      </span>
+                    ) : null}
                     {note.status ? (
                       <span className="ml-2 font-normal">
                         Status set to <BuyerStatusBadge status={note.status} />

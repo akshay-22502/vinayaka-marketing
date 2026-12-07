@@ -86,13 +86,26 @@ export default async function BuyersPage({ searchParams }: Props) {
     return query.in("id", emailedIds.length > 0 ? emailedIds : [NO_BUYER]);
   }
 
+  // The Calls filter: buyers with a logged phone call, or never called.
+  let calledIds: string[] = [];
+  if (filters.called) {
+    const calls = await supabase.from("wholesale_buyer_notes").select("buyer_id").eq("method", "call");
+    if (calls.error) throw new Error(`Could not load the logged calls: ${calls.error.message}`);
+    calledIds = [...new Set((calls.data ?? []).map((note) => note.buyer_id as string))];
+  }
+  function byCalls<Q extends { in: (column: string, values: string[]) => Q; not: (column: string, operator: string, value: string) => Q }>(query: Q): Q {
+    if (filters.called === "yes") return query.in("id", calledIds.length > 0 ? calledIds : [NO_BUYER]);
+    if (filters.called === "no" && calledIds.length > 0) return query.not("id", "in", `(${calledIds.join(",")})`);
+    return query;
+  }
+
   // Counted first, so a page past the end can be pulled back to the last page.
   let countQuery = supabase.from("wholesale_buyers").select("id", { count: "exact", head: true });
   if (filters.country) countQuery = countQuery.eq("country", filters.country);
   if (filters.city) countQuery = countQuery.eq("city", filters.city);
   if (filters.status) countQuery = countQuery.eq("status", filters.status);
   if (filters.q) countQuery = countQuery.ilike("company", containsPattern(filters.q));
-  countQuery = applyContactFilters(byCampaign(countQuery), filters.has);
+  countQuery = applyContactFilters(byCalls(byCampaign(countQuery)), filters.has);
   const counted = await countQuery;
   if (counted.error) throw new Error(`Could not count buyers: ${counted.error.message}`);
 
@@ -107,17 +120,18 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (filters.city) listQuery = listQuery.eq("city", filters.city);
   if (filters.status) listQuery = listQuery.eq("status", filters.status);
   if (filters.q) listQuery = listQuery.ilike("company", containsPattern(filters.q));
-  listQuery = applyContactFilters(byCampaign(listQuery), filters.has);
+  listQuery = applyContactFilters(byCalls(byCampaign(listQuery)), filters.has);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as BuyerListRow[];
 
-  // The date of each listed buyer's latest note. A failed lookup only leaves the column empty.
+  // The date of each listed buyer's latest note and latest logged call. A failed lookup only leaves them empty.
   const lastNote = new Map<string, string>();
+  const lastCall = new Map<string, string>();
   if (rows.length > 0) {
     const notes = await supabase
       .from("wholesale_buyer_notes")
-      .select("buyer_id, created_at")
+      .select("buyer_id, method, created_at")
       .in(
         "buyer_id",
         rows.map((row) => row.id),
@@ -126,6 +140,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     if (notes.error) console.error("Could not load the latest buyer notes", notes.error);
     for (const note of notes.data ?? []) {
       if (!lastNote.has(note.buyer_id as string)) lastNote.set(note.buyer_id as string, note.created_at as string);
+      if (note.method === "call" && !lastCall.has(note.buyer_id as string)) lastCall.set(note.buyer_id as string, note.created_at as string);
     }
   }
 
@@ -135,7 +150,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows.map((row) => row.id),
   );
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0;
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.called !== "";
 
   return (
     <>
@@ -198,6 +213,17 @@ export default async function BuyersPage({ searchParams }: Props) {
             </FilterLink>
           ))}
         </FilterGroup>
+        <FilterGroup label="Calls">
+          <FilterLink href={buyersHref({ ...filters, called: "", page: 1 })} active={filters.called === ""}>
+            All buyers
+          </FilterLink>
+          <FilterLink href={buyersHref({ ...filters, called: "yes", page: 1 })} active={filters.called === "yes"}>
+            Called
+          </FilterLink>
+          <FilterLink href={buyersHref({ ...filters, called: "no", page: 1 })} active={filters.called === "no"}>
+            Not called yet
+          </FilterLink>
+        </FilterGroup>
         {anyFilter ? (
           <p>
             <Link href="/admin/buyers" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
@@ -245,6 +271,7 @@ export default async function BuyersPage({ searchParams }: Props) {
                 {rows.map((row) => {
                   const noted = lastNote.get(row.id);
                   const sent = sentCampaigns.get(row.id) ?? [];
+                  const called = lastCall.get(row.id);
                   return (
                     <tr key={row.id} className="hover:bg-slate-50">
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
@@ -259,6 +286,7 @@ export default async function BuyersPage({ searchParams }: Props) {
                             {sent[0].sent_at ? `, ${formatDateIst(sent[0].sent_at)}` : ""}
                           </span>
                         ) : null}
+                        {called ? <span className="mt-1 block text-xs font-medium text-sky-800">Called {formatDateIst(called)}</span> : null}
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>
                       <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>{row.buyer_type || "–"}</td>
