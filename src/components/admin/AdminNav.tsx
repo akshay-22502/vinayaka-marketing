@@ -14,6 +14,7 @@ const SECTIONS = [
   { label: "Quote maker", href: "/admin/quotations" },
   { label: "Ports", href: "/admin/ports" },
   { label: "Buyers", href: "/admin/buyers" },
+  { label: "People", href: "/admin/people" },
   { label: "Campaigns", href: "/admin/campaigns" },
   { label: "Suppliers", href: "/admin/suppliers" },
   { label: "Supplier quotes", href: "/admin/supplier-quotes" },

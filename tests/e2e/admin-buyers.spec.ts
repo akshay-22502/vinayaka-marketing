@@ -84,11 +84,11 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   // Edit the details.
   await rowLink(page, name).click();
   const details = page.getByRole("region", { name: "Details" });
-  await details.getByLabel("Contact person").fill("R. Kumar");
+  await details.getByLabel("Type").fill("EPC contractor");
   await saveForm(page);
   await expect(details.locator('[role="status"]')).toHaveText("Saved.");
   await page.reload();
-  await expect(details.getByLabel("Contact person")).toHaveValue("R. Kumar");
+  await expect(details.getByLabel("Type")).toHaveValue("EPC contractor");
 
   // Delete the first note, then the buyer.
   await notes.getByRole("button", { name: "Delete note" }).first().click();

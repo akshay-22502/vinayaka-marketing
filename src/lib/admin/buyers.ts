@@ -214,7 +214,6 @@ const buyerFields = {
   city: line("City", 100),
   state: line("State / emirate", 100),
   location: line("Area / address", 200),
-  contact_person: line("Contact person", 200),
   phone: line("Phone", 100),
   mobile: line("Mobile / WhatsApp", 100),
   email: line("Email", 200),

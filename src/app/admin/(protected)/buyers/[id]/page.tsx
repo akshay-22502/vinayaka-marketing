@@ -10,6 +10,7 @@ import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/Co
 import { Field } from "@/components/admin/Field";
 import { NoteDeleteButton } from "@/components/admin/NoteDeleteButton";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import {
   BUYER_COUNTRIES,
   BUYER_PRIORITIES,
@@ -98,7 +99,6 @@ function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
       <Field label="City" name="city" maxLength={100} defaultValue={buyer?.city} hint="For example Ahmedabad or Dubai. The buyers list filters by it." />
       <Field label="State / emirate" name="state" maxLength={100} defaultValue={buyer?.state} hint="For example Gujarat or Sharjah." />
       <Field label="Area / address" name="location" maxLength={200} defaultValue={buyer?.location} hint="Optional: the area or street address." />
-      <Field label="Contact person" name="contact_person" maxLength={200} defaultValue={buyer?.contact_person} />
       <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={buyer?.phone} />
       <Field
         label="Mobile / WhatsApp"
@@ -127,7 +127,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
           All buyers
         </Link>
         <div className="mt-3">
-          <PageHeader title="New buyer" intro="After saving you can add notes about the buyer." />
+          <PageHeader title="New buyer" intro="After saving you can add the people you deal with there, and notes about the buyer." />
         </div>
         <div className="mt-8 max-w-2xl">
           <EntityForm action={saveBuyer} listHref="/admin/buyers">
@@ -139,13 +139,16 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [buyerResult, notesResult] = await Promise.all([
+  const [buyerResult, notesResult, peopleResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("wholesale_buyer_notes").select("id, body, status, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
+    supabase.from("people").select(PERSON_CARD_COLUMNS).eq("buyer_id", id).order("is_primary", { ascending: false }).order("created_at"),
   ]);
   if (buyerResult.error) throw new Error(`Could not load the buyer: ${buyerResult.error.message}`);
   if (notesResult.error) throw new Error(`Could not load the buyer's notes: ${notesResult.error.message}`);
+  if (peopleResult.error) throw new Error(`Could not load the buyer's people: ${peopleResult.error.message}`);
   if (!buyerResult.data) notFound();
+  const people = (peopleResult.data ?? []) as PersonCard[];
   const buyer = buyerResult.data as BuyerRow;
   const notes = (notesResult.data ?? []) as NoteRow[];
   const sentCampaigns = (await sentCampaignsFor(supabase, [buyer.id])).get(buyer.id) ?? [];
@@ -204,6 +207,8 @@ export default async function BuyerPage({ params, searchParams }: Props) {
           </a>
         ) : null}
       </div>
+
+      <PeopleSection company={{ kind: "buyer", id: buyer.id }} people={people} />
 
       <section aria-labelledby="update-heading" className="mt-8 max-w-2xl">
         <h2 id="update-heading" className="text-lg font-semibold text-navy">

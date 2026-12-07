@@ -57,7 +57,6 @@ export const supplierSchema = z.object({
   country: z.string().trim().max(100, "Country must be 100 characters or fewer").default("").transform((value) => value || "China"),
   city: line("City", 100),
   location: line("Area / address", 200),
-  contact_person: line("Contact person", 200),
   phone: line("Phone", 100),
   mobile: line("Mobile / WhatsApp / WeChat", 100),
   email: line("Email", 200),
