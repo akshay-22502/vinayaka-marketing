@@ -831,7 +831,7 @@ describe("database guards", () => {
       [
         "admin_login_codes", "admin_security", "admin_verified_sessions", "admins", "applications", "buyer_email_log",
         "categories", "certifications", "document_categories", "email_campaign_recipients",
-        "email_campaigns", "email_templates", "people", "ports", "product_applications",
+        "email_campaigns", "email_templates", "people", "portal_login_codes", "portal_members", "ports", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotation_items", "sales_quotations", "site_settings", "spec_models", "spec_properties",
         "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",

@@ -327,13 +327,13 @@ test.describe("public pages stay static", () => {
     expect(prerendered.filter((route) => route.startsWith("/admin"))).toEqual([]);
   });
 
-  test("the middleware is built to run for /admin only", () => {
+  test("the middleware is built to run for /admin and the buyer portal only", () => {
     const manifestPath = path.join(process.cwd(), ".next", "server", "middleware-manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
       middleware: Record<string, { matchers: { originalSource: string }[] }>;
     };
     const matchers = Object.values(manifest.middleware).flatMap((entry) => entry.matchers);
-    expect(matchers.map((matcher) => matcher.originalSource)).toEqual(["/admin/:path*"]);
+    expect(matchers.map((matcher) => matcher.originalSource)).toEqual(["/admin/:path*", "/portal/:path*"]);
   });
 
   test("they are served as cacheable, not rendered per request", async ({ request }) => {

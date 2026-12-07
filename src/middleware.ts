@@ -27,7 +27,7 @@ type CookieToSet = { name: string; value: string; options?: Parameters<NextRespo
  * Prefetches do not count as activity.
  *
  * It does not decide who may enter: `requireAdmin()` does that in each page and action. And it
- * only runs for /admin (see the matcher). Public pages must stay static, so they must never go
+ * only runs for /admin and the buyer portal /portal (see the matcher). Public pages must stay static, so they must never go
  * through here.
  */
 export async function middleware(request: NextRequest) {
@@ -60,7 +60,10 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers();
   let idleSignedOut = false;
 
-  if (data.user) {
+  // The hour-idle sign-out is for the admin only. Portal pages just get their session refreshed.
+  const adminPath = request.nextUrl.pathname.startsWith("/admin");
+
+  if (data.user && adminPath) {
     if (isIdle(request.cookies.get(ACTIVITY_COOKIE)?.value, now)) {
       // "local" ends this session only, not the admin's sessions on other devices.
       await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
@@ -103,5 +106,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/portal/:path*"],
 };

@@ -11,6 +11,7 @@ import { Field } from "@/components/admin/Field";
 import { NoteDeleteButton } from "@/components/admin/NoteDeleteButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
+import { PORTAL_MEMBER_COLUMNS, PortalAccessSection, type PortalMemberCard } from "@/components/admin/PortalAccessSection";
 import {
   BUYER_COUNTRIES,
   BUYER_PRIORITIES,
@@ -24,6 +25,7 @@ import {
   websiteHref,
 } from "@/lib/admin/buyers";
 import { firstEmail } from "@/lib/admin/campaigns";
+import { personName } from "@/lib/admin/people";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
@@ -141,14 +143,16 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [buyerResult, notesResult, peopleResult] = await Promise.all([
+  const [buyerResult, notesResult, peopleResult, portalResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("wholesale_buyer_notes").select("id, body, status, method, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
     supabase.from("people").select(PERSON_CARD_COLUMNS).eq("buyer_id", id).order("is_primary", { ascending: false }).order("created_at"),
+    supabase.from("portal_members").select(PORTAL_MEMBER_COLUMNS).eq("buyer_id", id).order("status").order("invited_at"),
   ]);
   if (buyerResult.error) throw new Error(`Could not load the buyer: ${buyerResult.error.message}`);
   if (notesResult.error) throw new Error(`Could not load the buyer's notes: ${notesResult.error.message}`);
   if (peopleResult.error) throw new Error(`Could not load the buyer's people: ${peopleResult.error.message}`);
+  if (portalResult.error) throw new Error(`Could not load the buyer's portal access: ${portalResult.error.message}`);
   if (!buyerResult.data) notFound();
   const people = (peopleResult.data ?? []) as PersonCard[];
   const buyer = buyerResult.data as BuyerRow;
@@ -162,6 +166,9 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const canSendTemplate = firstEmail(buyer.email) !== null && !buyer.email_opt_out;
   const query = await searchParams;
   const emailed = query.emailed === "1";
+  const portalNote = typeof query.portal === "string" ? query.portal : undefined;
+  const portalMembers = (portalResult.data ?? []) as PortalMemberCard[];
+  const portalPeople = people.map((person) => ({ id: person.id, label: person.email ? `${personName(person)} (${person.email})` : `${personName(person)} (no email)` }));
   const logMethod = isContactMethod(query.log) ? query.log : "";
   const place = buyerPlace(buyer, countryName(buyer.country));
 
@@ -216,6 +223,8 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       </div>
 
       <PeopleSection company={{ kind: "buyer", id: buyer.id }} people={people} />
+
+      <PortalAccessSection buyerId={buyer.id} members={portalMembers} people={portalPeople} note={portalNote} />
 
       <section aria-labelledby="update-heading" className="mt-8 max-w-2xl">
         <h2 id="update-heading" className="text-lg font-semibold text-navy">
