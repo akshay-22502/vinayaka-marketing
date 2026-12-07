@@ -17,7 +17,17 @@ export async function GET(request: Request, { params }: Context) {
 
   const data = await loadQuotationPdfData(supabase, id);
   if (!data) return new Response("Not found", { status: 404 });
-  const pdf = await renderQuotationPdf(data);
+  let pdf: Buffer;
+  try {
+    pdf = await renderQuotationPdf(data);
+  } catch (error) {
+    // Say so instead of leaving the phone on a blank page.
+    console.error("Quotation PDF failed", error);
+    return new Response("The PDF could not be made. Please try again in a minute, or tell us if it keeps happening.", {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
 
   const name = quotationFileName(data.quote);
   const asciiName = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
