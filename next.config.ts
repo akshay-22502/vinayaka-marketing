@@ -21,6 +21,9 @@ function supabaseImagePatterns(): NonNullable<NextConfig["images"]>["remotePatte
 
 const nextConfig: NextConfig = {
   images: { remotePatterns: supabaseImagePatterns() },
+  // The quotation PDF renderer (Admin > Quote maker) runs as plain Node code; bundling it breaks
+  // its font and image loading.
+  serverExternalPackages: ["@react-pdf/renderer"],
   async headers() {
     return [
       {

@@ -669,6 +669,60 @@ describe("suppliers and purchases", () => {
   });
 });
 
+describe("sales quotations (quote maker)", () => {
+  const base = () => ({
+    company: `Quoted buyer ${run}`,
+    product_name: "HDPE Geomembrane",
+    quantity_sqm: 25000,
+    price_per_sqm: 68.5,
+    payment_terms: "100% advance",
+    quote_date: "2031-01-15",
+  });
+
+  it("are hidden from visitors and signed-in non-admins, who cannot write them either", async () => {
+    const id = await insert("sales_quotations", base());
+    for (const client of [anon, member]) {
+      const { data } = await client.from("sales_quotations").select("*");
+      expect(data ?? []).toHaveLength(0);
+      expect((await client.from("sales_quotations").insert(base())).error).not.toBeNull();
+      const update = await client.from("sales_quotations").update({ price_per_sqm: 1 }).eq("id", id).select();
+      expect(update.data ?? []).toHaveLength(0);
+    }
+  });
+
+  it("numbers each day's quotations in turn, keeps a given number and checks the values", async () => {
+    const first = await admin.from("sales_quotations").insert({ ...base(), quote_date: "2031-02-03" }).select("id, quote_number").single();
+    expect(first.error).toBeNull();
+    created.push({ table: "sales_quotations", id: first.data!.id });
+    const second = await admin.from("sales_quotations").insert({ ...base(), quote_date: "2031-02-03" }).select("id, quote_number").single();
+    created.push({ table: "sales_quotations", id: second.data!.id });
+    expect([first.data!.quote_number, second.data!.quote_number]).toEqual(["TTB-QT-310203-01", "TTB-QT-310203-02"]);
+
+    const own = await admin.from("sales_quotations").insert({ ...base(), quote_number: `OWN-${run}` }).select("id, quote_number").single();
+    created.push({ table: "sales_quotations", id: own.data!.id });
+    expect(own.data!.quote_number).toBe(`OWN-${run}`);
+    const again = await admin.from("sales_quotations").insert({ ...base(), quote_number: `OWN-${run}` });
+    expect(again.error?.code).toBe("23505");
+
+    const bad = async (row: Record<string, unknown>) => (await service.from("sales_quotations").insert({ ...base(), ...row })).error?.code;
+    expect(await bad({ currency: "GBP" })).toBe("23514");
+    expect(await bad({ status: "won" })).toBe("23514");
+    expect(await bad({ quantity_sqm: 0 })).toBe("23514");
+    expect(await bad({ price_per_sqm: -1 })).toBe("23514");
+    expect(await bad({ tax_percent: 101 })).toBe("23514");
+    expect(await bad({ company: "" })).toBe("23514");
+    expect(await bad({ payment_terms: "" })).toBe("23514");
+  });
+
+  it("keeps a quotation when its buyer or product is deleted", async () => {
+    const buyerId = await insert("wholesale_buyers", { company: `Quoted and gone ${run}`, country: "IN" });
+    const id = await insert("sales_quotations", { ...base(), buyer_id: buyerId, product_id: publishedProduct });
+    await service.from("wholesale_buyers").delete().eq("id", buyerId);
+    const { data } = await admin.from("sales_quotations").select("buyer_id, product_id, company").eq("id", id).single();
+    expect(data).toMatchObject({ buyer_id: null, product_id: publishedProduct, company: `Quoted buyer ${run}` });
+  });
+});
+
 describe("database guards", () => {
   const publicTables = `
     select c.relname as tablename, c.relrowsecurity as rowsecurity, c.oid
@@ -683,7 +737,7 @@ describe("database guards", () => {
         "categories", "certifications", "document_categories", "email_campaign_recipients",
         "email_campaigns", "email_templates", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
-        "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "site_settings", "spec_models", "spec_properties",
+        "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotations", "site_settings", "spec_models", "spec_properties",
         "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
       ],
     );
@@ -704,7 +758,8 @@ describe("database guards", () => {
     const { rows } = await db.query<{ tablename: string }>(
       `select t.tablename from (${publicTables}) t
        where t.tablename in ('quote_requests', 'quote_recipients', 'admins', 'wholesale_buyers', 'wholesale_buyer_notes',
-                             'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes')
+                             'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes',
+                             'sales_quotations')
          and has_table_privilege('anon', t.oid, 'select')`,
     );
     expect(rows).toEqual([]);
@@ -718,6 +773,8 @@ describe("database guards", () => {
     expect(await check("authenticated", "public.save_spec_table(uuid, jsonb)")).toBe(true);
     expect(await check("anon", "public.set_updated_at()")).toBe(false);
     expect(await check("authenticated", "public.set_updated_at()")).toBe(false);
+    expect(await check("authenticated", "public.set_sales_quotation_number()")).toBe(false);
+    expect(await check("anon", "public.set_sales_quotation_number()")).toBe(false);
     expect(await check("anon", "public.apply_buyer_note_status()")).toBe(false);
     expect(await check("authenticated", "public.apply_buyer_note_status()")).toBe(false);
   });

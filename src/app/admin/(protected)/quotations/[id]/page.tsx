@@ -1,0 +1,171 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DeleteButton } from "@/components/admin/DeleteButton";
+import { EntityForm } from "@/components/admin/EntityForm";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { QuotationFields, type QuotationBuyerOption, type QuotationProductOption } from "@/components/admin/QuotationFields";
+import { QuotationStatusBadge } from "@/components/admin/QuotationStatusBadge";
+import { DEFAULT_VALID_DAYS, QUOTATION_COLUMNS, addDays, moneyText, quotationSums, todayInIndia, type QuotationCurrency, type QuotationRow } from "@/lib/admin/quotations";
+import { requireAdmin } from "@/lib/admin/require-admin";
+import { UUID_PATTERN } from "@/lib/admin/schemas";
+import { countryName } from "@/lib/format";
+import { deleteQuotation, duplicateQuotation, saveQuotation } from "../actions";
+
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  return { title: id === "new" ? "New quotation" : "Quotation" };
+}
+
+type Supabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+type BuyerRow = {
+  id: string;
+  company: string;
+  country: string;
+  contact_person: string;
+  email: string;
+  phone: string;
+  mobile: string;
+  location: string;
+  city: string | null;
+  state: string | null;
+};
+
+const CURRENCY_BY_COUNTRY: Record<string, QuotationCurrency> = { IN: "INR", AE: "AED" };
+
+/** "Plot 12, GIDC, Vatva, Ahmedabad, Gujarat, India", without repeating a part the location already has. */
+function buyerAddress(buyer: BuyerRow): string {
+  const parts: string[] = [];
+  for (const part of [buyer.location, buyer.city ?? "", buyer.state ?? "", countryName(buyer.country)]) {
+    const clean = part.trim();
+    if (clean && !parts.some((existing) => existing.toLowerCase().includes(clean.toLowerCase()))) parts.push(clean);
+  }
+  return parts.join(", ");
+}
+
+async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyerOption[]; products: QuotationProductOption[] }> {
+  const [buyers, products, grades] = await Promise.all([
+    supabase.from("wholesale_buyers").select("id, company, country, contact_person, email, phone, mobile, location, city, state").order("company").limit(5000),
+    supabase.from("products").select("id, name, sort_order, categories(name, sort_order)").order("name"),
+    supabase.from("spec_models").select("id, product_id, code, sort_order").order("sort_order"),
+  ]);
+  if (buyers.error) throw new Error(`Could not load buyers: ${buyers.error.message}`);
+  if (products.error) throw new Error(`Could not load products: ${products.error.message}`);
+  if (grades.error) throw new Error(`Could not load grades: ${grades.error.message}`);
+
+  const gradesOf = new Map<string, { id: string; code: string }[]>();
+  for (const grade of (grades.data ?? []) as { id: string; product_id: string; code: string }[]) {
+    const list = gradesOf.get(grade.product_id) ?? [];
+    list.push({ id: grade.id, code: grade.code });
+    gradesOf.set(grade.product_id, list);
+  }
+
+  type ProductRow = { id: string; name: string; sort_order: number; categories: { name: string; sort_order: number } | null };
+  const productOptions = ((products.data ?? []) as unknown as ProductRow[])
+    .sort((a, b) => (a.categories?.sort_order ?? 0) - (b.categories?.sort_order ?? 0) || a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+    .map((product) => ({ id: product.id, name: product.name, category: product.categories?.name ?? "", grades: gradesOf.get(product.id) ?? [] }));
+
+  const buyerOptions = ((buyers.data ?? []) as BuyerRow[]).map((buyer) => ({
+    id: buyer.id,
+    company: buyer.company,
+    contact_person: buyer.contact_person,
+    email: buyer.email,
+    phone: buyer.phone || buyer.mobile,
+    address: buyerAddress(buyer),
+    place: [buyer.city, countryName(buyer.country)].filter(Boolean).join(", "),
+    currency: CURRENCY_BY_COUNTRY[buyer.country] ?? "USD",
+  }));
+  return { buyers: buyerOptions, products: productOptions };
+}
+
+export default async function QuotationPage({ params, searchParams }: Props) {
+  const { supabase } = await requireAdmin();
+  const { id } = await params;
+  const query = await searchParams;
+  const today = todayInIndia();
+  const validUntil = addDays(today, DEFAULT_VALID_DAYS);
+
+  if (id === "new") {
+    const { buyers, products } = await loadOptions(supabase);
+    const buyerParam = typeof query.buyer === "string" ? query.buyer : "";
+    const initialBuyer = buyers.find((buyer) => buyer.id === buyerParam) ?? null;
+    return (
+      <>
+        <Link href="/admin/quotations" className="text-sm font-semibold text-navy underline underline-offset-4">
+          All quotations
+        </Link>
+        <div className="mt-3">
+          <PageHeader title="New quotation" intro="Fill this in, save, then download the PDF. It gets a number like TTB-QT-261207-01." />
+        </div>
+        <div className="mt-6 max-w-2xl">
+          <EntityForm action={saveQuotation} listHref="/admin/quotations" submitLabel="Save and make PDF">
+            <QuotationFields quote={null} buyers={buyers} products={products} today={today} validUntil={validUntil} initialBuyer={initialBuyer} />
+          </EntityForm>
+        </div>
+      </>
+    );
+  }
+
+  if (!UUID_PATTERN.test(id)) notFound();
+  const [found, options] = await Promise.all([supabase.from("sales_quotations").select(QUOTATION_COLUMNS).eq("id", id).maybeSingle(), loadOptions(supabase)]);
+  if (found.error) throw new Error(`Could not load the quotation: ${found.error.message}`);
+  if (!found.data) notFound();
+  const quote = found.data as unknown as QuotationRow;
+  const sums = quotationSums(quote);
+  const justSaved = query.saved === "1";
+  const pdfHref = `/admin/quotations/${quote.id}/pdf`;
+
+  return (
+    <>
+      <Link href="/admin/quotations" className="text-sm font-semibold text-navy underline underline-offset-4">
+        All quotations
+      </Link>
+      <div className="mt-3">
+        <PageHeader title={quote.company} intro={`${quote.quote_number} · ${[quote.product_name, quote.grade].filter(Boolean).join(" · ")}`} />
+        <p className="mt-2">
+          <QuotationStatusBadge status={quote.status} />
+        </p>
+      </div>
+
+      <section aria-labelledby="pdf-heading" className="mt-6 max-w-2xl rounded-lg border border-navy/20 bg-slate-50 p-4">
+        {justSaved ? (
+          <p role="status" className="mb-3 text-sm font-semibold text-green-800">
+            Saved as {quote.quote_number}. Your PDF is ready.
+          </p>
+        ) : null}
+        <h2 id="pdf-heading" className="text-sm font-semibold uppercase tracking-wide text-slate-600">
+          Total
+        </h2>
+        <p className="text-2xl font-bold tabular-nums text-navy">{moneyText(sums.total, quote.currency)}</p>
+        {sums.tax === null ? <p className="text-sm text-slate-600">Before tax</p> : null}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href={`${pdfHref}?download=1`} className="btn btn-primary">
+            Download PDF
+          </a>
+          <a href={pdfHref} target="_blank" rel="noopener" className="btn btn-secondary">
+            Open PDF
+          </a>
+          <form action={duplicateQuotation.bind(null, quote.id)}>
+            <button type="submit" className="btn btn-secondary">
+              Copy to a new quotation
+            </button>
+          </form>
+        </div>
+        <p className="mt-3 text-sm text-slate-600">Change anything below and save; the PDF always shows the saved quotation.</p>
+      </section>
+
+      <div className="mt-8 max-w-2xl">
+        <EntityForm action={saveQuotation} id={quote.id} listHref="/admin/quotations">
+          <QuotationFields key={quote.updated_at} quote={quote} buyers={options.buyers} products={options.products} today={today} validUntil={validUntil} />
+        </EntityForm>
+        <DeleteButton id={quote.id} name={quote.quote_number} noun="quotation" action={deleteQuotation} listHref="/admin/quotations" />
+      </div>
+    </>
+  );
+}
