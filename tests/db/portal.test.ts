@@ -122,10 +122,11 @@ describe("portal sign-in codes", () => {
 describe("buyer_delivery_locations", () => {
   it("members read their own company's locations only, and cannot write them", async () => {
     const port = await service.from("ports").select("id, name").limit(1).single();
-    for (const row of [
+    const seed: Record<string, unknown>[] = [
       { buyer_id: buyerIds[0], kind: "port", port_id: port.data!.id, name: port.data!.name, is_default: true },
       { buyer_id: buyerIds[1], kind: "site", name: "Other site", address: "Somewhere" },
-    ]) {
+    ];
+    for (const row of seed) {
       expect((await service.from("buyer_delivery_locations").insert(row)).error).toBeNull();
     }
 
