@@ -159,3 +159,25 @@ describe("sales_quotations", () => {
     await service.from("sales_quotations").delete().eq("id", quote.data!.id);
   });
 });
+
+describe("quote_requests from the portal", () => {
+  it("keep the company and earlier quotation, and stay closed to portal members", async () => {
+    const quote = await service.from("sales_quotations").insert({ buyer_id: buyerIds[0], company: "Portal test", payment_terms: "100% advance", status: "sent" }).select("id").single();
+    const request = await service
+      .from("quote_requests")
+      .insert({ name: "Member", email: memberEmail, phone: "", country: "IN", message: "Again please", source: "buyer portal", buyer_id: buyerIds[0], requested_by: memberEmail, from_quotation_id: quote.data!.id })
+      .select("id")
+      .single();
+    expect(request.error).toBeNull();
+    const client = await signedInClient(memberEmail, password);
+    expect((await client.from("quote_requests").select("id").eq("buyer_id", buyerIds[0])).data ?? []).toEqual([]);
+    const added = await client.from("quote_requests").insert({ name: "x", email: memberEmail, phone: "", country: "IN", message: "xx", buyer_id: buyerIds[0] });
+    expect(added.error).not.toBeNull();
+
+    // Deleting the quotation keeps the request.
+    await service.from("sales_quotations").delete().eq("id", quote.data!.id);
+    const kept = await service.from("quote_requests").select("from_quotation_id").eq("id", request.data!.id).single();
+    expect(kept.data?.from_quotation_id).toBeNull();
+    await service.from("quote_requests").delete().eq("id", request.data!.id);
+  });
+});

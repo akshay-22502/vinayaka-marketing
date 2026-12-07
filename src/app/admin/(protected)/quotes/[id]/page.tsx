@@ -40,13 +40,16 @@ type QuoteRow = {
   admin_notes: string | null;
   email_sent: boolean;
   source: string;
+  buyer_id: string | null;
+  requested_by: string;
+  from_quotation_id: string | null;
   created_at: string;
   updated_at: string;
 };
 
 // Not ip_hash: the admin has no use for it.
 const COLUMNS =
-  "id, name, company, email, phone, country, products, categories, quantity, project_location, message, attachment_path, status, admin_notes, email_sent, source, created_at, updated_at";
+  "id, name, company, email, phone, country, products, categories, quantity, project_location, message, attachment_path, status, admin_notes, email_sent, source, buyer_id, requested_by, from_quotation_id, created_at, updated_at";
 
 type Attachment =
   | { kind: "none" }
@@ -101,11 +104,15 @@ export default async function QuotePage({ params }: Props) {
   if (!data) notFound();
   const quote = data as QuoteRow;
 
-  const [attachment, categoryNames, productNames] = await Promise.all([
+  const [attachment, categoryNames, productNames, buyer, fromQuote] = await Promise.all([
     attachmentFor(supabase, quote.attachment_path),
     namesFor(supabase, "categories", quote.categories),
     namesFor(supabase, "products", quote.products),
+    quote.buyer_id ? supabase.from("wholesale_buyers").select("id, company").eq("id", quote.buyer_id).maybeSingle() : null,
+    quote.from_quotation_id ? supabase.from("sales_quotations").select("id, quote_number").eq("id", quote.from_quotation_id).maybeSingle() : null,
   ]);
+  const portalBuyer = (buyer?.data as { id: string; company: string } | null | undefined) ?? null;
+  const repeats = (fromQuote?.data as { id: string; quote_number: string } | null | undefined) ?? null;
   // The categories the buyer ticked, then any single products (older requests, or other API callers).
   const products = [...productLabels(quote.categories, categoryNames), ...productLabels(quote.products, productNames)];
   const mailto = safeMailto(quote.email);
@@ -178,7 +185,32 @@ export default async function QuotePage({ params }: Props) {
         </Row>
         <Row label="Quantity">{quote.quantity || notGiven}</Row>
         <Row label="Project location">{quote.project_location || notGiven}</Row>
-        <Row label="Came from">{quote.source ? `Campaign link: ${quote.source}` : <span className="text-slate-600">Not from a campaign link</span>}</Row>
+        {quote.buyer_id ? (
+          <Row label="Came from">
+            Buyer portal{quote.requested_by ? `, sent by ${quote.requested_by}` : ""}
+            {portalBuyer ? (
+              <span className="mt-1 block">
+                <Link href={`/admin/buyers/${portalBuyer.id}`} className={linkClass}>
+                  {portalBuyer.company}
+                </Link>
+                {" · "}
+                <Link href={`/admin/quotations/new?buyer=${portalBuyer.id}`} className={linkClass}>
+                  Make a quotation
+                </Link>
+              </span>
+            ) : null}
+            {repeats ? (
+              <span className="mt-1 block">
+                Asks again for{" "}
+                <Link href={`/admin/quotations/${repeats.id}`} className={linkClass}>
+                  {repeats.quote_number}
+                </Link>
+              </span>
+            ) : null}
+          </Row>
+        ) : (
+          <Row label="Came from">{quote.source ? `Campaign link: ${quote.source}` : <span className="text-slate-600">Not from a campaign link</span>}</Row>
+        )}
         <Row label="Attachment">
           {attachment.kind === "none" ? (
             "No attachment"

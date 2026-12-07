@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { QuoteStatusBadge } from "@/components/admin/QuoteBadges";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BuyerNoteForm } from "@/components/admin/BuyerNoteForm";
@@ -148,13 +149,16 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [buyerResult, notesResult, peopleResult, portalResult, locationsResult] = await Promise.all([
+  const [buyerResult, notesResult, peopleResult, portalResult, locationsResult, requestsResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("wholesale_buyer_notes").select("id, body, status, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
     supabase.from("people").select(PERSON_CARD_COLUMNS).eq("buyer_id", id).order("is_primary", { ascending: false }).order("created_at"),
     supabase.from("portal_members").select(PORTAL_MEMBER_COLUMNS).eq("buyer_id", id).order("status").order("invited_at"),
     supabase.from("buyer_delivery_locations").select(DELIVERY_LOCATION_COLUMNS).eq("buyer_id", id).order("is_default", { ascending: false }).order("created_at"),
+    supabase.from("quote_requests").select("id, status, requested_by, created_at").eq("buyer_id", id).order("created_at", { ascending: false }).limit(20),
   ]);
+  if (requestsResult.error) throw new Error(`Could not load the buyer's quote requests: ${requestsResult.error.message}`);
+  const portalRequests = (requestsResult.data ?? []) as { id: string; status: string; requested_by: string; created_at: string }[];
   if (buyerResult.error) throw new Error(`Could not load the buyer: ${buyerResult.error.message}`);
   if (notesResult.error) throw new Error(`Could not load the buyer's notes: ${notesResult.error.message}`);
   if (peopleResult.error) throw new Error(`Could not load the buyer's people: ${peopleResult.error.message}`);
@@ -257,6 +261,27 @@ export default async function BuyerPage({ params, searchParams }: Props) {
           </ul>
         )}
       </section>
+
+      {portalRequests.length > 0 ? (
+        <section aria-labelledby="portal-requests-heading" className="mt-10 max-w-2xl">
+          <h2 id="portal-requests-heading" className="text-lg font-semibold text-navy">
+            Quote requests from the portal
+          </h2>
+          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+            {portalRequests.map((request) => (
+              <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <span className="[overflow-wrap:anywhere]">
+                  <Link href={`/admin/quotes/${request.id}`} className="font-semibold text-navy underline underline-offset-4">
+                    {formatDateTimeIst(request.created_at)}
+                  </Link>
+                  <span className="block text-sm text-slate-600">By {request.requested_by}</span>
+                </span>
+                <QuoteStatusBadge status={request.status} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section aria-labelledby="update-heading" className="mt-8 max-w-2xl">
         <h2 id="update-heading" className="text-lg font-semibold text-navy">
