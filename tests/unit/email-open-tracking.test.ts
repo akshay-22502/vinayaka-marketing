@@ -43,9 +43,9 @@ describe("trackClicks", () => {
     const html = [
       `<a href="${SITE}/unsubscribe?t=abc">U</a>`,
       `<a href="${SITE}/api/unsubscribe?t=abc">A</a>`,
-      `<a href="https://wa.me/917069330051">W</a>`,
+      `<a href="https://wa.me/917623001986">W</a>`,
       `<a href="https://terratechbharat.com.evil.example/quote">E</a>`,
-      `<a href="tel:+917069330051">T</a>`,
+      `<a href="tel:+917623001986">T</a>`,
       `<a href="mailto:info@terratechbharat.com">M</a>`,
       `<img src="${SITE}/email/geogrid.png">`,
     ].join("");
