@@ -31,6 +31,29 @@ export const AFRICA_COUNTRIES = ["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"]
 export const BUYER_COUNTRIES = ["IN", "AE", ...AFRICA_COUNTRIES] as const;
 export type BuyerCountry = (typeof BUYER_COUNTRIES)[number];
 
+/** How a buyer was reached, recorded on an update. A plain note has none. */
+export const CONTACT_METHODS = ["call", "whatsapp", "email", "meeting"] as const;
+export type ContactMethod = (typeof CONTACT_METHODS)[number];
+
+export const CONTACT_METHOD_LABELS: Record<ContactMethod, string> = {
+  call: "Phone call",
+  whatsapp: "WhatsApp",
+  email: "Email",
+  meeting: "Meeting",
+};
+
+/** Past tense for the list and the notes: "Called 7 Dec 2026". */
+export const CONTACT_METHOD_DONE: Record<ContactMethod, string> = {
+  call: "Called",
+  whatsapp: "WhatsApped",
+  email: "Emailed by hand",
+  meeting: "Met",
+};
+
+export function isContactMethod(value: unknown): value is ContactMethod {
+  return typeof value === "string" && (CONTACT_METHODS as readonly string[]).includes(value);
+}
+
 /** The longest note (the form's maxlength and the schema's limit). */
 export const BUYER_NOTE_MAX = 5000;
 /** The longest search text; anything after it is ignored. */
@@ -55,6 +78,8 @@ export type BuyerFilters = {
   campaign: string;
   /** Which contact details a buyer must have (or lack); see contact-filters.ts. */
   has: ContactFilter[];
+  /** "yes" for buyers with a logged phone call, "no" for buyers never called, "" for any. */
+  called: "" | "yes" | "no";
   page: number;
 };
 
@@ -89,6 +114,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
     campaign: campaignFilter(firstValue(params.campaign)),
     has: parseContactFilters(params.has),
+    called: oneOf(["yes", "no"] as const, firstValue(params.called)) ?? "",
     page: page >= 1 ? page : 1,
   };
 }
@@ -102,6 +128,7 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.q) query.set("q", filters.q);
   if (filters.campaign) query.set("campaign", filters.campaign);
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
+  if (filters.called) query.set("called", filters.called);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";
@@ -228,22 +255,34 @@ export const newBuyerSchema = z.object({ ...buyerFields, status: statusField });
 /** An existing buyer's details. The status changes through a note (see buyerNoteSchema), so the log records it. */
 export const buyerSchema = z.object(buyerFields);
 
-export const NOTE_EMPTY_MESSAGE = "Write a note or choose a new status";
+export const NOTE_EMPTY_MESSAGE = "Write a note, choose how you contacted them, or choose a new status";
 
 /**
- * An update about a buyer: a note, a new status, or both. Called as addBuyerNote(buyerId, { status, body }),
- * where `status` is the status chosen in the form; it is stored on the note only when it differs from
- * `currentStatus` (the buyer's status when the page was loaded).
+ * An update about a buyer: a note, how they were contacted (call, WhatsApp...), a new status, or any mix.
+ * Called as addBuyerNote(buyerId, { status, currentStatus, method, body }), where `status` is the status
+ * chosen in the form; it is stored on the note only when it differs from `currentStatus` (the buyer's
+ * status when the page was loaded). Logging a contact with a buyer who is still "Not contacted", without
+ * choosing another status, moves them to "Contacted".
  */
 export const buyerNoteSchema = z
   .object({
     status: statusField,
     currentStatus: z.string().default(""),
+    method: z
+      .string()
+      .trim()
+      .default("")
+      .refine((value) => value === "" || isContactMethod(value), "Choose how you contacted them"),
     body: paragraphs("Note", BUYER_NOTE_MAX),
   })
-  .transform((value) => ({ body: value.body, status: value.status === value.currentStatus ? null : value.status }))
+  .transform((value) => {
+    const method = value.method === "" ? null : (value.method as ContactMethod);
+    let status: BuyerStatus | null = value.status === value.currentStatus ? null : value.status;
+    if (method && status === null && value.currentStatus === "not_contacted") status = "contacted";
+    return { body: value.body, status, method };
+  })
   .superRefine((value, ctx) => {
-    if (value.body === "" && value.status === null) ctx.addIssue({ code: "custom", path: ["body"], message: NOTE_EMPTY_MESSAGE });
+    if (value.body === "" && value.status === null && value.method === null) ctx.addIssue({ code: "custom", path: ["body"], message: NOTE_EMPTY_MESSAGE });
   });
 
 export type BuyerNoteInput = z.output<typeof buyerNoteSchema>;
