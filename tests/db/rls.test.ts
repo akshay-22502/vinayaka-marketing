@@ -765,6 +765,60 @@ describe("sales quotations (quote maker)", () => {
   });
 });
 
+describe("people at buyers and suppliers", () => {
+  let buyerId: string;
+  let supplierId: string;
+
+  beforeAll(async () => {
+    buyerId = await insert("wholesale_buyers", { company: `People buyer ${run}`, country: "ZA" });
+    supplierId = await insert("suppliers", { name: `People supplier ${run}` });
+  });
+
+  const contactOf = async (table: "wholesale_buyers" | "suppliers", id: string) =>
+    ((await service.from(table).select("contact_person").eq("id", id).single()).data as { contact_person: string }).contact_person;
+
+  it("are hidden from visitors and signed-in non-admins, who cannot write them either", async () => {
+    await insert("people", { buyer_id: buyerId, name: "Hidden person" });
+    for (const client of [anon, member]) {
+      expect((await client.from("people").select("*")).data ?? []).toHaveLength(0);
+      expect((await client.from("people").insert({ buyer_id: buyerId, name: "x" })).error).not.toBeNull();
+    }
+  });
+
+  it("keeps one main contact per company and copies their name to the company", async () => {
+    const first = await admin.from("people").insert({ supplier_id: supplierId, title: "Mr.", name: "Nevon Naidoo", position: "Sales Manager" }).select("id, is_primary").single();
+    expect(first.error).toBeNull();
+    expect(first.data?.is_primary).toBe(true);
+    expect(await contactOf("suppliers", supplierId)).toBe("Mr. Nevon Naidoo");
+
+    const second = await admin.from("people").insert({ supplier_id: supplierId, name: "Priya Shah", is_primary: true }).select("id").single();
+    expect(second.error).toBeNull();
+    expect(await contactOf("suppliers", supplierId)).toBe("Priya Shah");
+    const primaries = await admin.from("people").select("name").eq("supplier_id", supplierId).eq("is_primary", true);
+    expect(primaries.data).toEqual([{ name: "Priya Shah" }]);
+
+    // Deleting the main contact hands it on; deleting everyone clears it.
+    expect((await admin.from("people").delete().eq("id", second.data!.id)).error).toBeNull();
+    expect(await contactOf("suppliers", supplierId)).toBe("Mr. Nevon Naidoo");
+    expect((await admin.from("people").delete().eq("id", first.data!.id)).error).toBeNull();
+    expect(await contactOf("suppliers", supplierId)).toBe("");
+  });
+
+  it("belongs to exactly one company, needs a name and a known title, and goes with its company", async () => {
+    const bad = async (row: Record<string, unknown>) => (await service.from("people").insert(row)).error?.code;
+    expect(await bad({ name: "Nobody" })).toBe("23514");
+    expect(await bad({ buyer_id: buyerId, supplier_id: supplierId, name: "Both" })).toBe("23514");
+    expect(await bad({ buyer_id: buyerId, name: "" })).toBe("23514");
+    expect(await bad({ buyer_id: buyerId, name: "x", title: "Sir" })).toBe("23514");
+
+    const company = await service.from("wholesale_buyers").insert({ company: `Gone ${run}`, country: "IN" }).select("id").single();
+    const companyId = company.data!.id as string;
+    await service.from("people").insert([{ buyer_id: companyId, name: "A" }, { buyer_id: companyId, name: "B" }]);
+    expect((await service.from("wholesale_buyers").delete().eq("id", companyId)).error).toBeNull();
+    expect((await service.from("people").select("id").eq("buyer_id", companyId)).data).toHaveLength(0);
+  });
+});
+
 describe("database guards", () => {
   const publicTables = `
     select c.relname as tablename, c.relrowsecurity as rowsecurity, c.oid
@@ -777,7 +831,7 @@ describe("database guards", () => {
       [
         "admin_login_codes", "admin_security", "admin_verified_sessions", "admins", "applications", "buyer_email_log",
         "categories", "certifications", "document_categories", "email_campaign_recipients",
-        "email_campaigns", "email_templates", "ports", "product_applications",
+        "email_campaigns", "email_templates", "people", "ports", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotation_items", "sales_quotations", "site_settings", "spec_models", "spec_properties",
         "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
@@ -801,7 +855,7 @@ describe("database guards", () => {
       `select t.tablename from (${publicTables}) t
        where t.tablename in ('quote_requests', 'quote_recipients', 'admins', 'wholesale_buyers', 'wholesale_buyer_notes',
                              'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes',
-                             'sales_quotations', 'sales_quotation_items', 'ports')
+                             'sales_quotations', 'sales_quotation_items', 'ports', 'people')
          and has_table_privilege('anon', t.oid, 'select')`,
     );
     expect(rows).toEqual([]);

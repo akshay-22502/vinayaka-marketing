@@ -7,6 +7,7 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
 import { QuoteStatusBadge } from "@/components/admin/SupplierQuoteBadges";
 import { buyerPlace, websiteHref } from "@/lib/admin/buyers";
@@ -77,7 +78,6 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
         defaultValue={supplier?.makes}
         hint="For example HDPE geomembrane, PP biaxial geogrid."
       />
-      <Field label="Contact person" name="contact_person" maxLength={200} defaultValue={supplier?.contact_person} />
       <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={supplier?.phone} />
       <Field
         label="Mobile / WhatsApp / WeChat"
@@ -125,7 +125,7 @@ export default async function SupplierPage({ params }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [supplierResult, purchasesResult, quotesResult] = await Promise.all([
+  const [supplierResult, purchasesResult, quotesResult, peopleResult] = await Promise.all([
     supabase.from("suppliers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase
       .from("purchases")
@@ -138,11 +138,14 @@ export default async function SupplierPage({ params }: Props) {
       .select("id, comparison_id, status, currency, unit_price, price_basis, incoterm, delivery_place, quote_date, quote_comparisons(title)")
       .eq("supplier_id", id)
       .order("created_at", { ascending: false }),
+    supabase.from("people").select(PERSON_CARD_COLUMNS).eq("supplier_id", id).order("is_primary", { ascending: false }).order("created_at"),
   ]);
   if (supplierResult.error) throw new Error(`Could not load the supplier: ${supplierResult.error.message}`);
   if (purchasesResult.error) throw new Error(`Could not load the supplier's purchases: ${purchasesResult.error.message}`);
   if (quotesResult.error) throw new Error(`Could not load the supplier's quotes: ${quotesResult.error.message}`);
+  if (peopleResult.error) throw new Error(`Could not load the supplier's people: ${peopleResult.error.message}`);
   if (!supplierResult.data) notFound();
+  const people = (peopleResult.data ?? []) as PersonCard[];
   const quotes = (quotesResult.data ?? []) as unknown as SupplierQuoteRow[];
   const supplier = supplierResult.data as SupplierRow;
   const purchases = await withSums(supabase, (purchasesResult.data ?? []) as unknown as PurchaseListRow[]);
@@ -195,6 +198,8 @@ export default async function SupplierPage({ params }: Props) {
           ) : null}
         </div>
       ) : null}
+
+      <PeopleSection company={{ kind: "supplier", id: supplier.id }} people={people} />
 
       <section aria-labelledby="emails-heading" className="mt-8 max-w-2xl">
         <h2 id="emails-heading" className="text-lg font-semibold text-navy">
