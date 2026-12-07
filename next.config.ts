@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
   // The quotation PDF renderer (Admin > Quote maker) runs as plain Node code; bundling it breaks
   // its font and image loading.
   serverExternalPackages: ["@react-pdf/renderer"],
+  // pdfkit loads the PDF standard fonts (Helvetica) with a require() the file tracer cannot follow,
+  // so on Vercel they were missing and the PDF never rendered. Ship them with the PDF route.
+  outputFileTracingIncludes: {
+    "/admin/quotations/[id]/pdf": ["./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
+  },
   async headers() {
     return [
       {
