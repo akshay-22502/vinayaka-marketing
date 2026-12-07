@@ -211,3 +211,38 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   const after = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
   expect(after.data).toHaveLength(notes.data!.length);
 });
+
+test("a template can go to one person at a buyer, greeted by their name", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("wholesale_buyers")
+    .insert({ company: company("person"), country: "IN", email: `office-${RUN}@example.com` })
+    .select("id")
+    .single();
+  expect(inserted.error).toBeNull();
+  const id = inserted.data!.id as string;
+  // One insert per row: a bulk insert sends NULL for keys a row leaves out.
+  for (const row of [
+    { buyer_id: id, title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: `ravi-${RUN}@example.com` },
+    { buyer_id: id, name: "No Email Person" },
+  ]) {
+    expect((await db.from("people").insert(row)).error).toBeNull();
+  }
+
+  await page.goto(`/admin/buyers/${id}/email`);
+  await expect(page.getByRole("link", { name: /Company email/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("link", { name: /No Email Person/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /Mr\. Ravi Shah, Purchase Manager/ }).click();
+  await expect(page).toHaveURL(/\?to=/);
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await expect(page).toHaveURL(/template=.*&to=/);
+  await expect(page.getByRole("link", { name: /Mr\. Ravi Shah/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Ravi,")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await page.getByRole("button", { name: `Send to ravi-${RUN}@example.com` }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+  const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
+  expect(notes.data?.[0]?.body).toBe(`Emailed template "Personal letter" to Mr. Ravi Shah (ravi-${RUN}@example.com).`);
+});

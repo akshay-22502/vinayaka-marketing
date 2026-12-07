@@ -181,6 +181,42 @@ export function firstEmail(field: string): string | null {
   return null;
 }
 
+/** The columns of public.people that emailRecipients needs. */
+export const RECIPIENT_PEOPLE_COLUMNS = "id, title, name, position, email, is_primary";
+
+/** A person at a company, as far as choosing who gets a one-off email needs. */
+export type RecipientPerson = { id: string; title: string; name: string; position: string; email: string; is_primary: boolean };
+
+/** Someone a one-off template email can go to: the company's own address, or one of its people. */
+export type EmailRecipient = {
+  /** "company", or the person's id. */
+  key: string;
+  /** Who it is, e.g. "Company email" or "Mr. Ravi Shah, Purchase Manager". */
+  label: string;
+  email: string;
+  /** Used for {{first_name}}: the person's "Title Name", or the company's contact person. */
+  contactPerson: string;
+};
+
+/**
+ * Everyone at a company with a usable address: the company email first, then its people (main
+ * contact first, then by name). People without a valid email are left out.
+ */
+export function emailRecipients(company: { email: string; contact_person: string }, people: RecipientPerson[]): EmailRecipient[] {
+  const recipients: EmailRecipient[] = [];
+  const companyEmail = firstEmail(company.email);
+  if (companyEmail) recipients.push({ key: "company", label: "Company email", email: companyEmail, contactPerson: company.contact_person });
+  const sorted = [...people].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.name.localeCompare(b.name));
+  for (const person of sorted) {
+    const email = firstEmail(person.email);
+    if (!email) continue;
+    const fullName = [person.title, person.name].filter(Boolean).join(" ");
+    const label = [fullName, person.position.trim()].filter(Boolean).join(", ") + (person.is_primary ? " (main contact)" : "");
+    recipients.push({ key: person.id, label, email, contactPerson: fullName });
+  }
+  return recipients;
+}
+
 export type Audience = {
   /** Will get the email. */
   ready: AudienceBuyer[];
