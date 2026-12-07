@@ -83,6 +83,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       q: "dutco",
       campaign: "",
       has: [],
+      called: "",
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -92,6 +93,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       q: "",
       campaign: "",
       has: [],
+      called: "",
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);
@@ -99,6 +101,10 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ campaign: "any" }).campaign).toBe("any");
     expect(parseBuyerFilters({ campaign: "11111111-1111-4111-8111-11111111111A" }).campaign).toBe("11111111-1111-4111-8111-11111111111a");
     expect(parseBuyerFilters({ campaign: "x'); drop" }).campaign).toBe("");
+    expect(parseBuyerFilters({ called: "yes" }).called).toBe("yes");
+    expect(parseBuyerFilters({ called: "no" }).called).toBe("no");
+    expect(parseBuyerFilters({ called: "maybe" }).called).toBe("");
+    expect(buyersHref({ country: "IN", called: "no" })).toBe("/admin/buyers?country=IN&called=no");
   });
 
   it("writes only the filters that are set", () => {
@@ -180,12 +186,26 @@ describe("buyer schemas", () => {
   it("a note keeps the status only when it changed, and needs a note or a new status", () => {
     expect(parseInput(buyerNoteSchema, { status: "contacted", currentStatus: "contacted", body: " Called\r\nagain " })).toEqual({
       ok: true,
-      data: { body: "Called\nagain", status: null },
+      data: { body: "Called\nagain", status: null, method: null },
     });
     expect(parseInput(buyerNoteSchema, { status: "onboarded", currentStatus: "quoted", body: "" })).toEqual({
       ok: true,
-      data: { body: "", status: "onboarded" },
+      data: { body: "", status: "onboarded", method: null },
     });
+    // A logged call alone is enough, and moves a buyer who was not contacted yet to Contacted.
+    expect(parseInput(buyerNoteSchema, { status: "not_contacted", currentStatus: "not_contacted", method: "call", body: "" })).toEqual({
+      ok: true,
+      data: { body: "", status: "contacted", method: "call" },
+    });
+    expect(parseInput(buyerNoteSchema, { status: "in_discussion", currentStatus: "in_discussion", method: "whatsapp", body: "Sent photos" })).toEqual({
+      ok: true,
+      data: { body: "Sent photos", status: null, method: "whatsapp" },
+    });
+    expect(parseInput(buyerNoteSchema, { status: "quoted", currentStatus: "not_contacted", method: "call", body: "" })).toEqual({
+      ok: true,
+      data: { body: "", status: "quoted", method: "call" },
+    });
+    expect(parseInput(buyerNoteSchema, { status: "quoted", currentStatus: "quoted", method: "fax", body: "" }).ok).toBe(false);
     expect(parseInput(buyerNoteSchema, { status: "quoted", currentStatus: "quoted", body: "  " })).toEqual({
       ok: false,
       errors: { body: NOTE_EMPTY_MESSAGE },
@@ -245,7 +265,7 @@ describe("buyer actions", () => {
     const { queries } = fakeSupabase();
     await expect(addBuyerNote(BUYER_ID, { status: "quoted", currentStatus: "contacted", body: "Sent prices" })).resolves.toEqual({ ok: true });
     expect(queries[0].table).toBe("wholesale_buyer_notes");
-    expect(queries[0].ops[0].args[0]).toEqual({ buyer_id: BUYER_ID, body: "Sent prices", status: "quoted" });
+    expect(queries[0].ops[0].args[0]).toEqual({ buyer_id: BUYER_ID, body: "Sent prices", status: "quoted", method: null });
   });
 
   it("a note for a deleted buyer says the buyer is gone", async () => {
