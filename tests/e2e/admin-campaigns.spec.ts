@@ -221,13 +221,9 @@ test("a template can go to one person at a buyer, greeted by their name", async 
     .single();
   expect(inserted.error).toBeNull();
   const id = inserted.data!.id as string;
-  // One insert per row: a bulk insert sends NULL for keys a row leaves out.
-  for (const row of [
-    { buyer_id: id, title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: `ravi-${RUN}@example.com` },
-    { buyer_id: id, name: "No Email Person" },
-  ]) {
-    expect((await db.from("people").insert(row)).error).toBeNull();
-  }
+  const ravi = { buyer_id: id, title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: `ravi-${RUN}@example.com` };
+  expect((await db.from("people").insert(ravi)).error).toBeNull();
+  expect((await db.from("people").insert({ buyer_id: id, name: "No Email Person" })).error).toBeNull();
 
   await page.goto(`/admin/buyers/${id}/email`);
   await expect(page.getByRole("link", { name: /Company email/ })).toHaveAttribute("aria-current", "true");
