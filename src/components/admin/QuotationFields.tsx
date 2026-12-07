@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import {
   DEFAULT_TERMS,
   DELIVERY_TERM_SUGGESTIONS,
+  INCOTERM_LABELS,
   PAYMENT_TERM_SUGGESTIONS,
   QUOTATION_CURRENCIES,
   QUOTATION_CURRENCY_NAMES,
@@ -16,6 +17,8 @@ import {
   type QuotationCurrency,
   type QuotationRow,
 } from "@/lib/admin/quotations";
+import { INCOTERMS } from "@/lib/admin/purchases";
+import { portLabel, portsFor, type PortRow } from "@/lib/admin/ports";
 import { useFormErrors } from "./EntityForm";
 import { Field, controlClass } from "./Field";
 
@@ -42,6 +45,7 @@ type Props = {
   quote: QuotationRow | null;
   buyers: QuotationBuyerOption[];
   products: QuotationProductOption[];
+  ports: PortRow[];
   /** Today and the default "valid until" for a new quotation (India time). */
   today: string;
   validUntil: string;
@@ -181,10 +185,17 @@ function Select({
   );
 }
 
+/** The ports to pick from, plus the saved one if it has since been deleted from Ports. */
+function portOptions(list: PortRow[], savedId: string | null, savedName: string): { value: string; label: string }[] {
+  const options = [{ value: "", label: "None" }, ...list.map((port) => ({ value: port.id, label: port.code ? `${portLabel(port)} (${port.code})` : portLabel(port) }))];
+  if (savedId && !list.some((port) => port.id === savedId)) options.push({ value: savedId, label: savedName || "Saved port" });
+  return options;
+}
+
 const section = "space-y-5 rounded-lg border border-slate-200 bg-white p-4 sm:p-5";
 const legend = "text-base font-semibold text-navy";
 
-export function QuotationFields({ quote, buyers, products, today, validUntil, initialBuyer = null }: Props) {
+export function QuotationFields({ quote, buyers, products, ports, today, validUntil, initialBuyer = null }: Props) {
   const listId = useId();
   const start = quote ?? (initialBuyer ? { ...initialBuyer, buyer_id: initialBuyer.id, contact_person: initialBuyer.contact_person } : null);
   const [buyerId, setBuyerId] = useState(start?.buyer_id ?? "");
@@ -202,6 +213,9 @@ export function QuotationFields({ quote, buyers, products, today, validUntil, in
   const [tax, setTax] = useState(text(quote?.tax_percent));
   const [payment, setPayment] = useState(quote?.payment_terms ?? "");
   const [delivery, setDelivery] = useState(quote?.delivery_terms ?? "");
+  const [incoterm, setIncoterm] = useState<string>(quote?.incoterm ?? "");
+  const [loadingPort, setLoadingPort] = useState(quote?.port_of_loading_id ?? "");
+  const [dischargePort, setDischargePort] = useState(quote?.port_of_discharge_id ?? "");
 
   const byName = useMemo(() => {
     const map = new Map<string, QuotationBuyerOption>();
@@ -366,7 +380,52 @@ export function QuotationFields({ quote, buyers, products, today, validUntil, in
       </fieldset>
 
       <fieldset className={section}>
-        <legend className={legend}>4. Terms</legend>
+        <legend className={legend}>4. Shipping and timing</legend>
+        <Select
+          label="Incoterm"
+          name="incoterm"
+          value={incoterm}
+          onChange={setIncoterm}
+          options={[{ value: "", label: "None" }, ...INCOTERMS.map((value) => ({ value, label: INCOTERM_LABELS[value] }))]}
+          hint="Optional. Shown on the PDF with its port, for example CIF Mombasa, Kenya."
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            label="Port of loading (from)"
+            name="port_of_loading_id"
+            value={loadingPort}
+            onChange={setLoadingPort}
+            options={portOptions(portsFor(ports, "loading"), quote?.port_of_loading_id ?? null, quote?.port_of_loading ?? "")}
+          />
+          <Select
+            label="Port of discharge (to)"
+            name="port_of_discharge_id"
+            value={dischargePort}
+            onChange={setDischargePort}
+            options={portOptions(portsFor(ports, "discharge"), quote?.port_of_discharge_id ?? null, quote?.port_of_discharge ?? "")}
+          />
+        </div>
+        <p className="text-sm text-slate-600">
+          Missing a port? Add it in{" "}
+          <a href="/admin/ports" className="font-semibold text-navy underline underline-offset-4">
+            Ports
+          </a>
+          .
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Production time" name="production_time" maxLength={200} defaultValue={quote?.production_time} hint="Optional. For example: 15-20 days after advance payment." />
+          <Field label="Delivery time" name="delivery_time" maxLength={200} defaultValue={quote?.delivery_time} hint="Optional. For example: 18-22 days by sea to the port." />
+        </div>
+        <Input label="Other delivery terms" name="delivery_terms" value={delivery} onChange={setDelivery} maxLength={300} list={`${listId}-delivery`} hint="Optional. For example: Delivered to site." />
+        <datalist id={`${listId}-delivery`}>
+          {DELIVERY_TERM_SUGGESTIONS.map((value) => (
+            <option key={value} value={value} />
+          ))}
+        </datalist>
+      </fieldset>
+
+      <fieldset className={section}>
+        <legend className={legend}>5. Payment and terms</legend>
         <Input
           label="Payment terms"
           name="payment_terms"
@@ -382,13 +441,6 @@ export function QuotationFields({ quote, buyers, products, today, validUntil, in
             <option key={value} value={value} />
           ))}
         </datalist>
-        <Input label="Delivery terms" name="delivery_terms" value={delivery} onChange={setDelivery} maxLength={300} list={`${listId}-delivery`} hint="Optional. Where the price is for." />
-        <datalist id={`${listId}-delivery`}>
-          {DELIVERY_TERM_SUGGESTIONS.map((value) => (
-            <option key={value} value={value} />
-          ))}
-        </datalist>
-        <Field label="Delivery time" name="lead_time" maxLength={200} defaultValue={quote?.lead_time} hint="Optional. For example: 15 to 20 days after advance payment." />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Quotation date" name="quote_date" type="date" required defaultValue={quote?.quote_date ?? today} />
           <Field label="Valid until" name="valid_until" type="date" defaultValue={quote ? quote.valid_until : validUntil} />
@@ -406,7 +458,7 @@ export function QuotationFields({ quote, buyers, products, today, validUntil, in
       </fieldset>
 
       <fieldset className={section}>
-        <legend className={legend}>5. For you only</legend>
+        <legend className={legend}>6. For you only</legend>
         <Field
           label="Status"
           name="status"

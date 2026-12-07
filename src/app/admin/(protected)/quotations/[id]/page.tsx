@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { QuotationFields, type QuotationBuyerOption, type QuotationProductOption } from "@/components/admin/QuotationFields";
 import { QuotationStatusBadge } from "@/components/admin/QuotationStatusBadge";
 import { DEFAULT_VALID_DAYS, QUOTATION_COLUMNS, addDays, moneyText, quotationSums, todayInIndia, type QuotationCurrency, type QuotationRow } from "@/lib/admin/quotations";
+import { PORT_COLUMNS, type PortRow } from "@/lib/admin/ports";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { countryName } from "@/lib/format";
@@ -49,12 +50,14 @@ function buyerAddress(buyer: BuyerRow): string {
   return parts.join(", ");
 }
 
-async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyerOption[]; products: QuotationProductOption[] }> {
-  const [buyers, products, grades] = await Promise.all([
+async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyerOption[]; products: QuotationProductOption[]; ports: PortRow[] }> {
+  const [buyers, products, grades, ports] = await Promise.all([
     supabase.from("wholesale_buyers").select("id, company, country, contact_person, email, phone, mobile, location, city, state").order("company").limit(5000),
     supabase.from("products").select("id, name, sort_order, categories(name, sort_order)").order("name"),
     supabase.from("spec_models").select("id, product_id, code, sort_order").order("sort_order"),
+    supabase.from("ports").select(PORT_COLUMNS).order("sort_order").order("country").order("name"),
   ]);
+  if (ports.error) throw new Error(`Could not load ports: ${ports.error.message}`);
   if (buyers.error) throw new Error(`Could not load buyers: ${buyers.error.message}`);
   if (products.error) throw new Error(`Could not load products: ${products.error.message}`);
   if (grades.error) throw new Error(`Could not load grades: ${grades.error.message}`);
@@ -81,7 +84,7 @@ async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyer
     place: [buyer.city, countryName(buyer.country)].filter(Boolean).join(", "),
     currency: CURRENCY_BY_COUNTRY[buyer.country] ?? "USD",
   }));
-  return { buyers: buyerOptions, products: productOptions };
+  return { buyers: buyerOptions, products: productOptions, ports: (ports.data ?? []) as PortRow[] };
 }
 
 export default async function QuotationPage({ params, searchParams }: Props) {
@@ -92,7 +95,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
   const validUntil = addDays(today, DEFAULT_VALID_DAYS);
 
   if (id === "new") {
-    const { buyers, products } = await loadOptions(supabase);
+    const { buyers, products, ports } = await loadOptions(supabase);
     const buyerParam = typeof query.buyer === "string" ? query.buyer : "";
     const initialBuyer = buyers.find((buyer) => buyer.id === buyerParam) ?? null;
     return (
@@ -105,7 +108,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
         </div>
         <div className="mt-6 max-w-2xl">
           <EntityForm action={saveQuotation} listHref="/admin/quotations" submitLabel="Save and make PDF">
-            <QuotationFields quote={null} buyers={buyers} products={products} today={today} validUntil={validUntil} initialBuyer={initialBuyer} />
+            <QuotationFields quote={null} buyers={buyers} products={products} ports={ports} today={today} validUntil={validUntil} initialBuyer={initialBuyer} />
           </EntityForm>
         </div>
       </>
@@ -162,7 +165,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
 
       <div className="mt-8 max-w-2xl">
         <EntityForm action={saveQuotation} id={quote.id} listHref="/admin/quotations">
-          <QuotationFields key={quote.updated_at} quote={quote} buyers={options.buyers} products={options.products} today={today} validUntil={validUntil} />
+          <QuotationFields key={quote.updated_at} quote={quote} buyers={options.buyers} products={options.products} ports={options.ports} today={today} validUntil={validUntil} />
         </EntityForm>
         <DeleteButton id={quote.id} name={quote.quote_number} noun="quotation" action={deleteQuotation} listHref="/admin/quotations" />
       </div>

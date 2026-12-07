@@ -6,6 +6,7 @@ import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib
 import { dbFailure } from "@/lib/admin/crud";
 import { QUOTATION_COLUMNS, addDays, quotationSchema, todayInIndia, DEFAULT_VALID_DAYS, type QuotationRow } from "@/lib/admin/quotations";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { portLabel } from "@/lib/admin/ports";
 import { UUID_PATTERN, parseForm } from "@/lib/admin/schemas";
 
 // Quote maker: quotations we send to buyers. Everything runs with the admin's own session, so row
@@ -15,6 +16,7 @@ import { UUID_PATTERN, parseForm } from "@/lib/admin/schemas";
 const BAD_ID_MESSAGE = "This quotation could not be found. Reload the page and try again.";
 const PRODUCT_GONE_MESSAGE = "This product no longer exists. Choose another one.";
 const GRADE_GONE_MESSAGE = "This grade is not one of the product's grades. Choose it again.";
+const PORT_GONE_MESSAGE = "This port no longer exists. Choose another one.";
 
 function refresh(id?: string): void {
   revalidatePath("/admin/quotations");
@@ -48,7 +50,24 @@ export async function saveQuotation(_previous: ActionResult | null, form: FormDa
     grade = (model.data as { code: string }).code;
   }
 
-  const row = { ...input, product_name: (product.data as { name: string }).name, grade };
+  // The ports' names are copied too, as "Mundra, India".
+  const portIds = [input.port_of_loading_id, input.port_of_discharge_id].filter((value): value is string => value !== null);
+  const portNames = new Map<string, string>();
+  if (portIds.length > 0) {
+    const ports = await supabase.from("ports").select("id, name, country").in("id", portIds);
+    if (ports.error) return dbFailure(ports.error);
+    for (const port of (ports.data ?? []) as { id: string; name: string; country: string }[]) portNames.set(port.id, portLabel(port));
+  }
+  if (input.port_of_loading_id && !portNames.has(input.port_of_loading_id)) return failure({ port_of_loading_id: PORT_GONE_MESSAGE });
+  if (input.port_of_discharge_id && !portNames.has(input.port_of_discharge_id)) return failure({ port_of_discharge_id: PORT_GONE_MESSAGE });
+
+  const row = {
+    ...input,
+    product_name: (product.data as { name: string }).name,
+    grade,
+    port_of_loading: input.port_of_loading_id ? (portNames.get(input.port_of_loading_id) ?? "") : "",
+    port_of_discharge: input.port_of_discharge_id ? (portNames.get(input.port_of_discharge_id) ?? "") : "",
+  };
 
   if (id === null) {
     const inserted = await supabase.from("sales_quotations").insert(row).select("id").single();

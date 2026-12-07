@@ -12,6 +12,7 @@ const SECTIONS = [
   { label: "Inbox", href: "/admin/inbox" },
   { label: "Quotes", href: "/admin/quotes" },
   { label: "Quote maker", href: "/admin/quotations" },
+  { label: "Ports", href: "/admin/ports" },
   { label: "Buyers", href: "/admin/buyers" },
   { label: "Campaigns", href: "/admin/campaigns" },
   { label: "Suppliers", href: "/admin/suppliers" },

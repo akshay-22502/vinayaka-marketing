@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
   amountInWords,
+  incotermText,
   moneyText,
   quantityText,
   quotationSums,
@@ -92,13 +93,13 @@ const styles = StyleSheet.create({
   words: { marginTop: 6, fontSize: 8.5 },
   termsGrid: { borderWidth: 1, borderColor: LINE },
   termsRow: { flexDirection: "row" },
-  termsKey: { width: 110, backgroundColor: TINT, paddingVertical: 5, paddingHorizontal: 6, fontFamily: "Helvetica-Bold", color: NAVY },
-  termsValue: { flex: 1, paddingVertical: 5, paddingHorizontal: 6 },
-  numbered: { flexDirection: "row", marginBottom: 3 },
+  termsCell: { flex: 1, paddingVertical: 5, paddingHorizontal: 8 },
+  termsValueText: { fontFamily: "Helvetica-Bold", marginTop: 1 },
+  numbered: { flexDirection: "row", marginBottom: 2, fontSize: 8.5 },
   number: { width: 14, color: SLATE },
   sign: { flexDirection: "row", justifyContent: "flex-end", marginTop: 8 },
   signBox: { width: 200, alignItems: "flex-start" },
-  signLine: { marginTop: 28, borderTopWidth: 1, borderTopColor: INK, width: 200, paddingTop: 3 },
+  signLine: { marginTop: 24, borderTopWidth: 1, borderTopColor: INK, width: 200, paddingTop: 3 },
   productName: { fontFamily: "Helvetica-Bold", fontSize: 13, color: NAVY },
   paragraph: { marginTop: 5 },
   bulletRow: { flexDirection: "row", marginTop: 2 },
@@ -133,13 +134,11 @@ function Lines({ lines }: { lines: string[] }) {
   );
 }
 
-function TermsRow({ label, value, first }: { label: string; value: string; first?: boolean }) {
-  return (
-    <View style={first ? styles.termsRow : [styles.termsRow, styles.totalsRowBorder]} wrap={false}>
-      <Text style={styles.termsKey}>{label}</Text>
-      <Text style={styles.termsValue}>{t(value)}</Text>
-    </View>
-  );
+/** [a, b, c] as [[a, b], [c]]: the commercial terms are laid out two to a row. */
+function pairs<T>(list: T[]): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < list.length; index += 2) rows.push(list.slice(index, index + 2));
+  return rows;
 }
 
 /** Splits plain or light-markdown text into paragraphs, without the markdown marks. */
@@ -168,9 +167,12 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
   const productTitle = [quote.product_name, quote.grade].filter(Boolean).join(" - ");
   const commercial: [string, string][] = [
     ["Payment terms", quote.payment_terms],
+    ["Incoterm", incotermText(quote)],
+    ["Port of loading", quote.port_of_loading],
+    ["Port of discharge", quote.port_of_discharge],
+    ["Production time", quote.production_time],
+    ["Delivery time", quote.delivery_time],
     ["Delivery terms", quote.delivery_terms],
-    ["Delivery time", quote.lead_time],
-    ["Validity", quote.valid_until ? `Until ${formatDate(quote.valid_until)}` : ""],
   ].filter((entry): entry is [string, string] => Boolean(entry[1]));
   const featureList = (product?.features ?? []).filter((feature) => feature.trim());
   const description = product ? paragraphsOf(product.overview || product.summary) : [];
@@ -283,8 +285,16 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
             <View wrap={false}>
               <Text style={styles.sectionTitle}>Commercial terms</Text>
               <View style={styles.termsGrid}>
-                {commercial.map(([label, value], index) => (
-                  <TermsRow key={label} first={index === 0} label={label} value={value} />
+                {pairs(commercial).map((pair, row) => (
+                  <View key={row} style={row === 0 ? styles.termsRow : [styles.termsRow, styles.totalsRowBorder]} wrap={false}>
+                    {pair.map(([label, value], column) => (
+                      <View key={label} style={column === 0 ? styles.termsCell : [styles.termsCell, styles.metaCellBorder]}>
+                        <Text style={styles.label}>{label}</Text>
+                        <Text style={styles.termsValueText}>{t(value)}</Text>
+                      </View>
+                    ))}
+                    {pair.length === 1 ? <View style={[styles.termsCell, styles.metaCellBorder]} /> : null}
+                  </View>
                 ))}
               </View>
             </View>

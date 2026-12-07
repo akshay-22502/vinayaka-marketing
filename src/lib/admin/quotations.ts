@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { optionalDate } from "./purchases";
+import { INCOTERMS, optionalDate, type Incoterm } from "./purchases";
 import { UUID_PATTERN, line, paragraphs } from "./schemas";
 
 // Quotations we send to buyers (Admin > Quote maker): one product for one company, an amount in
@@ -38,10 +38,30 @@ export const PAYMENT_TERM_SUGGESTIONS = [
 export const DELIVERY_TERM_SUGGESTIONS = [
   "Ex-works Ahmedabad",
   "Delivered to site (freight included)",
-  "FOB Mundra port",
-  "CIF Jebel Ali port",
-  "CIF port of destination",
+  "Unloading at site by the buyer",
+  "Customs clearance at destination by the buyer",
 ];
+
+export const INCOTERM_LABELS: Record<Incoterm, string> = {
+  EXW: "EXW: ex-works, buyer collects",
+  FOB: "FOB: free on board at the port of loading",
+  CFR: "CFR: cost and freight to the port of discharge",
+  CIF: "CIF: cost, insurance and freight to the port of discharge",
+  DAP: "DAP: delivered at place",
+  DDP: "DDP: delivered duty paid",
+  FOR: "FOR: free on road, delivered to a named place (India)",
+};
+
+/**
+ * "CIF Mombasa, Kenya": the Incoterm with the place it names. FOB and EXW name where the goods
+ * leave (the port of loading); CFR, CIF, DAP and DDP name where they arrive (the port of discharge).
+ * Empty without an Incoterm; the bare Incoterm when the place is not known.
+ */
+export function incotermText(quote: { incoterm: string | null; port_of_loading: string; port_of_discharge: string }): string {
+  if (!quote.incoterm) return "";
+  const place = quote.incoterm === "FOB" || quote.incoterm === "EXW" ? quote.port_of_loading : ["CFR", "CIF", "DAP", "DDP"].includes(quote.incoterm) ? quote.port_of_discharge : "";
+  return [quote.incoterm, place].filter(Boolean).join(" ");
+}
 
 /** The terms a new quotation starts with; they can be changed on every quotation. */
 export const DEFAULT_TERMS = [
@@ -133,8 +153,17 @@ export const quotationSchema = z
       .refine((value) => value === null || value <= 100, "Enter a number from 0 to 100"),
 
     payment_terms: z.string({ error: "Enter the payment terms" }).trim().min(1, "Enter the payment terms").max(300, "Payment terms must be 300 characters or fewer"),
-    delivery_terms: line("Delivery terms", 300),
-    lead_time: line("Delivery time", 200),
+    incoterm: z
+      .string()
+      .trim()
+      .default("")
+      .refine((value) => value === "" || (INCOTERMS as readonly string[]).includes(value), "Choose the Incoterm")
+      .transform((value) => (value === "" ? null : (value as Incoterm))),
+    port_of_loading_id: optionalId("Choose the port of loading again"),
+    port_of_discharge_id: optionalId("Choose the port of discharge again"),
+    delivery_terms: line("Other delivery terms", 300),
+    production_time: line("Production time", 200),
+    delivery_time: line("Delivery time", 200),
     terms: paragraphs("Terms", 4000),
     notes: paragraphs("Notes", 5000),
   })
@@ -299,7 +328,8 @@ export function quotationsHref(filters: Partial<QuotationFilters>): string {
 export const QUOTATION_COLUMNS =
   "id, quote_number, quote_date, valid_until, status, buyer_id, company, contact_person, email, phone, address, " +
   "product_id, product_name, spec_model_id, grade, specification, currency, quantity_sqm, price_per_sqm, tax_percent, " +
-  "payment_terms, delivery_terms, lead_time, terms, notes, created_at, updated_at";
+  "payment_terms, incoterm, port_of_loading_id, port_of_loading, port_of_discharge_id, port_of_discharge, delivery_terms, " +
+  "production_time, delivery_time, terms, notes, created_at, updated_at";
 
 export type QuotationRow = {
   id: string;
@@ -323,8 +353,14 @@ export type QuotationRow = {
   price_per_sqm: number | string;
   tax_percent: number | string | null;
   payment_terms: string;
+  incoterm: Incoterm | null;
+  port_of_loading_id: string | null;
+  port_of_loading: string;
+  port_of_discharge_id: string | null;
+  port_of_discharge: string;
   delivery_terms: string;
-  lead_time: string;
+  production_time: string;
+  delivery_time: string;
   terms: string;
   notes: string;
   created_at: string;

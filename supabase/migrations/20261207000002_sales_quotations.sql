@@ -34,8 +34,15 @@ create table public.sales_quotations (
   tax_percent numeric(5, 2) check (tax_percent >= 0 and tax_percent <= 100),  -- GST (rupees) or VAT, when shown
 
   payment_terms text not null check (payment_terms <> ''),
-  delivery_terms text not null default '',      -- e.g. "Ex-works Ahmedabad", "CIF Jebel Ali"
-  lead_time text not null default '',           -- e.g. "15-20 days after advance payment"
+  -- Shipping: the Incoterm, and the ports from Admin > Ports (copied as text, like the product).
+  incoterm text check (incoterm in ('EXW', 'FOB', 'CFR', 'CIF', 'DAP', 'DDP', 'FOR')),
+  port_of_loading_id uuid references public.ports (id) on delete set null,
+  port_of_loading text not null default '',     -- e.g. "Mundra, India"
+  port_of_discharge_id uuid references public.ports (id) on delete set null,
+  port_of_discharge text not null default '',   -- e.g. "Mombasa, Kenya"
+  delivery_terms text not null default '',      -- anything else, e.g. "Delivered to site"
+  production_time text not null default '',     -- e.g. "15-20 days after advance payment"
+  delivery_time text not null default '',       -- e.g. "18-22 days by sea"
   terms text not null default '',               -- the numbered terms printed on the PDF
   notes text not null default '',               -- private notes, never printed
 
@@ -46,6 +53,8 @@ create index sales_quotations_created_at_idx on public.sales_quotations (created
 create index sales_quotations_buyer_id_idx on public.sales_quotations (buyer_id);
 create index sales_quotations_product_id_idx on public.sales_quotations (product_id);
 create index sales_quotations_spec_model_id_idx on public.sales_quotations (spec_model_id);
+create index sales_quotations_port_of_loading_id_idx on public.sales_quotations (port_of_loading_id);
+create index sales_quotations_port_of_discharge_id_idx on public.sales_quotations (port_of_discharge_id);
 
 -- The next number for the quotation's date: TTB-QT-261207-01, -02, ... A quotation keeps its
 -- number when its date is changed later.

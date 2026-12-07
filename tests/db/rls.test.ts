@@ -714,6 +714,27 @@ describe("sales quotations (quote maker)", () => {
     expect(await bad({ payment_terms: "" })).toBe("23514");
   });
 
+  it("ports start with the usual ones, are admin-only, and a deleted port leaves the quotation's text", async () => {
+    for (const client of [anon, member]) {
+      expect((await client.from("ports").select("*")).data ?? []).toHaveLength(0);
+      expect((await client.from("ports").insert({ name: "x", country: "y" })).error).not.toBeNull();
+    }
+    const { data: seeded } = await admin.from("ports").select("name, code, role").in("code", ["INMUN", "KEMBA", "CNSHA"]).order("code");
+    expect(seeded).toEqual([
+      { name: "Shanghai", code: "CNSHA", role: "loading" },
+      { name: "Mundra", code: "INMUN", role: "both" },
+      { name: "Mombasa", code: "KEMBA", role: "discharge" },
+    ]);
+    const portId = await insert("ports", { name: `Test port ${run}`, country: "Kenya", role: "discharge" });
+    expect((await service.from("ports").insert({ name: `Test port ${run}`, country: "Kenya" })).error?.code).toBe("23505");
+    expect((await service.from("ports").insert({ name: `Other ${run}`, country: "Kenya", role: "river" })).error?.code).toBe("23514");
+    const id = await insert("sales_quotations", { ...base(), port_of_discharge_id: portId, port_of_discharge: `Test port ${run}, Kenya`, incoterm: "CIF" });
+    expect((await service.from("sales_quotations").insert({ ...base(), incoterm: "XYZ" })).error?.code).toBe("23514");
+    await admin.from("ports").delete().eq("id", portId);
+    const { data } = await admin.from("sales_quotations").select("port_of_discharge_id, port_of_discharge").eq("id", id).single();
+    expect(data).toEqual({ port_of_discharge_id: null, port_of_discharge: `Test port ${run}, Kenya` });
+  });
+
   it("keeps a quotation when its buyer or product is deleted", async () => {
     const buyerId = await insert("wholesale_buyers", { company: `Quoted and gone ${run}`, country: "IN" });
     const id = await insert("sales_quotations", { ...base(), buyer_id: buyerId, product_id: publishedProduct });
@@ -736,7 +757,7 @@ describe("database guards", () => {
         "admin_login_codes", "admin_security", "admin_verified_sessions", "admins", "applications", "buyer_email_log",
         "categories", "certifications", "document_categories", "email_campaign_recipients",
         "email_campaigns", "email_templates", "product_applications",
-        "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
+        "ports", "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotations", "site_settings", "spec_models", "spec_properties",
         "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
       ],
@@ -759,7 +780,7 @@ describe("database guards", () => {
       `select t.tablename from (${publicTables}) t
        where t.tablename in ('quote_requests', 'quote_recipients', 'admins', 'wholesale_buyers', 'wholesale_buyer_notes',
                              'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes',
-                             'sales_quotations')
+                             'sales_quotations', 'ports')
          and has_table_privilege('anon', t.oid, 'select')`,
     );
     expect(rows).toEqual([]);
