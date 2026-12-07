@@ -19,6 +19,7 @@
     "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run db:reset && npm run test:db && npm run test:e2e"
   },
   "dependencies": {
+    "@react-pdf/renderer": "^4.9.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "imapflow": "^1.7.8",

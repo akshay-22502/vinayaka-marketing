@@ -174,35 +174,36 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      {canSendTemplate || call || whatsapp || mailto || website ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {canSendTemplate ? (
-            <Link href={`/admin/buyers/${buyer.id}/email`} className="btn btn-primary">
-              Send a template email
-            </Link>
-          ) : null}
-          {call ? (
-            <a href={call} className={contactLink}>
-              Call
-            </a>
-          ) : null}
-          {whatsapp ? (
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={contactLink}>
-              WhatsApp
-            </a>
-          ) : null}
-          {mailto ? (
-            <a href={mailto} className={contactLink}>
-              Email
-            </a>
-          ) : null}
-          {website ? (
-            <a href={website} target="_blank" rel="noopener noreferrer" className={contactLink}>
-              Website
-            </a>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href={`/admin/quotations/new?buyer=${buyer.id}`} className="btn btn-secondary">
+          Make a quotation
+        </Link>
+        {canSendTemplate ? (
+          <Link href={`/admin/buyers/${buyer.id}/email`} className="btn btn-primary">
+            Send a template email
+          </Link>
+        ) : null}
+        {call ? (
+          <a href={call} className={contactLink}>
+            Call
+          </a>
+        ) : null}
+        {whatsapp ? (
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={contactLink}>
+            WhatsApp
+          </a>
+        ) : null}
+        {mailto ? (
+          <a href={mailto} className={contactLink}>
+            Email
+          </a>
+        ) : null}
+        {website ? (
+          <a href={website} target="_blank" rel="noopener noreferrer" className={contactLink}>
+            Website
+          </a>
+        ) : null}
+      </div>
 
       <section aria-labelledby="update-heading" className="mt-8 max-w-2xl">
         <h2 id="update-heading" className="text-lg font-semibold text-navy">
