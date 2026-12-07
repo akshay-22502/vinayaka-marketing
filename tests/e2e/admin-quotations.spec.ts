@@ -4,8 +4,8 @@ import { signInWithCookie } from "../support/admin-session";
 import { expectNoHorizontalScroll, service, withTimeout } from "../support/admin-e2e";
 
 // Quote maker (/admin/quotations) on a phone-sized screen, as the signed-in admin: pick a buyer
-// (their details fill in), a product and grade, type the quantity and price, see the total, save,
-// and download the PDF. The buyer is made with the service role and tagged with this run, and the
+// (their details fill in), two products (one with a grade), type the quantities and prices, see the
+// total, save, and download the PDF. The buyer is made with the service role and tagged with this run, and the
 // afterEach removes it and its quotations.
 
 const RUN = Date.now().toString(36);
@@ -61,13 +61,30 @@ test("a quotation is made on the phone and downloads as a PDF", async ({ page })
   await expect(page.getByLabel("Contact person")).toHaveValue("R. Patel");
   await expect(page.getByLabel("Address")).toHaveValue("Ahmedabad, India");
 
-  await page.getByLabel("Product", { exact: true }).selectOption({ label: "HDPE Geomembrane (Geomembrane)" });
-  await page.getByLabel("Grade").selectOption({ label: "1.5 mm" });
-  await page.getByLabel("How many m²").fill("25,000");
-  await page.getByLabel("Price per m² (INR)").fill("68.50");
+  const lines = page.getByTestId("quotation-line");
+  const first = lines.nth(0);
+  await first.getByLabel("Product", { exact: true }).selectOption({ label: "HDPE Geomembrane (Geomembrane)" });
+  await first.getByLabel("Grade").selectOption({ label: "1.5 mm" });
+  await first.getByLabel("How many m²").fill("25,000");
+  await first.getByLabel("Price per m² (INR)").fill("68.50");
   await page.getByLabel("GST %").fill("18");
   await expect(page.getByText("INR 20,20,750.00")).toBeVisible();
   await expect(page.getByText("Rupees Twenty Lakh Twenty Thousand Seven Hundred Fifty Only")).toBeVisible();
+
+  // A second product: its amount shows on its line, and the total covers both.
+  await page.getByRole("button", { name: "+ Add another product" }).click();
+  await expect(lines).toHaveCount(2);
+  const second = lines.nth(1);
+  await second.getByLabel("Product", { exact: true }).selectOption({ label: "PP Biaxial Geogrid (Geogrid)" });
+  await second.getByLabel("How many m²").fill("1000");
+  await second.getByLabel("Price per m² (INR)").fill("50");
+  await expect(second.getByText("INR 50,000.00")).toBeVisible();
+  await expect(page.getByText("INR 20,79,750.00")).toBeVisible();
+  // A third line, removed again.
+  await page.getByRole("button", { name: "+ Add another product" }).click();
+  await expect(lines).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove product 3" }).click();
+  await expect(lines).toHaveCount(2);
   await page.getByLabel("Payment terms").fill("30% advance, 70% before dispatch");
   await page.getByLabel("Incoterm").selectOption("CIF");
   await page.getByLabel("Port of loading (from)").selectOption({ label: "Mundra, India (INMUN)" });
@@ -85,12 +102,15 @@ test("a quotation is made on the phone and downloads as a PDF", async ({ page })
 
   const { data: saved } = await service()
     .from("sales_quotations")
-    .select("quote_number, product_name, grade, buyer_id, incoterm, port_of_loading, port_of_discharge, production_time, delivery_time")
+    .select("quote_number, buyer_id, incoterm, port_of_loading, port_of_discharge, production_time, delivery_time, sales_quotation_items(sort_order, product_name, grade, quantity_sqm, price_per_sqm)")
     .eq("company", BUYER)
     .single();
+  const savedLines = [...((saved?.sales_quotation_items ?? []) as { sort_order: number }[])].sort((a, b) => a.sort_order - b.sort_order);
+  expect(savedLines).toEqual([
+    { sort_order: 0, product_name: "HDPE Geomembrane", grade: "1.5 mm", quantity_sqm: 25000, price_per_sqm: 68.5 },
+    { sort_order: 1, product_name: "PP Biaxial Geogrid", grade: "", quantity_sqm: 1000, price_per_sqm: 50 },
+  ]);
   expect(saved).toMatchObject({
-    product_name: "HDPE Geomembrane",
-    grade: "1.5 mm",
     incoterm: "CIF",
     port_of_loading: "Mundra, India",
     port_of_discharge: "Mombasa, Kenya",
@@ -106,10 +126,15 @@ test("a quotation is made on the phone and downloads as a PDF", async ({ page })
   const bytes = await readFile(path);
   expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
-  // The list shows it, with its total.
+  // The saved form shows both lines again.
+  await expect(lines).toHaveCount(2);
+  await expect(lines.nth(1).getByLabel("How many m²")).toHaveValue("1000");
+
+  // The list shows it, with both products and its total.
   await page.goto("/admin/quotations");
   await expect(page.getByRole("link", { name: BUYER })).toBeVisible();
-  await expect(page.getByText("INR 20,20,750.00")).toBeVisible();
+  await expect(page.getByText(/HDPE Geomembrane - 1\.5 mm · PP Biaxial Geogrid · 26,000/)).toBeVisible();
+  await expect(page.getByText("INR 20,79,750.00")).toBeVisible();
 });
 
 test("ports are listed by use, and a new port can be added, edited and deleted", async ({ page }) => {

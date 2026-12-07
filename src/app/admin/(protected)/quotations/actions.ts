@@ -4,10 +4,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib/admin/action-result";
 import { dbFailure } from "@/lib/admin/crud";
-import { QUOTATION_COLUMNS, addDays, quotationSchema, todayInIndia, DEFAULT_VALID_DAYS, type QuotationRow } from "@/lib/admin/quotations";
+import {
+  DEFAULT_VALID_DAYS,
+  QUOTATION_COLUMNS,
+  QUOTATION_ITEM_COLUMNS,
+  addDays,
+  itemErrorKey,
+  parseQuotationForm,
+  todayInIndia,
+  type QuotationItemRow,
+  type QuotationRow,
+} from "@/lib/admin/quotations";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { portLabel } from "@/lib/admin/ports";
-import { UUID_PATTERN, parseForm } from "@/lib/admin/schemas";
+import { UUID_PATTERN } from "@/lib/admin/schemas";
 
 // Quote maker: quotations we send to buyers. Everything runs with the admin's own session, so row
 // level security is the real permission check. The product's name and the grade's code are copied
@@ -29,26 +39,52 @@ function postedId(form: FormData): string | null | undefined {
   return typeof raw === "string" && UUID_PATTERN.test(raw) ? raw : undefined;
 }
 
-/** Creates a quotation (then opens it, ready to download) or saves the one named by `id`. */
+type ItemRow = {
+  quotation_id: string;
+  sort_order: number;
+  product_id: string;
+  product_name: string;
+  spec_model_id: string | null;
+  grade: string;
+  specification: string;
+  quantity_sqm: number;
+  price_per_sqm: number;
+};
+
+/**
+ * Creates a quotation with its product lines (then opens it, ready to download), or saves the one
+ * named by `id`. Saving replaces the lines: the new ones are written first and the old ones removed
+ * after, so a failed save never leaves a quotation without its products.
+ */
 export async function saveQuotation(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const { supabase } = await requireAdmin();
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
-  const parsed = parseForm(quotationSchema, form);
+  const parsed = parseQuotationForm(form);
   if (!parsed.ok) return failure(parsed.errors);
-  const input = parsed.data;
+  const { quote: input, items } = parsed;
 
-  const product = await supabase.from("products").select("id, name").eq("id", input.product_id).maybeSingle();
-  if (product.error) return dbFailure(product.error);
-  if (!product.data) return failure({ product_id: PRODUCT_GONE_MESSAGE });
+  // Product names and grade codes are copied onto the lines.
+  const productIds = [...new Set(items.map((item) => item.product_id))];
+  const products = await supabase.from("products").select("id, name").in("id", productIds);
+  if (products.error) return dbFailure(products.error);
+  const productNames = new Map(((products.data ?? []) as { id: string; name: string }[]).map((product) => [product.id, product.name]));
 
-  let grade = "";
-  if (input.spec_model_id) {
-    const model = await supabase.from("spec_models").select("code").eq("id", input.spec_model_id).eq("product_id", input.product_id).maybeSingle();
-    if (model.error) return dbFailure(model.error);
-    if (!model.data) return failure({ spec_model_id: GRADE_GONE_MESSAGE });
-    grade = (model.data as { code: string }).code;
+  const gradeIds = [...new Set(items.map((item) => item.spec_model_id).filter((value): value is string => value !== null))];
+  const grades = new Map<string, { code: string; product_id: string }>();
+  if (gradeIds.length > 0) {
+    const models = await supabase.from("spec_models").select("id, code, product_id").in("id", gradeIds);
+    if (models.error) return dbFailure(models.error);
+    for (const model of (models.data ?? []) as { id: string; code: string; product_id: string }[]) grades.set(model.id, model);
   }
+
+  const lineErrors: Record<string, string> = {};
+  items.forEach((item, index) => {
+    if (!productNames.has(item.product_id)) lineErrors[itemErrorKey(index, "product_id")] = PRODUCT_GONE_MESSAGE;
+    const grade = item.spec_model_id ? grades.get(item.spec_model_id) : null;
+    if (item.spec_model_id && (!grade || grade.product_id !== item.product_id)) lineErrors[itemErrorKey(index, "spec_model_id")] = GRADE_GONE_MESSAGE;
+  });
+  if (Object.keys(lineErrors).length > 0) return failure(lineErrors);
 
   // The ports' names are copied too, as "Mundra, India".
   const portIds = [input.port_of_loading_id, input.port_of_discharge_id].filter((value): value is string => value !== null);
@@ -63,23 +99,48 @@ export async function saveQuotation(_previous: ActionResult | null, form: FormDa
 
   const row = {
     ...input,
-    product_name: (product.data as { name: string }).name,
-    grade,
     port_of_loading: input.port_of_loading_id ? (portNames.get(input.port_of_loading_id) ?? "") : "",
     port_of_discharge: input.port_of_discharge_id ? (portNames.get(input.port_of_discharge_id) ?? "") : "",
   };
+  const lines = (quotationId: string): ItemRow[] =>
+    items.map((item, index) => ({
+      quotation_id: quotationId,
+      sort_order: index,
+      product_id: item.product_id,
+      product_name: productNames.get(item.product_id) ?? "",
+      spec_model_id: item.spec_model_id,
+      grade: item.spec_model_id ? (grades.get(item.spec_model_id)?.code ?? "") : "",
+      specification: item.specification,
+      quantity_sqm: item.quantity_sqm,
+      price_per_sqm: item.price_per_sqm,
+    }));
 
   if (id === null) {
     const inserted = await supabase.from("sales_quotations").insert(row).select("id").single();
     if (inserted.error) return dbFailure(inserted.error);
     const newId = (inserted.data as { id: string }).id;
+    const added = await supabase.from("sales_quotation_items").insert(lines(newId));
+    if (added.error) {
+      // Leave no quotation without its products behind.
+      await supabase.from("sales_quotations").delete().eq("id", newId);
+      return dbFailure(added.error);
+    }
     refresh();
     redirect(`/admin/quotations/${newId}?saved=1`);
   }
 
+  const before = await supabase.from("sales_quotation_items").select("id").eq("quotation_id", id);
+  if (before.error) return dbFailure(before.error);
   const updated = await supabase.from("sales_quotations").update(row).eq("id", id).select("id");
   if (updated.error) return dbFailure(updated.error);
   if (!updated.data || updated.data.length === 0) return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
+  const added = await supabase.from("sales_quotation_items").insert(lines(id));
+  if (added.error) return dbFailure(added.error);
+  const oldIds = ((before.data ?? []) as { id: string }[]).map((item) => item.id);
+  if (oldIds.length > 0) {
+    const removed = await supabase.from("sales_quotation_items").delete().in("id", oldIds);
+    if (removed.error) return dbFailure(removed.error);
+  }
   refresh(id);
   return { ok: true };
 }
@@ -123,6 +184,20 @@ export async function duplicateQuotation(id: string): Promise<void> {
     .single();
   if (inserted.error) throw new Error(`Could not copy the quotation: ${inserted.error.message}`);
   const newId = (inserted.data as { id: string }).id;
+  const sourceItems = await supabase.from("sales_quotation_items").select(QUOTATION_ITEM_COLUMNS).eq("quotation_id", id).order("sort_order");
+  if (sourceItems.error) throw new Error(`Could not load the quotation's products: ${sourceItems.error.message}`);
+  const copies = ((sourceItems.data ?? []) as unknown as QuotationItemRow[]).map((item) => {
+    const lineCopy: Partial<QuotationItemRow> = { ...item, quotation_id: newId };
+    delete lineCopy.id;
+    return lineCopy;
+  });
+  if (copies.length > 0) {
+    const added = await supabase.from("sales_quotation_items").insert(copies);
+    if (added.error) {
+      await supabase.from("sales_quotations").delete().eq("id", newId);
+      throw new Error(`Could not copy the quotation's products: ${added.error.message}`);
+    }
+  }
   refresh();
   redirect(`/admin/quotations/${newId}`);
 }

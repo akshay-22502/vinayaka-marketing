@@ -672,9 +672,6 @@ describe("suppliers and purchases", () => {
 describe("sales quotations (quote maker)", () => {
   const base = () => ({
     company: `Quoted buyer ${run}`,
-    product_name: "HDPE Geomembrane",
-    quantity_sqm: 25000,
-    price_per_sqm: 68.5,
     payment_terms: "100% advance",
     quote_date: "2031-01-15",
   });
@@ -685,9 +682,28 @@ describe("sales quotations (quote maker)", () => {
       const { data } = await client.from("sales_quotations").select("*");
       expect(data ?? []).toHaveLength(0);
       expect((await client.from("sales_quotations").insert(base())).error).not.toBeNull();
-      const update = await client.from("sales_quotations").update({ price_per_sqm: 1 }).eq("id", id).select();
+      const update = await client.from("sales_quotations").update({ payment_terms: "free" }).eq("id", id).select();
       expect(update.data ?? []).toHaveLength(0);
     }
+  });
+
+  it("product lines are admin-only, checked, kept when the product goes and removed with the quotation", async () => {
+    const quoteId = await insert("sales_quotations", base());
+    const line = (row: Record<string, unknown> = {}) => ({ quotation_id: quoteId, sort_order: 0, product_id: null, product_name: "HDPE Geomembrane", quantity_sqm: 25000, price_per_sqm: 68.5, ...row });
+    const added = await admin.from("sales_quotation_items").insert([line({ product_id: publishedProduct }), line({ sort_order: 1, product_name: "Geotextile" })]).select("id");
+    expect(added.error).toBeNull();
+    for (const client of [anon, member]) {
+      expect((await client.from("sales_quotation_items").select("*")).data ?? []).toHaveLength(0);
+      expect((await client.from("sales_quotation_items").insert(line())).error).not.toBeNull();
+    }
+    const bad = async (row: Record<string, unknown>) => (await service.from("sales_quotation_items").insert(line(row))).error?.code;
+    expect(await bad({ quantity_sqm: 0 })).toBe("23514");
+    expect(await bad({ price_per_sqm: -1 })).toBe("23514");
+    expect(await bad({ product_name: "" })).toBe("23514");
+
+    await service.from("sales_quotations").delete().eq("id", quoteId);
+    const { data } = await service.from("sales_quotation_items").select("id").eq("quotation_id", quoteId);
+    expect(data).toEqual([]);
   });
 
   it("numbers each day's quotations in turn, keeps a given number and checks the values", async () => {
@@ -707,8 +723,6 @@ describe("sales quotations (quote maker)", () => {
     const bad = async (row: Record<string, unknown>) => (await service.from("sales_quotations").insert({ ...base(), ...row })).error?.code;
     expect(await bad({ currency: "GBP" })).toBe("23514");
     expect(await bad({ status: "won" })).toBe("23514");
-    expect(await bad({ quantity_sqm: 0 })).toBe("23514");
-    expect(await bad({ price_per_sqm: -1 })).toBe("23514");
     expect(await bad({ tax_percent: 101 })).toBe("23514");
     expect(await bad({ company: "" })).toBe("23514");
     expect(await bad({ payment_terms: "" })).toBe("23514");
@@ -737,10 +751,17 @@ describe("sales quotations (quote maker)", () => {
 
   it("keeps a quotation when its buyer or product is deleted", async () => {
     const buyerId = await insert("wholesale_buyers", { company: `Quoted and gone ${run}`, country: "IN" });
-    const id = await insert("sales_quotations", { ...base(), buyer_id: buyerId, product_id: publishedProduct });
+    const id = await insert("sales_quotations", { ...base(), buyer_id: buyerId });
     await service.from("wholesale_buyers").delete().eq("id", buyerId);
-    const { data } = await admin.from("sales_quotations").select("buyer_id, product_id, company").eq("id", id).single();
-    expect(data).toMatchObject({ buyer_id: null, product_id: publishedProduct, company: `Quoted buyer ${run}` });
+    const { data } = await admin.from("sales_quotations").select("buyer_id, company").eq("id", id).single();
+    expect(data).toMatchObject({ buyer_id: null, company: `Quoted buyer ${run}` });
+
+    const category = await insert("categories", { slug: slug("cat-quoted"), name: "Quoted category" });
+    const product = await insert("products", { slug: slug("prod-quoted"), category_id: category, name: "Quoted product" });
+    const lineId = (await service.from("sales_quotation_items").insert({ quotation_id: id, product_id: product, product_name: "Quoted product", quantity_sqm: 1, price_per_sqm: 1 }).select("id").single()).data!.id;
+    await service.from("products").delete().eq("id", product);
+    const line = await admin.from("sales_quotation_items").select("product_id, product_name").eq("id", lineId).single();
+    expect(line.data).toEqual({ product_id: null, product_name: "Quoted product" });
   });
 });
 
@@ -758,7 +779,7 @@ describe("database guards", () => {
         "categories", "certifications", "document_categories", "email_campaign_recipients",
         "email_campaigns", "email_templates", "ports", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
-        "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotations", "site_settings", "spec_models", "spec_properties",
+        "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotation_items", "sales_quotations", "site_settings", "spec_models", "spec_properties",
         "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
       ],
     );
@@ -780,7 +801,7 @@ describe("database guards", () => {
       `select t.tablename from (${publicTables}) t
        where t.tablename in ('quote_requests', 'quote_recipients', 'admins', 'wholesale_buyers', 'wholesale_buyer_notes',
                              'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes',
-                             'sales_quotations', 'ports')
+                             'sales_quotations', 'sales_quotation_items', 'ports')
          and has_table_privilege('anon', t.oid, 'select')`,
     );
     expect(rows).toEqual([]);
