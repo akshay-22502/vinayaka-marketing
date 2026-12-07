@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { signOutPortal, switchPortalCompany } from "@/app/portal/actions";
+import { PortalNav } from "@/components/portal/PortalNav";
 import { PORTAL_ROLE_LABELS } from "@/lib/portal/roles";
 import { requirePortal } from "@/lib/portal/session";
 
@@ -60,6 +61,7 @@ export default async function PortalMemberLayout({ children }: { children: React
           </div>
         </div>
       </header>
+      <PortalNav />
       <main id="portal-main" tabIndex={-1} className="container-page flex-1 py-6 focus:outline-none sm:py-10">
         {children}
       </main>

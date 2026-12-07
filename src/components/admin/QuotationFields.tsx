@@ -43,6 +43,8 @@ export type QuotationBuyerOption = {
   place: string;
   /** The currency a quotation to this buyer usually is in. */
   currency: QuotationCurrency;
+  /** The buyer's default delivery port (from the portal), used as the port of discharge. */
+  discharge_port_id?: string | null;
 };
 
 export type QuotationProductOption = { id: string; name: string; category: string; grades: { id: string; code: string }[] };
@@ -363,7 +365,7 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
   const [delivery, setDelivery] = useState(quote?.delivery_terms ?? "");
   const [incoterm, setIncoterm] = useState<string>(quote?.incoterm ?? "");
   const [loadingPort, setLoadingPort] = useState(quote?.port_of_loading_id ?? "");
-  const [dischargePort, setDischargePort] = useState(quote?.port_of_discharge_id ?? "");
+  const [dischargePort, setDischargePort] = useState(quote?.port_of_discharge_id ?? initialBuyer?.discharge_port_id ?? "");
 
   const byName = useMemo(() => {
     const map = new Map<string, QuotationBuyerOption>();
@@ -386,6 +388,7 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
       setPhone(match.phone);
       setAddress(match.address);
       if (!quote) setCurrency(match.currency);
+      if (!quote && match.discharge_port_id) setDischargePort(match.discharge_port_id);
     } else if (!match && buyerId) {
       setBuyerId("");
     }
