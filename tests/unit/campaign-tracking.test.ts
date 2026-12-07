@@ -33,7 +33,7 @@ describe("addUtmTags", () => {
       `<a href="${SITE}/api/unsubscribe?t=abc">u</a>`,
       `<a href="${SITE}/quote?utm_source=x">q</a>`,
       `<img src="${SITE}/email/road.png">`,
-      `<a href="https://wa.me/917069330051">w</a>`,
+      `<a href="https://wa.me/917623001986">w</a>`,
       `<a href="https://terratechbharat.com.evil.example/quote">e</a>`,
     ].join("");
     expect(addUtmTags(html, SITE, "1-intro")).toBe(html);
