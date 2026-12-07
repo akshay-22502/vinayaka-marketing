@@ -166,9 +166,9 @@ describe("robots.txt rules", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.terratechbharat.com");
   });
 
-  it("allows the site, blocks admin and api, and names the sitemap", () => {
+  it("allows the site, blocks admin, api and the buyer portal, and names the sitemap", () => {
     expect(robots()).toEqual({
-      rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api"] },
+      rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api", "/portal"] },
       sitemap: "https://www.terratechbharat.com/sitemap.xml",
     });
   });

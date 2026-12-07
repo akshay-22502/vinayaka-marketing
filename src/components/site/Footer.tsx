@@ -11,7 +11,7 @@ type Props = {
 
 /** Deep navy footer on every page: the brand, quick links, and both offices. */
 export function Footer({ settings, nav }: Props) {
-  const links = [...mainNavLinks(nav), { href: "/quote", label: "Request a quote" }];
+  const links = [...mainNavLinks(nav), { href: "/quote", label: "Request a quote" }, { href: "/portal/login", label: "Buyer login" }];
 
   return (
     // Bottom padding keeps the last lines clear of the floating quote button.

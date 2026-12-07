@@ -1,0 +1,114 @@
+import { createHash, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { anonClient, createUser, serviceClient, signedInClient } from "./helpers";
+
+// The buyer portal's first step (migration 20261209000001): portal_members and its row level
+// security, portal_my_buyer_ids(), the sign-in code functions and the "no admin emails" rule.
+
+const run = randomUUID().slice(0, 8);
+const password = "Test-password-123";
+const service = serviceClient();
+const memberEmail = `portal-member-${run}@example.test`;
+const otherEmail = `portal-other-${run}@example.test`;
+const adminEmail = `portal-admin-${run}@example.test`;
+let memberId: string;
+let otherId: string;
+const buyerIds: string[] = [];
+
+const hash = (email: string, code: string) => createHash("sha256").update(`portal:${email}:${code}`).digest("hex");
+
+beforeAll(async () => {
+  memberId = await createUser(memberEmail, password, { admin: false });
+  otherId = await createUser(otherEmail, password, { admin: false });
+  await createUser(adminEmail, password, { admin: true });
+  for (const label of ["a", "b"]) {
+    const { data, error } = await service.from("wholesale_buyers").insert({ company: `Portal test ${label} ${run}`, country: "IN" }).select("id").single();
+    if (error) throw new Error(error.message);
+    buyerIds.push(data.id as string);
+  }
+  const { error } = await service.from("portal_members").insert([
+    { buyer_id: buyerIds[0], email: memberEmail, user_id: memberId, role: "owner" },
+    { buyer_id: buyerIds[1], email: otherEmail, user_id: otherId, role: "buyer" },
+  ]);
+  if (error) throw new Error(error.message);
+});
+
+afterAll(async () => {
+  await service.from("wholesale_buyers").delete().in("id", buyerIds);
+  await service.from("portal_login_codes").delete().in("email", [memberEmail, otherEmail]);
+});
+
+describe("portal_members", () => {
+  it("a member sees only their own access and companies", async () => {
+    const client = await signedInClient(memberEmail, password);
+    const rows = await client.from("portal_members").select("buyer_id, email");
+    expect(rows.error).toBeNull();
+    expect(rows.data).toEqual([{ buyer_id: buyerIds[0], email: memberEmail }]);
+    const ids = await client.rpc("portal_my_buyer_ids");
+    expect(ids.data).toEqual([buyerIds[0]]);
+  });
+
+  it("a member cannot read the company table, add access or change their role", async () => {
+    const client = await signedInClient(memberEmail, password);
+    const buyers = await client.from("wholesale_buyers").select("id").in("id", buyerIds);
+    expect(buyers.data ?? []).toEqual([]);
+    const added = await client.from("portal_members").insert({ buyer_id: buyerIds[1], email: memberEmail, user_id: memberId });
+    expect(added.error).not.toBeNull();
+    const promoted = await client.from("portal_members").update({ role: "viewer" }).eq("user_id", memberId).select("id");
+    expect(promoted.data ?? []).toEqual([]);
+  });
+
+  it("removed access is gone at once", async () => {
+    await service.from("portal_members").update({ status: "removed" }).eq("email", otherEmail);
+    const client = await signedInClient(otherEmail, password);
+    expect((await client.from("portal_members").select("id")).data).toEqual([]);
+    expect((await client.rpc("portal_my_buyer_ids")).data).toEqual([]);
+  });
+
+  it("visitors see nothing", async () => {
+    const rows = await anonClient().from("portal_members").select("id");
+    expect(rows.data ?? []).toEqual([]);
+  });
+
+  it("an admin account's email can never get portal access", async () => {
+    const { error } = await service.from("portal_members").insert({ buyer_id: buyerIds[0], email: adminEmail });
+    expect(error?.code).toBe("23514");
+  });
+
+  it("the email must be stored trimmed and in lower case", async () => {
+    const { error } = await service.from("portal_members").insert({ buyer_id: buyerIds[0], email: `Upper-${run}@Example.test` });
+    expect(error).not.toBeNull();
+  });
+});
+
+describe("portal sign-in codes", () => {
+  it("accept the latest code once, and count wrong tries", async () => {
+    const make = (code: string) => service.rpc("create_portal_login_code", { p_email: memberEmail, p_code_hash: hash(memberEmail, code), p_ttl_seconds: 600 });
+    const check = async (code: string) => (await service.rpc("verify_portal_login_code", { p_email: memberEmail, p_code_hash: hash(memberEmail, code) })).data;
+    await make("111111");
+    await make("222222");
+    expect(await check("111111")).toBe("wrong");
+    expect(await check("222222")).toBe("ok");
+    expect(await check("222222")).toBe("expired");
+
+    await make("333333");
+    for (let i = 0; i < 4; i++) expect(await check("000000")).toBe("wrong");
+    expect(await check("000000")).toBe("too_many");
+    expect(await check("333333")).toBe("too_many");
+  });
+
+  it("cannot be read or called by signed-in users or visitors", async () => {
+    const client = await signedInClient(memberEmail, password);
+    for (const caller of [client, anonClient()]) {
+      expect((await caller.from("portal_login_codes").select("id")).data ?? []).toEqual([]);
+      expect((await caller.rpc("verify_portal_login_code", { p_email: memberEmail, p_code_hash: "x" })).error).not.toBeNull();
+      expect((await caller.rpc("create_portal_login_code", { p_email: memberEmail, p_code_hash: "x", p_ttl_seconds: 60 })).error).not.toBeNull();
+      expect((await caller.rpc("portal_auth_user_id", { p_email: memberEmail })).error).not.toBeNull();
+    }
+  });
+
+  it("portal_auth_user_id finds the account for the server", async () => {
+    const { data } = await service.rpc("portal_auth_user_id", { p_email: ` ${memberEmail.toUpperCase()} ` });
+    expect(data).toBe(memberId);
+  });
+});
