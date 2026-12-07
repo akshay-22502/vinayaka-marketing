@@ -8,12 +8,12 @@ import { requirePortal } from "@/lib/portal/session";
 export const metadata: Metadata = { title: "Home" };
 
 const READY = [
+  { href: "/portal/quotes", title: "Quotations", text: "Every quotation we send you, with the PDF. Accept it or ask for changes." },
   { href: "/portal/company", title: "Company and delivery", text: "Your company details, tax number and the ports or sites you want delivery to." },
   { href: "/portal/team", title: "Team", text: "The colleagues who can use this portal, and what each of them can do." },
 ];
 
 const SOON = [
-  { title: "Quotations", text: "Every quotation we send you, with the PDF, and a button to accept it or ask for changes." },
   { title: "Ask for a quote", text: "Send a new quote request with your company and delivery port already filled in." },
 ];
 

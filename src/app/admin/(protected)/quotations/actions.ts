@@ -18,6 +18,7 @@ import {
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { portLabel } from "@/lib/admin/ports";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
+import { emailQuoteToMembers } from "@/lib/portal/quote-server";
 
 // Quote maker: quotations we send to buyers. Everything runs with the admin's own session, so row
 // level security is the real permission check. The product's name and the grade's code are copied
@@ -200,4 +201,27 @@ export async function duplicateQuotation(id: string): Promise<void> {
   }
   refresh();
   redirect(`/admin/quotations/${newId}`);
+}
+
+/**
+ * Shows the quotation in the buyer's portal and emails the buyer's portal members a link: marks it
+ * Sent (clearing an earlier answer, so the buyer can answer the new version) and notes when. Used as
+ * a form action (bound to the id); the page then says how many people were emailed.
+ */
+export async function sendQuotationToPortal(id: string): Promise<void> {
+  const { supabase } = await requireAdmin();
+  if (typeof id !== "string" || !UUID_PATTERN.test(id)) throw new Error(BAD_ID_MESSAGE);
+  const updated = await supabase
+    .from("sales_quotations")
+    .update({ status: "sent", sent_at: new Date().toISOString(), buyer_response: null, buyer_response_at: null, buyer_response_by: "", buyer_comment: "" })
+    .eq("id", id)
+    .not("buyer_id", "is", null)
+    .select("id, quote_number, company, buyer_id");
+  if (updated.error) throw new Error(`Could not send the quotation: ${updated.error.message}`);
+  const row = updated.data?.[0] as { id: string; quote_number: string; company: string; buyer_id: string } | undefined;
+  if (!row) redirect(`/admin/quotations/${id}?portal=no-buyer`);
+  const emailed = await emailQuoteToMembers(row.buyer_id, row);
+  revalidatePath(`/admin/quotations/${id}`);
+  revalidatePath("/admin/quotations");
+  redirect(`/admin/quotations/${id}?portal=sent&emailed=${emailed}`);
 }

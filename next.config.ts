@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
   // so on Vercel they were missing and the PDF never rendered. Ship them with the PDF route.
   outputFileTracingIncludes: {
     "/admin/quotations/[id]/pdf": ["./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
+    "/portal/quotes/[id]/pdf": ["./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
   },
   async headers() {
     return [
