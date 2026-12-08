@@ -29,7 +29,7 @@ export const MERGE_TAGS = [
 /** The {{country_line}} sentence for India and the UAE. */
 export const COUNTRY_LINES: Record<"IN" | "AE", string> = {
   IN: "In India we dispatch from Ahmedabad to sites across Gujarat, Rajasthan, Haryana and beyond.",
-  AE: "For the UAE, our team delivers across Dubai, Abu Dhabi and the northern emirates.",
+  AE: "For the UAE, we deliver to project sites across Dubai, Abu Dhabi and the northern emirates.",
 };
 
 /** The {{country_line}} sentence for a buyer in any country we sell to. */
