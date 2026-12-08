@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib/admin/action-result";
-import { buyerNoteSchema, buyerSchema, newBuyerSchema } from "@/lib/admin/buyers";
+import { buyerNoteEditSchema, buyerNoteSchema, buyerSchema, newBuyerSchema } from "@/lib/admin/buyers";
 import { dbFailure } from "@/lib/admin/crud";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN, parseForm, parseInput } from "@/lib/admin/schemas";
@@ -79,6 +79,50 @@ export async function addBuyerNote(buyerId: unknown, input: unknown): Promise<Ac
     // The buyer was deleted in another window.
     if ((error as { code?: unknown }).code === "23503") return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
     return dbFailure(error);
+  }
+
+  refresh(buyerId);
+  return { ok: true };
+}
+
+const NOTE_GONE_MESSAGE = "This note could not be found. Reload the page.";
+
+/**
+ * Changes a note's text, contact method and status. When the status on the note changes, the buyer
+ * moves to the status of its newest note that records one, so the newest step in the log wins (marking
+ * an old note "Contacted" moves a "Not contacted" buyer, and does not undo a later "Quote sent").
+ */
+export async function updateBuyerNote(noteId: unknown, input: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+
+  if (typeof noteId !== "string" || !UUID_PATTERN.test(noteId)) return failure({ [FORM_ERROR]: NOTE_GONE_MESSAGE });
+  const parsed = parseInput(buyerNoteEditSchema, input);
+  if (!parsed.ok) return failure(parsed.errors);
+
+  const before = await supabase.from("wholesale_buyer_notes").select("buyer_id, status").eq("id", noteId).maybeSingle();
+  if (before.error) return dbFailure(before.error);
+  if (!before.data) return failure({ [FORM_ERROR]: NOTE_GONE_MESSAGE });
+  const { buyer_id: buyerId, status: oldStatus } = before.data as { buyer_id: string; status: string | null };
+
+  const updated = await supabase.from("wholesale_buyer_notes").update(parsed.data).eq("id", noteId).select("id");
+  if (updated.error) return dbFailure(updated.error);
+  if (!updated.data || updated.data.length === 0) return failure({ [FORM_ERROR]: NOTE_GONE_MESSAGE });
+
+  if (parsed.data.status !== oldStatus) {
+    const newest = await supabase
+      .from("wholesale_buyer_notes")
+      .select("status")
+      .eq("buyer_id", buyerId)
+      .not("status", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (newest.error) return dbFailure(newest.error);
+    const status = (newest.data?.[0] as { status?: string } | undefined)?.status;
+    // No note records a status any more: the buyer keeps the one it has, as when a note is deleted.
+    if (status) {
+      const moved = await supabase.from("wholesale_buyers").update({ status }).eq("id", buyerId).neq("status", status);
+      if (moved.error) return dbFailure(moved.error);
+    }
   }
 
   refresh(buyerId);

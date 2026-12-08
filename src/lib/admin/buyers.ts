@@ -286,3 +286,33 @@ export const buyerNoteSchema = z
   });
 
 export type BuyerNoteInput = z.output<typeof buyerNoteSchema>;
+
+/**
+ * A changed note (the Edit button on a note). Called as updateBuyerNote(noteId, { status, currentStatus,
+ * method, body }), where `status` is the status the note records ("" for none) and `currentStatus` is
+ * the buyer's status when the page was loaded. As when adding, giving a contact method to a note of a
+ * buyer who is still "Not contacted", without choosing a status, records "Contacted" on the note.
+ */
+export const buyerNoteEditSchema = z
+  .object({
+    status: z
+      .string()
+      .default("")
+      .refine((value) => value === "" || (BUYER_STATUSES as readonly string[]).includes(value), "Choose a status"),
+    currentStatus: z.string().default(""),
+    method: z
+      .string()
+      .trim()
+      .default("")
+      .refine((value) => value === "" || isContactMethod(value), "Choose how you contacted them"),
+    body: paragraphs("Note", BUYER_NOTE_MAX),
+  })
+  .transform((value) => {
+    const method = value.method === "" ? null : (value.method as ContactMethod);
+    let status: BuyerStatus | null = value.status === "" ? null : (value.status as BuyerStatus);
+    if (method && status === null && value.currentStatus === "not_contacted") status = "contacted";
+    return { body: value.body, status, method };
+  })
+  .superRefine((value, ctx) => {
+    if (value.body === "" && value.status === null && value.method === null) ctx.addIssue({ code: "custom", path: ["body"], message: NOTE_EMPTY_MESSAGE });
+  });

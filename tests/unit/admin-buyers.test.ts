@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   NOTE_EMPTY_MESSAGE,
+  buyerNoteEditSchema,
   buyerNoteSchema,
   buyerPlace,
   buyerSchema,
@@ -30,7 +31,7 @@ vi.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidat
 const requireAdmin = vi.fn();
 vi.mock("@/lib/admin/require-admin", () => ({ requireAdmin: () => requireAdmin() }));
 
-const { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer } = await import("@/app/admin/(protected)/buyers/actions");
+const { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer, updateBuyerNote } = await import("@/app/admin/(protected)/buyers/actions");
 
 const BUYER_ID = "0b5f2c1e-8d7a-4c3b-9e21-5a6f7d8c9b10";
 const NOTE_ID = "1c6f3d2e-9e8b-4d4c-8f32-6b7a8e9d0c21";
@@ -213,12 +214,42 @@ describe("buyer schemas", () => {
   });
 });
 
+describe("buyerNoteEditSchema", () => {
+  it("keeps the status on the note as chosen, or none", () => {
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "contacted", method: "", body: " Fixed typo " })).toEqual({
+      ok: true,
+      data: { body: "Fixed typo", status: null, method: null },
+    });
+    expect(parseInput(buyerNoteEditSchema, { status: "contacted", currentStatus: "contacted", method: "call", body: "" })).toEqual({
+      ok: true,
+      data: { body: "", status: "contacted", method: "call" },
+    });
+  });
+
+  it("a contact method on a Not contacted buyer's note records Contacted", () => {
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "not_contacted", method: "call", body: "Spoke to purchase" })).toEqual({
+      ok: true,
+      data: { body: "Spoke to purchase", status: "contacted", method: "call" },
+    });
+  });
+
+  it("refuses an unknown status or method, and an empty note", () => {
+    expect(parseInput(buyerNoteEditSchema, { status: "won", currentStatus: "", method: "", body: "x" }).ok).toBe(false);
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "", method: "fax", body: "x" }).ok).toBe(false);
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "contacted", method: "", body: " " })).toEqual({
+      ok: false,
+      errors: { body: NOTE_EMPTY_MESSAGE },
+    });
+  });
+});
+
 describe("buyer actions", () => {
   it.each([
     ["saveBuyer", () => saveBuyer(null, form({ company: "x", country: "IN", status: "contacted" }))],
     ["deleteBuyer", () => deleteBuyer(BUYER_ID)],
     ["addBuyerNote", () => addBuyerNote(BUYER_ID, { status: "contacted", currentStatus: "", body: "x" })],
     ["deleteBuyerNote", () => deleteBuyerNote(NOTE_ID)],
+    ["updateBuyerNote", () => updateBuyerNote(NOTE_ID, { status: "", currentStatus: "", method: "call", body: "" })],
   ] as const)("%s sends a visitor to the login page and touches nothing", async (_name, run) => {
     const { queries } = createFakeSupabase({});
     requireAdmin.mockImplementation(() => {
@@ -279,5 +310,44 @@ describe("buyer actions", () => {
     await expect(deleteBuyerNote(NOTE_ID)).resolves.toEqual({ ok: true });
     expect(opNames(queries[0])).toEqual(["delete", "eq", "select"]);
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/buyers/${BUYER_ID}`);
+  });
+
+  it("editing a note's text only updates the note and leaves the buyer alone", async () => {
+    const { queries } = fakeSupabase((query) =>
+      query.ops[0].name === "select" ? { data: { buyer_id: BUYER_ID, status: null } } : { data: [{ id: NOTE_ID }] },
+    );
+    await expect(updateBuyerNote(NOTE_ID, { status: "", currentStatus: "contacted", method: "", body: "New text" })).resolves.toEqual({ ok: true });
+    expect(queries).toHaveLength(2);
+    expect(opNames(queries[1])).toEqual(["update", "eq", "select"]);
+    expect(queries[1].ops[0].args[0]).toEqual({ body: "New text", status: null, method: null });
+    expect(revalidatePath).toHaveBeenCalledWith(`/admin/buyers/${BUYER_ID}`);
+  });
+
+  it("marking an old note as a call moves a Not contacted buyer to the newest note's status", async () => {
+    let selects = 0;
+    const { queries } = fakeSupabase((query) => {
+      if (query.ops[0].name === "select") {
+        selects += 1;
+        return selects === 1 ? { data: { buyer_id: BUYER_ID, status: null } } : { data: [{ status: "contacted" }] };
+      }
+      return { data: [{ id: NOTE_ID }] };
+    });
+    await expect(updateBuyerNote(NOTE_ID, { status: "", currentStatus: "not_contacted", method: "call", body: "Called" })).resolves.toEqual({ ok: true });
+    expect(queries[1].ops[0].args[0]).toEqual({ body: "Called", status: "contacted", method: "call" });
+    expect(queries[2].table).toBe("wholesale_buyer_notes");
+    expect(opNames(queries[2])).toEqual(["select", "eq", "not", "order", "limit"]);
+    expect(queries[3].table).toBe("wholesale_buyers");
+    expect(queries[3].ops).toEqual([
+      { name: "update", args: [{ status: "contacted" }] },
+      { name: "eq", args: ["id", BUYER_ID] },
+      { name: "neq", args: ["status", "contacted"] },
+    ]);
+  });
+
+  it("editing a note that is gone says so", async () => {
+    fakeSupabase(() => ({ data: null }));
+    const result = await updateBuyerNote(NOTE_ID, { status: "", currentStatus: "", method: "", body: "x" });
+    expect(result).toMatchObject({ ok: false, errors: { form: expect.stringMatching(/could not be found/) } });
+    expect(await updateBuyerNote("nope", { status: "", currentStatus: "", method: "", body: "x" })).toMatchObject({ ok: false });
   });
 });
