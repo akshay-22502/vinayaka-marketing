@@ -29,7 +29,11 @@ import { CAMPAIGN_COLUMNS, loadAudience, type CampaignRow, type TemplateRow } fr
 import { claimDailyEmails, claimDailySupplierEmails, finishDailyEmails } from "@/lib/campaigns/daily-limit";
 import { addOpenPixel, openPixelUrl, trackClicks } from "@/lib/campaigns/open-tracking";
 import { addUtmTags, campaignTag } from "@/lib/campaigns/tracking";
-import { NOT_CONFIGURED_MESSAGE, campaignSendingReady, sendCampaignEmails, type CampaignEmail } from "@/lib/campaigns/sender";
+import { NOT_CONFIGURED_MESSAGE, campaignFrom, campaignSendingReady, sendCampaignEmails, type CampaignEmail } from "@/lib/campaigns/sender";
+import { attachmentsNote, parseAttachments } from "@/lib/email/attachments";
+import { loadAttachments, removeUploads } from "@/lib/email/attachments-server";
+import { messageHtml } from "@/lib/email/inbox";
+import { fromName, mailboxSendingReady, sendFromMailbox } from "@/lib/email/reply";
 import { env } from "@/lib/env";
 
 // Campaigns and their email templates. Everything runs with the admin's own session, so row level
@@ -289,13 +293,20 @@ const BAD_BUYER_MESSAGE = "This buyer could not be found. Reload the page and tr
  * had an email from us in the last 24 hours.
  */
 /** Sends one template to a buyer: to the company email ("company") or to one of its people (their id). */
-export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown, recipientKey: unknown = "company"): Promise<ActionResult> {
+export async function sendTemplateToBuyer(
+  buyerId: unknown,
+  templateId: unknown,
+  recipientKey: unknown = "company",
+  attachmentsValue?: unknown,
+): Promise<ActionResult> {
   const { supabase, userId } = await requireAdmin();
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
   if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
     return failure({ [FORM_ERROR]: "Choose who gets the email." });
   }
+  const parsedAttachments = parseAttachments(attachmentsValue);
+  if (!parsedAttachments.ok) return failure({ [FORM_ERROR]: parsedAttachments.error });
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
   if (!(await hitRateLimit(`buyer-email:${userId}`, LIMITS.buyerEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
 
@@ -321,6 +332,9 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown,
   }
   const to = recipient.email;
 
+  const loaded = await loadAttachments(supabase, parsedAttachments.refs);
+  if (!loaded.ok) return failure({ [FORM_ERROR]: loaded.error });
+
   let claimId: string | undefined;
   try {
     claimId = (await claimDailyEmails([{ buyerId: buyer.id, email: to }], `Template: ${template.name}`)).get(buyer.id);
@@ -340,6 +354,7 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown,
       html,
       text: htmlToText(html),
       oneClickUnsubscribeUrl: oneClickUnsubscribeUrl(siteUrl, buyer.unsubscribe_token),
+      attachments: loaded.files,
     },
   ]);
   await finishDailyEmails(outcome?.ok ? [claimId] : [], outcome?.ok ? [] : [claimId]);
@@ -347,10 +362,86 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown,
 
   const noted = await supabase.from("wholesale_buyer_notes").insert({
     buyer_id: buyer.id,
-    body: `Emailed template "${template.name}" to ${recipient.key === "company" ? to : `${recipient.contactPerson} (${to})`}.`,
+    body: `Emailed template "${template.name}" to ${recipient.key === "company" ? to : `${recipient.contactPerson} (${to})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
     status: buyer.status === "not_contacted" ? "contacted" : null,
   });
   if (noted.error) console.error("Could not add the email note to the buyer", noted.error);
+  await removeUploads(supabase, parsedAttachments.refs);
   revalidatePath("/admin/buyers", "layout");
+  return { ok: true };
+}
+
+const MAX_OWN_SUBJECT = 200;
+const MAX_OWN_BODY = 20_000;
+
+/**
+ * An email written on the buyer's page (not a template), from the info@ mailbox, with any
+ * attachments, such as a quotation PDF. A copy goes into the mailbox's Sent folder, so it also shows
+ * in Admin > Inbox > Sent. Being a personal email (often the answer to their request), it is not
+ * held back by the one-template-email-a-day limit.
+ */
+export async function sendOwnEmailToBuyer(
+  buyerId: unknown,
+  recipientKey: unknown,
+  subjectValue: unknown,
+  bodyValue: unknown,
+  attachmentsValue?: unknown,
+): Promise<ActionResult> {
+  const { supabase, userId } = await requireAdmin();
+  if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
+  if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
+    return failure({ [FORM_ERROR]: "Choose who gets the email." });
+  }
+  const subject = typeof subjectValue === "string" ? subjectValue.replace(/\s+/g, " ").trim() : "";
+  const body = typeof bodyValue === "string" ? bodyValue.trim() : "";
+  const errors: Record<string, string> = {};
+  if (!subject) errors.subject = "Write a subject.";
+  else if (subject.length > MAX_OWN_SUBJECT) errors.subject = `Keep the subject under ${MAX_OWN_SUBJECT} characters.`;
+  if (!body) errors.body = "Write your message.";
+  else if (body.length > MAX_OWN_BODY) errors.body = `Keep the message under ${MAX_OWN_BODY.toLocaleString("en-IN")} characters.`;
+  const parsedAttachments = parseAttachments(attachmentsValue);
+  if (!parsedAttachments.ok) errors.attachments = parsedAttachments.error;
+  if (Object.keys(errors).length || !parsedAttachments.ok) return failure(errors);
+  if (!mailboxSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
+  if (!(await hitRateLimit(`buyer-email:${userId}`, LIMITS.buyerEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
+
+  const [buyerResult, peopleResult] = await Promise.all([
+    supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).eq("id", buyerId).maybeSingle(),
+    supabase.from("people").select(RECIPIENT_PEOPLE_COLUMNS).eq("buyer_id", buyerId),
+  ]);
+  if (buyerResult.error) return dbFailure(buyerResult.error);
+  if (peopleResult.error) return dbFailure(peopleResult.error);
+  if (!buyerResult.data) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
+  const buyer = buyerResult.data as AudienceBuyer;
+  if (buyer.email_opt_out) return failure({ [FORM_ERROR]: "This buyer unsubscribed from our emails, so nothing was sent." });
+  const recipient = emailRecipients(buyer, (peopleResult.data ?? []) as RecipientPerson[]).find((entry) => entry.key === recipientKey);
+  if (!recipient) return failure({ [FORM_ERROR]: "That address is no longer on this buyer. Reload the page and choose again." });
+
+  const loaded = await loadAttachments(supabase, parsedAttachments.refs);
+  if (!loaded.ok) return failure({ attachments: loaded.error });
+
+  try {
+    await sendFromMailbox({
+      to: recipient.email,
+      subject,
+      text: `${body}\n`,
+      html: messageHtml(body),
+      fromName: fromName(campaignFrom()),
+      attachments: loaded.files,
+    });
+  } catch (error) {
+    console.error("Could not send the email to the buyer", error);
+    return failure({ [FORM_ERROR]: "The email was not sent. The mail server refused it or could not be reached. Please try again." });
+  }
+
+  const noted = await supabase.from("wholesale_buyer_notes").insert({
+    buyer_id: buyer.id,
+    body: `Emailed "${subject}" to ${recipient.key === "company" ? recipient.email : `${recipient.contactPerson} (${recipient.email})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
+    status: buyer.status === "not_contacted" ? "contacted" : null,
+  });
+  if (noted.error) console.error("Could not add the email note to the buyer", noted.error);
+  await removeUploads(supabase, parsedAttachments.refs);
+  revalidatePath("/admin/buyers", "layout");
+  revalidatePath("/admin/inbox", "layout");
   return { ok: true };
 }

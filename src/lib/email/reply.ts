@@ -1,8 +1,10 @@
 import "server-only";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
+import type { EmailAttachment } from "@/lib/email/attachments-server";
 import { saveToSent } from "@/lib/email/imap";
 import { smtpConfig, smtpFrom } from "@/lib/email/smtp";
+import { env } from "@/lib/env";
 
 /** The name shown on emails sent from the admin inbox. */
 export const INBOX_FROM_NAME = "TerraTechBharat";
@@ -15,7 +17,16 @@ export type OutgoingReply = {
   html: string;
   inReplyTo?: string;
   references?: string;
+  attachments?: readonly EmailAttachment[];
+  /** The name shown as the sender; INBOX_FROM_NAME when not given. */
+  fromName?: string;
 };
+
+/** The display name of a From line such as "Akshay at TerraTechBharat <info@...>". */
+export function fromName(from: string): string {
+  const match = /^\s*(.*?)\s*<[^>]+>\s*$/.exec(from);
+  return match?.[1]?.replace(/^"|"$/g, "").trim() || INBOX_FROM_NAME;
+}
 
 /**
  * Sends one email from the mailbox over SMTP, then saves a copy in the mailbox's Sent folder so
@@ -23,12 +34,22 @@ export type OutgoingReply = {
  * Rejects when the server refuses the email. A failure to save the copy is only logged: the
  * email has gone by then.
  */
+/** Whether sendFromMailbox can send here (the mailbox password, or the local log-only fallback). */
+export function mailboxSendingReady(): boolean {
+  return smtpConfig() !== null || env.devFallbacksAllowed();
+}
+
 export async function sendFromMailbox(reply: OutgoingReply): Promise<void> {
   const config = smtpConfig();
-  if (!config) throw new Error("Email sending is not set up (SMTP_PASSWORD).");
+  if (!config) {
+    if (!env.devFallbacksAllowed()) throw new Error("Email sending is not set up (SMTP_PASSWORD).");
+    // Local runs and e2e: log the email instead of sending it.
+    console.info("[mail:dev] Email not sent (no SMTP_PASSWORD).", JSON.stringify({ to: reply.to, subject: reply.subject, attachments: reply.attachments?.map((file) => file.filename) ?? [] }));
+    return;
+  }
 
   const raw = await new MailComposer({
-    from: smtpFrom(`${INBOX_FROM_NAME} <${config.user}>`, config.user),
+    from: smtpFrom(`${reply.fromName || INBOX_FROM_NAME} <${config.user}>`, config.user),
     to: reply.to,
     cc: reply.cc?.length ? reply.cc : undefined,
     subject: reply.subject,
@@ -36,6 +57,7 @@ export async function sendFromMailbox(reply: OutgoingReply): Promise<void> {
     html: reply.html,
     inReplyTo: reply.inReplyTo,
     references: reply.references,
+    attachments: reply.attachments?.map((file) => ({ filename: file.filename, content: file.content, contentType: file.contentType })),
   })
     .compile()
     .build();

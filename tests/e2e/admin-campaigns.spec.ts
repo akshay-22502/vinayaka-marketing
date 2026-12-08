@@ -187,8 +187,8 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   const id = inserted.data!.id as string;
 
   await page.goto(`/admin/buyers/${id}`);
-  await page.getByRole("link", { name: "Send a template email" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Send a template email" })).toBeVisible();
+  await page.getByRole("link", { name: "Send an email" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Send an email" })).toBeVisible();
   await page.getByRole("link", { name: /Personal letter/ }).click();
   await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Sara,")).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -204,7 +204,7 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
 
   // One email a day: a second send to the same buyer is refused.
   await page.goto(`/admin/buyers/${id}`);
-  await page.getByRole("link", { name: "Send a template email" }).click();
+  await page.getByRole("link", { name: "Send an email" }).click();
   await page.getByRole("link", { name: /Personal letter/ }).click();
   await page.getByRole("button", { name: `Send to single-${RUN}@example.com` }).click();
   await page.getByRole("button", { name: "Yes, send now" }).click();
@@ -242,4 +242,63 @@ test("a template can go to one person at a buyer, greeted by their name", async 
   await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
   const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
   expect(notes.data?.[0]?.body).toBe(`Emailed template "Personal letter" to Mr. Ravi Shah (ravi-${RUN}@example.com).`);
+});
+
+test("a template goes to a buyer with an uploaded file and a quotation PDF attached", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("wholesale_buyers")
+    .insert({ company: company("attach"), country: "IN", email: `attach-${RUN}@example.com`, contact_person: "Neha Rao" })
+    .select("id")
+    .single();
+  expect(inserted.error).toBeNull();
+  const id = inserted.data!.id as string;
+  const quote = await db
+    .from("sales_quotations")
+    .insert({ company: company("attach"), buyer_id: id, payment_terms: "100% advance" })
+    .select("id, quote_number")
+    .single();
+  expect(quote.error).toBeNull();
+  const items = await db
+    .from("sales_quotation_items")
+    .insert({ quotation_id: quote.data!.id, product_name: "PP biaxial geogrid", quantity_sqm: 5000, price_per_sqm: 40 });
+  expect(items.error).toBeNull();
+
+  // From the quotation: "Email to buyer" starts a written email with the quotation attached.
+  await page.goto(`/admin/quotations/${quote.data!.id}`);
+  await page.getByRole("link", { name: "Email to buyer" }).click();
+  await expect(page.getByLabel("Subject")).toHaveValue(`Quotation ${quote.data!.quote_number} from TerraTechBharat`);
+  await expect(page.getByRole("list", { name: "Attached" })).toContainText(quote.data!.quote_number);
+  await expectNoHorizontalScroll(page);
+
+  // A template with a file from the phone and the quotation.
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await expect(page.getByRole("heading", { name: "4. Attach and send" })).toBeVisible();
+  await page.getByLabel("Attach files").setInputFiles({ name: "site photo.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+  const attached = page.getByRole("list", { name: "Attached" });
+  await expect(attached).toContainText("site photo.png");
+  await expect(attached).toContainText(quote.data!.quote_number);
+  await page.getByRole("button", { name: `Send to attach-${RUN}@example.com` }).click();
+  await expect(page.getByText("with 2 attachments")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+
+  const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
+  const note = notes.data?.[0]?.body ?? "";
+  expect(note).toContain('Emailed template "Personal letter"');
+  expect(note).toContain("site photo.png");
+  expect(note).toContain(quote.data!.quote_number);
+  // The uploaded file is removed from storage once the email has gone.
+  const left = await db.storage.from("purchase-documents").list(`email-attachments/${new Date().toISOString().slice(0, 7)}`, { search: "site-photo" });
+  expect(left.data ?? []).toHaveLength(0);
+
+  // A written email with the quotation goes too: it is personal, so the one-a-day limit does not hold it back.
+  await page.goto(`/admin/buyers/${id}/email?quotation=${quote.data!.id}`);
+  await expect(page.getByLabel("Message")).toHaveValue(/Dear Neha Rao,/);
+  await page.getByRole("button", { name: `Send to attach-${RUN}@example.com` }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+  const after = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id).order("created_at", { ascending: false });
+  expect(after.data?.[0]?.body).toContain(`Emailed "Quotation ${quote.data!.quote_number} from TerraTechBharat" to attach-${RUN}@example.com. Attached:`);
+  await db.from("sales_quotations").delete().eq("id", quote.data!.id);
 });

@@ -173,6 +173,11 @@ export default async function QuotationPage({ params, searchParams }: Props) {
           <a href={pdfHref} target="_blank" rel="noopener" className="btn btn-secondary">
             Open PDF
           </a>
+          {quote.buyer_id ? (
+            <Link href={`/admin/buyers/${quote.buyer_id}/email?quotation=${quote.id}`} className="btn btn-secondary">
+              Email to buyer
+            </Link>
+          ) : null}
           <form action={duplicateQuotation.bind(null, quote.id)}>
             <button type="submit" className="btn btn-secondary">
               Copy to a new quotation

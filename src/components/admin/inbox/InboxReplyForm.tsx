@@ -2,19 +2,25 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { EmailAttachmentPicker } from "@/components/admin/EmailAttachmentPicker";
 import { FORM_ERROR, type ActionResult } from "@/lib/admin/action-result";
+import type { EmailAttachmentRef, QuotationOption } from "@/lib/email/attachments";
 
 type Props = {
   folder: string;
   uid: number;
   to: string;
   subject: string;
-  action: (folder: string, uid: number, body: string) => Promise<ActionResult>;
+  /** Quotations that can be attached as PDF. */
+  quotations?: QuotationOption[];
+  action: (folder: string, uid: number, body: string, attachments: EmailAttachmentRef[]) => Promise<ActionResult>;
 };
 
 /** The reply box under an email. Sends from info@ with the original quoted below. */
-export function InboxReplyForm({ folder, uid, to, subject, action }: Props) {
+export function InboxReplyForm({ folder, uid, to, subject, quotations = [], action }: Props) {
   const [body, setBody] = useState("");
+  const [attachments, setAttachments] = useState<EmailAttachmentRef[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -28,8 +34,8 @@ export function InboxReplyForm({ folder, uid, to, subject, action }: Props) {
   if (sent) {
     return (
       <p ref={statusRef} tabIndex={-1} role="status" className="rounded-md border border-green-300 bg-green-50 px-4 py-3 font-medium text-green-900 [overflow-wrap:anywhere]">
-        Reply sent to {to}. A copy is in Sent.{" "}
-        <button type="button" onClick={() => { setSent(false); setBody(""); }} className="font-semibold underline underline-offset-4">
+        Reply sent to {to}{attachments.length ? ` with ${attachments.length === 1 ? "1 attachment" : `${attachments.length} attachments`}` : ""}. A copy is in Sent.{" "}
+        <button type="button" onClick={() => { setSent(false); setBody(""); setAttachments([]); }} className="font-semibold underline underline-offset-4">
           Write another
         </button>
       </p>
@@ -41,7 +47,7 @@ export function InboxReplyForm({ folder, uid, to, subject, action }: Props) {
       onSubmit={(event) => {
         event.preventDefault();
         startTransition(async () => {
-          const outcome = await action(folder, uid, body);
+          const outcome = await action(folder, uid, body, attachments);
           if (outcome.ok) {
             setErrors({});
             setSent(true);
@@ -87,8 +93,14 @@ export function InboxReplyForm({ folder, uid, to, subject, action }: Props) {
           </p>
         )}
       </div>
-      <button type="submit" disabled={pending} className="btn btn-primary disabled:cursor-wait disabled:opacity-70">
-        {pending ? "Sending…" : "Send reply"}
+      <EmailAttachmentPicker value={attachments} onChange={setAttachments} quotations={quotations} disabled={pending} onUploadingChange={setUploading} />
+      {errors.attachments ? (
+        <p role="alert" className="text-sm font-medium text-red-700">
+          {errors.attachments}
+        </p>
+      ) : null}
+      <button type="submit" disabled={pending || uploading} className="btn btn-primary disabled:cursor-wait disabled:opacity-70">
+        {pending ? "Sending…" : uploading ? "Uploading…" : "Send reply"}
       </button>
     </form>
   );

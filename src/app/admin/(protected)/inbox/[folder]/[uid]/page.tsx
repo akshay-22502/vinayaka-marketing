@@ -5,6 +5,7 @@ import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { EmailBody } from "@/components/admin/inbox/EmailBody";
 import { InboxMessageActions } from "@/components/admin/inbox/InboxMessageActions";
 import { ContactChip, PaperClip } from "@/components/admin/inbox/InboxParts";
+import { loadQuotationOptions } from "@/lib/admin/quotation-options";
 import { InboxReplyForm } from "@/components/admin/inbox/InboxReplyForm";
 import { MarkRepliedButton } from "@/components/admin/inbox/MarkRepliedButton";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -98,6 +99,9 @@ export default async function InboxMessagePage({ params }: Props) {
   const waitingBuyers = folder === "sent" ? [] : linked.filter((contact) => contact.kind === "buyer" && WAITING_STATUSES.has(contact.status ?? ""));
   const replyTo = folder === "sent" ? message.to[0]?.address : (message.replyTo ?? message.from)?.address;
   const body = message.html ?? (message.text ? textAsHtml(message.text) : "");
+  const quotations = replyTo
+    ? await loadQuotationOptions(supabase, { buyerIds: linked.filter((contact) => contact.kind === "buyer").map((contact) => contact.id) })
+    : [];
 
   return (
     <>
@@ -195,7 +199,7 @@ export default async function InboxMessagePage({ params }: Props) {
         </h2>
         <div className="mt-3">
           {replyTo ? (
-            <InboxReplyForm folder={folder} uid={uid} to={replyTo} subject={replySubject(message.subject)} action={sendInboxReply} />
+            <InboxReplyForm folder={folder} uid={uid} to={replyTo} subject={replySubject(message.subject)} quotations={quotations} action={sendInboxReply} />
           ) : (
             <p className="text-slate-600">This email has no address to reply to.</p>
           )}
