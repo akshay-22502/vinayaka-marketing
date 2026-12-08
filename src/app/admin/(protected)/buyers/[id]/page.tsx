@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { BuyerNoteEntry } from "@/components/admin/BuyerNoteEntry";
 import { BuyerNoteForm } from "@/components/admin/BuyerNoteForm";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
-import { NoteDeleteButton } from "@/components/admin/NoteDeleteButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import { PORTAL_MEMBER_COLUMNS, PortalAccessSection, type PortalMemberCard } from "@/components/admin/PortalAccessSection";
@@ -32,7 +32,7 @@ import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { telHref, whatsappHref } from "@/lib/contact";
 import { sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
 import { countryName, formatDateTimeIst } from "@/lib/format";
-import { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer } from "../actions";
+import { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer, updateBuyerNote } from "../actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -289,24 +289,28 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         ) : (
           <ol className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
             {notes.map((note) => (
-              <li key={note.id} className="py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-slate-700">
-                    {formatDateTimeIst(note.created_at)}
-                    {isContactMethod(note.method) ? (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
-                        {CONTACT_METHOD_LABELS[note.method]}
-                      </span>
-                    ) : null}
-                    {note.status ? (
-                      <span className="ml-2 font-normal">
-                        Status set to <BuyerStatusBadge status={note.status} />
-                      </span>
-                    ) : null}
-                  </p>
-                  <NoteDeleteButton id={note.id} action={deleteBuyerNote} />
-                </div>
-                {note.body ? <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-slate-900">{note.body}</p> : null}
+              <li key={`${note.id}-${note.status}-${note.method}-${note.body}`} className="py-4">
+                <BuyerNoteEntry
+                  note={note}
+                  buyerStatus={buyer.status}
+                  update={updateBuyerNote}
+                  remove={deleteBuyerNote}
+                  heading={
+                    <p className="text-sm font-semibold text-slate-700">
+                      {formatDateTimeIst(note.created_at)}
+                      {isContactMethod(note.method) ? (
+                        <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
+                          {CONTACT_METHOD_LABELS[note.method]}
+                        </span>
+                      ) : null}
+                      {note.status ? (
+                        <span className="ml-2 font-normal">
+                          Status set to <BuyerStatusBadge status={note.status} />
+                        </span>
+                      ) : null}
+                    </p>
+                  }
+                />
               </li>
             ))}
           </ol>

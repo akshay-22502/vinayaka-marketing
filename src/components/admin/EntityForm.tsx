@@ -30,6 +30,8 @@ type Props = {
   /** The list page: where Cancel goes. */
   listHref: string;
   submitLabel?: string;
+  /** When given, Cancel is a button that calls it (for a form opened in place) instead of a link to listHref. */
+  onCancel?: () => void;
   children: ReactNode;
 };
 
@@ -43,7 +45,7 @@ const UPLOADING_MESSAGE = "A file is still uploading. Wait for it to finish, the
  * The form is submitted from onSubmit and not through the `action` prop on purpose: React resets
  * a form after an action and would wipe what the admin typed whenever a field has an error.
  */
-export function EntityForm({ action, id, listHref, submitLabel = "Save", children }: Props) {
+export function EntityForm({ action, id, listHref, submitLabel = "Save", onCancel, children }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
   const [localError, setLocalError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -94,9 +96,15 @@ export function EntityForm({ action, id, listHref, submitLabel = "Save", childre
           <button type="submit" disabled={pending} className="btn btn-primary disabled:cursor-wait disabled:opacity-70">
             {pending ? "Saving…" : submitLabel}
           </button>
-          <Link href={listHref} className="btn btn-secondary">
-            Cancel
-          </Link>
+          {onCancel ? (
+            <button type="button" onClick={onCancel} disabled={pending} className="btn btn-secondary">
+              Cancel
+            </button>
+          ) : (
+            <Link href={listHref} className="btn btn-secondary">
+              Cancel
+            </Link>
+          )}
           <p role="status" className="text-sm font-semibold text-green-800">
             {!pending && state?.ok ? "Saved." : ""}
           </p>

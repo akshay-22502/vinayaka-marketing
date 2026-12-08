@@ -54,7 +54,7 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
 
   // An empty update is refused.
   await page.getByRole("button", { name: "Add update" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Write a note or choose a new status" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Write a note, choose how you contacted them, or choose a new status" })).toBeVisible();
 
   // A note that moves the buyer on.
   const update = page.getByRole("region", { name: "Add an update" });
@@ -99,6 +99,42 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/admin/buyers`);
   await expect(rowLink(page, name)).toHaveCount(0);
+});
+
+test("a note can be edited: marking an old note as a call moves a Not contacted buyer to Contacted", async ({ page }) => {
+  const name = company("edit-note");
+  await createBuyer(page, name, "United Arab Emirates (UAE)");
+
+  const update = page.getByRole("region", { name: "Add an update" });
+  await update.getByLabel("Note").fill("Got the number from a dealer");
+  await update.getByRole("button", { name: "Add update" }).click();
+  const notes = page.getByRole("region", { name: "Notes" });
+  await expect(notes.getByText("Got the number from a dealer")).toBeVisible();
+  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ }).first()).toBeVisible();
+
+  // Edit, then Cancel changes nothing.
+  await notes.getByRole("button", { name: "Edit note" }).click();
+  await notes.getByLabel("Note").fill("Should not be saved");
+  await notes.getByRole("button", { name: "Cancel" }).click();
+  await expect(notes.getByText("Got the number from a dealer")).toBeVisible();
+
+  // Mark it as a phone call and fix the text.
+  await notes.getByRole("button", { name: "Edit note" }).click();
+  await expect(notes.getByLabel("Note")).toHaveValue("Got the number from a dealer");
+  await notes.getByLabel("How did you contact them?").selectOption({ label: "Phone call" });
+  await notes.getByLabel("Note").fill("Called the purchase manager");
+  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect(notes.getByText("Called the purchase manager")).toBeVisible();
+  await expect(notes.getByRole("button", { name: "Save note" })).toHaveCount(0);
+  await expect(notes.getByText("Status set to")).toBeVisible();
+  await expect(notes.getByRole("listitem")).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole("main").locator("span", { hasText: /^Contacted$/ }).first()).toBeVisible();
+  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Delete buyer" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/buyers`);
 });
 
 test("a buyer needs a company and a country", async ({ page }) => {
