@@ -11,7 +11,10 @@ import {
   campaignFormInput,
   campaignSchema,
   fillMergeTags,
+  RECIPIENT_PEOPLE_COLUMNS,
+  emailRecipients,
   firstEmail,
+  type RecipientPerson,
   htmlToText,
   mergeValuesFor,
   oneClickUnsubscribeUrl,
@@ -285,27 +288,38 @@ const BAD_BUYER_MESSAGE = "This buyer could not be found. Reload the page and tr
  * buyer (moving "Not contacted" to "Contacted"). Refuses buyers who unsubscribed, have no email, or
  * had an email from us in the last 24 hours.
  */
-export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown): Promise<ActionResult> {
+/** Sends one template to a buyer: to the company email ("company") or to one of its people (their id). */
+export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown, recipientKey: unknown = "company"): Promise<ActionResult> {
   const { supabase, userId } = await requireAdmin();
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
+  if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
+    return failure({ [FORM_ERROR]: "Choose who gets the email." });
+  }
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
   if (!(await hitRateLimit(`buyer-email:${userId}`, LIMITS.buyerEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
 
-  const [buyerResult, templateResult] = await Promise.all([
+  const [buyerResult, templateResult, peopleResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).eq("id", buyerId).maybeSingle(),
     supabase.from("email_templates").select("id, name, subject, html").eq("id", templateId).maybeSingle(),
+    supabase.from("people").select(RECIPIENT_PEOPLE_COLUMNS).eq("buyer_id", buyerId),
   ]);
   if (buyerResult.error) return dbFailure(buyerResult.error);
   if (templateResult.error) return dbFailure(templateResult.error);
+  if (peopleResult.error) return dbFailure(peopleResult.error);
   if (!buyerResult.data) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (!templateResult.data) return failure({ [FORM_ERROR]: BAD_TEMPLATE_MESSAGE });
   const buyer = buyerResult.data as AudienceBuyer;
   const template = templateResult.data as Pick<TemplateRow, "id" | "name" | "subject" | "html">;
 
   if (buyer.email_opt_out) return failure({ [FORM_ERROR]: "This buyer unsubscribed from our emails, so nothing was sent." });
-  const to = firstEmail(buyer.email);
-  if (!to) return failure({ [FORM_ERROR]: "This buyer has no valid email address. Add one in the details below." });
+  const recipient = emailRecipients(buyer, (peopleResult.data ?? []) as RecipientPerson[]).find((entry) => entry.key === recipientKey);
+  if (!recipient) {
+    return failure({
+      [FORM_ERROR]: recipientKey === "company" ? "This buyer has no valid email address. Add one in the details below." : "That person has no valid email address.",
+    });
+  }
+  const to = recipient.email;
 
   let claimId: string | undefined;
   try {
@@ -317,7 +331,7 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown)
   if (!claimId) return failure({ [FORM_ERROR]: DAILY_LIMIT_MESSAGE });
 
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
-  const values = mergeValuesFor(buyer, siteUrl);
+  const values = mergeValuesFor({ ...buyer, contact_person: recipient.contactPerson }, siteUrl);
   const html = addUtmTags(fillMergeTags(template.html, values, { html: true }), siteUrl, campaignTag(template.name));
   const [outcome] = await sendCampaignEmails([
     {
@@ -333,7 +347,7 @@ export async function sendTemplateToBuyer(buyerId: unknown, templateId: unknown)
 
   const noted = await supabase.from("wholesale_buyer_notes").insert({
     buyer_id: buyer.id,
-    body: `Emailed template "${template.name}" to ${to}.`,
+    body: `Emailed template "${template.name}" to ${recipient.key === "company" ? to : `${recipient.contactPerson} (${to})`}.`,
     status: buyer.status === "not_contacted" ? "contacted" : null,
   });
   if (noted.error) console.error("Could not add the email note to the buyer", noted.error);

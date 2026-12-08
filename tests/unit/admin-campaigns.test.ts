@@ -7,6 +7,7 @@ import {
   campaignCountryLabel,
   campaignFormInput,
   campaignSchema,
+  emailRecipients,
   fillMergeTags,
   firstEmail,
   firstName,
@@ -17,6 +18,7 @@ import {
   templateSchema,
   unknownMergeTags,
   type AudienceBuyer,
+  type RecipientPerson,
 } from "@/lib/admin/campaigns";
 import { parseInput } from "@/lib/admin/schemas";
 
@@ -223,5 +225,30 @@ describe("supplier campaigns", () => {
     expect(values.first_name).toBe("Allen");
     expect(values.unsubscribe_url).toBe("https://site.example/unsubscribe?t=22222222-2222-4222-8222-222222222222");
     expect(mergeValuesFor({ ...supplier, country: "india" }, "https://site.example", "suppliers").country_line).toBe(SUPPLIER_COUNTRY_LINES.india);
+  });
+});
+
+describe("emailRecipients", () => {
+  const person = (over: Partial<RecipientPerson>): RecipientPerson => ({
+    id: "p1", title: "", name: "Someone", position: "", email: "", is_primary: false, ...over,
+  });
+
+  it("lists the company email first, then people with an email, main contact first", () => {
+    const list = emailRecipients({ email: "info@acme.com", contact_person: "Mr. Ravi Shah" }, [
+      person({ id: "b", name: "Zara Khan", email: "zara@acme.com" }),
+      person({ id: "c", name: "No Email" }),
+      person({ id: "a", title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: "mailto:ravi@acme.com", is_primary: true }),
+    ]);
+    expect(list).toEqual([
+      { key: "company", label: "Company email", email: "info@acme.com", contactPerson: "Mr. Ravi Shah" },
+      { key: "a", label: "Mr. Ravi Shah, Purchase Manager (main contact)", email: "ravi@acme.com", contactPerson: "Mr. Ravi Shah" },
+      { key: "b", label: "Zara Khan", email: "zara@acme.com", contactPerson: "Zara Khan" },
+    ]);
+  });
+
+  it("works when the company itself has no email", () => {
+    const list = emailRecipients({ email: "", contact_person: "" }, [person({ id: "x", name: "Amit", email: "amit@x.in" })]);
+    expect(list.map((entry) => entry.key)).toEqual(["x"]);
+    expect(firstName(list[0]!.contactPerson)).toBe("Amit");
   });
 });

@@ -7,16 +7,18 @@ import { FORM_ERROR, type ActionResult } from "@/lib/admin/action-result";
 type Props = {
   buyerId: string;
   templateId: string;
+  /** "company" or a person's id. */
+  recipientKey: string;
   to: string;
   from: string;
-  action: (buyerId: string, templateId: string) => Promise<ActionResult>;
+  action: (buyerId: string, templateId: string, recipientKey: string) => Promise<ActionResult>;
 };
 
 /**
  * "Send to <address>" asks once more, and only "Yes, send now" sends. Focus starts on Cancel so a
  * stray Enter sends nothing. Afterwards it goes back to the buyer's page, which shows the new note.
  */
-export function SendBuyerEmailConfirm({ buyerId, templateId, to, from, action }: Props) {
+export function SendBuyerEmailConfirm({ buyerId, templateId, recipientKey, to, from, action }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -49,7 +51,7 @@ export function SendBuyerEmailConfirm({ buyerId, templateId, to, from, action }:
               disabled={pending}
               onClick={() =>
                 startTransition(async () => {
-                  const outcome = await action(buyerId, templateId);
+                  const outcome = await action(buyerId, templateId, recipientKey);
                   if (outcome.ok) {
                     router.push(`/admin/buyers/${buyerId}?emailed=1`);
                     return;
