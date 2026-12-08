@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BuyerListControls } from "@/components/admin/BuyerListControls";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
+import { ExportLinks } from "@/components/admin/ExportLinks";
 import { PageHeader } from "@/components/admin/PageHeader";
 import {
   BUYER_COUNTRIES,
@@ -10,16 +11,16 @@ import {
   BUYER_STATUS_LABELS,
   buyerPlace,
   buyersHref,
-  containsPattern,
   distinctCities,
   parseBuyerFilters,
   type BuyerCountry,
   type BuyerPriority,
 } from "@/lib/admin/buyers";
-import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, applyContactFilters, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { emailedBuyerIds, sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
+import { sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
+import { applyBuyerFilters, loadBuyerFilterIds } from "@/lib/admin/buyer-list-query";
 import { countryName, formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Wholesale buyers" };
@@ -76,36 +77,14 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (cityRows.error) console.error("Could not load the buyer cities", cityRows.error);
   const cities = distinctCities((cityRows.data ?? []) as { city: string }[]);
 
-  // The Campaign filter: buyers sent a given campaign (or any), or never emailed by one.
+  // The Emails filter offers each campaign that has been sent.
   const campaignOptions = await sentCampaignOptions(supabase);
-  const emailedIds = filters.campaign ? await emailedBuyerIds(supabase, filters.campaign === "none" || filters.campaign === "any" ? null : filters.campaign) : [];
-  const NO_BUYER = "00000000-0000-0000-0000-000000000000";
-  function byCampaign<Q extends { in: (column: string, values: string[]) => Q; not: (column: string, operator: string, value: string) => Q }>(query: Q): Q {
-    if (!filters.campaign) return query;
-    if (filters.campaign === "none") return emailedIds.length > 0 ? query.not("id", "in", `(${emailedIds.join(",")})`) : query;
-    return query.in("id", emailedIds.length > 0 ? emailedIds : [NO_BUYER]);
-  }
 
-  // The Calls filter: buyers with a logged phone call, or never called.
-  let calledIds: string[] = [];
-  if (filters.called) {
-    const calls = await supabase.from("wholesale_buyer_notes").select("buyer_id").eq("method", "call");
-    if (calls.error) throw new Error(`Could not load the logged calls: ${calls.error.message}`);
-    calledIds = [...new Set((calls.data ?? []).map((note) => note.buyer_id as string))];
-  }
-  function byCalls<Q extends { in: (column: string, values: string[]) => Q; not: (column: string, operator: string, value: string) => Q }>(query: Q): Q {
-    if (filters.called === "yes") return query.in("id", calledIds.length > 0 ? calledIds : [NO_BUYER]);
-    if (filters.called === "no" && calledIds.length > 0) return query.not("id", "in", `(${calledIds.join(",")})`);
-    return query;
-  }
+  // The Emails and Calls filters need the ids of emailed and called buyers.
+  const filterIds = await loadBuyerFilterIds(supabase, filters);
 
   // Counted first, so a page past the end can be pulled back to the last page.
-  let countQuery = supabase.from("wholesale_buyers").select("id", { count: "exact", head: true });
-  if (filters.country) countQuery = countQuery.eq("country", filters.country);
-  if (filters.city) countQuery = countQuery.eq("city", filters.city);
-  if (filters.status) countQuery = countQuery.eq("status", filters.status);
-  if (filters.q) countQuery = countQuery.ilike("company", containsPattern(filters.q));
-  countQuery = applyContactFilters(byCalls(byCampaign(countQuery)), filters.has);
+  const countQuery = applyBuyerFilters(supabase.from("wholesale_buyers").select("id", { count: "exact", head: true }), filters, filterIds);
   const counted = await countQuery;
   if (counted.error) throw new Error(`Could not count buyers: ${counted.error.message}`);
 
@@ -115,12 +94,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   const { from, to } = rangeForPage(page);
 
   // By company name; the id breaks ties so a buyer never moves between pages.
-  let listQuery = supabase.from("wholesale_buyers").select(LIST_COLUMNS).order("company").order("id").range(from, to);
-  if (filters.country) listQuery = listQuery.eq("country", filters.country);
-  if (filters.city) listQuery = listQuery.eq("city", filters.city);
-  if (filters.status) listQuery = listQuery.eq("status", filters.status);
-  if (filters.q) listQuery = listQuery.ilike("company", containsPattern(filters.q));
-  listQuery = applyContactFilters(byCalls(byCampaign(listQuery)), filters.has);
+  const listQuery = applyBuyerFilters(supabase.from("wholesale_buyers").select(LIST_COLUMNS).order("company").order("id").range(from, to), filters, filterIds);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as BuyerListRow[];
@@ -242,6 +216,7 @@ export default async function BuyersPage({ searchParams }: Props) {
           <p className="mt-6 text-sm text-slate-600">
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "buyer" : "buyers"}
           </p>
+          <ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />
           <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Wholesale buyers, by company name</caption>

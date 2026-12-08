@@ -201,3 +201,16 @@ test("the Contact filter on suppliers keeps the search and lists only suppliers 
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
+
+test("the filtered suppliers list downloads as Excel and PDF", async ({ page }) => {
+  const name = supplierName("export");
+  await createSupplier(page, name);
+  await page.goto(`/admin/suppliers?q=${encodeURIComponent(name)}`);
+  await expect(page.getByText("Download 1 supplier:")).toBeVisible();
+  const [excel] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Excel", exact: true }).click()]);
+  expect(excel.suggestedFilename()).toMatch(/^terratech-suppliers-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF", exact: true }).click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^terratech-suppliers-\d{4}-\d{2}-\d{2}\.pdf$/);
+  const body = await page.request.get(`/admin/suppliers/export?q=${encodeURIComponent(name)}&format=pdf`);
+  expect((await body.body()).subarray(0, 5).toString()).toBe("%PDF-");
+});

@@ -245,3 +245,32 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
+
+test("the filtered list downloads as Excel and PDF, holding only the buyers shown", async ({ page }) => {
+  const name = company("export");
+  await createBuyer(page, name, "India");
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(name)}`);
+  await expect(page.getByText("Download 1 buyer:")).toBeVisible();
+
+  const [excel] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Excel", exact: true }).click()]);
+  expect(excel.suggestedFilename()).toMatch(/^terratech-buyers-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const response = await page.request.get(`/admin/buyers/export?q=${encodeURIComponent(name)}&format=xlsx`);
+  expect(response.headers()["content-type"]).toContain("spreadsheetml");
+  const bytes = await response.body();
+  expect(bytes.subarray(0, 2).toString()).toBe("PK");
+
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF", exact: true }).click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^terratech-buyers-\d{4}-\d{2}-\d{2}\.pdf$/);
+  const pdfResponse = await page.request.get(`/admin/buyers/export?q=${encodeURIComponent(name)}&format=pdf`);
+  expect((await pdfResponse.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  expect((await page.request.get("/admin/buyers/export?format=csv")).status()).toBe(400);
+});
+
+test("a visitor without a session cannot download the buyers list", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/admin/buyers/export?format=xlsx").catch(() => undefined);
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await context.close();
+});

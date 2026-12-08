@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
+import { containsPattern } from "./buyers";
+import { applyContactFilters, contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
 import { line, paragraphs } from "./schemas";
 
 // The suppliers list in the admin: the manufacturers we buy from. Plain module (no server or
@@ -65,3 +66,21 @@ export const supplierSchema = z.object({
   payment_terms: line("Payment terms", 300),
   notes: paragraphs("Notes", 5000),
 });
+
+/** The filter methods used here, each returning the same kind of query. */
+type SupplierChain = {
+  eq: (column: string, value: string) => SupplierChain;
+  neq: (column: string, value: string) => SupplierChain;
+  or: (filters: string) => SupplierChain;
+  ilike: (column: string, pattern: string) => SupplierChain;
+};
+
+/** Narrows a query on suppliers to the ones matching every filter of the list (the page is not applied). */
+export function applySupplierFilters<Q>(query: Q, filters: SupplierFilters): Q {
+  // Typed loosely, as in buyer-list-query.ts: Supabase's builder is too deep for a self-referencing generic.
+  let next = query as unknown as SupplierChain;
+  if (filters.country) next = next.eq("country", filters.country);
+  if (filters.city) next = next.eq("city", filters.city);
+  if (filters.q) next = next.ilike("name", containsPattern(filters.q));
+  return applyContactFilters(next, filters.has) as unknown as Q;
+}

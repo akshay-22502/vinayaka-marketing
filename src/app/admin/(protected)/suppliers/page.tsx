@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ExportLinks } from "@/components/admin/ExportLinks";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { buyerPlace, containsPattern, distinctCities } from "@/lib/admin/buyers";
+import { buyerPlace, distinctCities } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
-import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, applyContactFilters, contactFiltersParam, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactFiltersParam, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
+import { applySupplierFilters, parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
@@ -35,11 +36,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
   const cities = distinctCities(placeRows.filter((row) => !filters.country || row.country === filters.country));
 
   // Counted first, so a page past the end can be pulled back to the last page.
-  let countQuery = supabase.from("suppliers").select("id", { count: "exact", head: true });
-  if (filters.country) countQuery = countQuery.eq("country", filters.country);
-  if (filters.city) countQuery = countQuery.eq("city", filters.city);
-  if (filters.q) countQuery = countQuery.ilike("name", containsPattern(filters.q));
-  countQuery = applyContactFilters(countQuery, filters.has);
+  const countQuery = applySupplierFilters(supabase.from("suppliers").select("id", { count: "exact", head: true }), filters);
   const counted = await countQuery;
   if (counted.error) throw new Error(`Could not count suppliers: ${counted.error.message}`);
 
@@ -49,11 +46,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
   const { from, to } = rangeForPage(page);
 
   // By name; the id breaks ties so a supplier never moves between pages.
-  let listQuery = supabase.from("suppliers").select("id, name, country, city, location, makes").order("name").order("id").range(from, to);
-  if (filters.country) listQuery = listQuery.eq("country", filters.country);
-  if (filters.city) listQuery = listQuery.eq("city", filters.city);
-  if (filters.q) listQuery = listQuery.ilike("name", containsPattern(filters.q));
-  listQuery = applyContactFilters(listQuery, filters.has);
+  const listQuery = applySupplierFilters(supabase.from("suppliers").select("id, name, country, city, location, makes").order("name").order("id").range(from, to), filters);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load suppliers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as SupplierListRow[];
@@ -170,6 +163,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
           <p className="mt-6 text-sm text-slate-600">
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "supplier" : "suppliers"}
           </p>
+          <ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />
           <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Suppliers, by name</caption>
