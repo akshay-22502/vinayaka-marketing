@@ -26,6 +26,7 @@ export const QUOTATION_CURRENCY_NAMES: Record<QuotationCurrency, string> = {
 
 /** Ready-made payment terms offered while typing (any other text can be typed too). */
 export const PAYMENT_TERM_SUGGESTIONS = [
+  "100% advance at the time of order",
   "100% advance before dispatch",
   "50% advance, 50% before dispatch",
   "30% advance, 70% before dispatch",
