@@ -109,11 +109,11 @@ export default async function InboxPage({ searchParams }: Props) {
           {INBOX_UNREACHABLE_MESSAGE}
         </p>
       ) : result.missing ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           The mailbox has no {FOLDER_LABELS[folder]} folder.
         </p>
       ) : result.messages.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {search ? "No emails match." : `No emails in ${FOLDER_LABELS[folder]}.`}
         </p>
       ) : (

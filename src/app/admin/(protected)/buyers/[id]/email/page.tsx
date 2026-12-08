@@ -82,11 +82,11 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
       ) : null}
 
       {!to ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           Nobody at this buyer has a valid email address. Add one to the company or to a person on the buyer&apos;s page first.
         </p>
       ) : buyer.email_opt_out ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           This buyer unsubscribed from our emails, so you can&apos;t send them a template.
         </p>
       ) : (

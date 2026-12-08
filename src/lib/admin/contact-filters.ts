@@ -85,3 +85,10 @@ export function applyContactFilters<Q extends FilterableQuery<Q>>(query: Q, filt
   }
   return next;
 }
+
+/** What the Contact filter button says: "Any", the one filter that is on, or "Has email +1". */
+export function contactSummary(filters: readonly ContactFilter[]): string {
+  if (filters.length === 0) return "Any";
+  const first = CONTACT_FILTER_LABELS[filters[0]];
+  return filters.length === 1 ? first : `${first} +${filters.length - 1}`;
+}

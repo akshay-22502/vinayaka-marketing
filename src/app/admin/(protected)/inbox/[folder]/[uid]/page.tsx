@@ -179,7 +179,7 @@ export default async function InboxMessagePage({ params }: Props) {
 
       <section aria-label="Email" className="mt-6">
         {message.tooLarge ? (
-          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+          <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
             This email is too large to open here. Open it in Hostinger webmail.
           </p>
         ) : body ? (

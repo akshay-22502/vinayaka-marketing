@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "../../scripts/lib/e2e-users";
 import { signInWithCookie } from "../support/admin-session";
+import { openFilter } from "../support/filters";
 import { expectNoHorizontalScroll, service, withTimeout } from "../support/admin-e2e";
 
 // Email campaigns (/admin/campaigns), as the signed-in admin: create a campaign for India buyers,
@@ -147,7 +148,7 @@ test("the suppliers list filters by country and city", async ({ page }) => {
   expect(inserted.error).toBeNull();
 
   await page.goto(`/admin/suppliers?q=${encodeURIComponent(RUN)}`);
-  await page.getByRole("group", { name: "Filter by country" }).getByRole("link", { name: "China" }).click();
+  await (await openFilter(page, "Country")).getByRole("link", { name: "China" }).click();
   await expect(page.getByRole("link", { name: company("taian") })).toBeVisible();
   await expect(page.getByRole("link", { name: company("ahmedabad") })).toHaveCount(0);
 

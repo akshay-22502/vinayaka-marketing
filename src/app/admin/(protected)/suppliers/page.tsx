@@ -1,10 +1,13 @@
+import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SearchIcon } from "@/components/admin/BuyerListControls";
+import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ExportLinks } from "@/components/admin/ExportLinks";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { buyerPlace, distinctCities } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
-import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactFiltersParam, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactFiltersParam, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { applySupplierFilters, parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
 
@@ -16,13 +19,9 @@ type SupplierListRow = { id: string; name: string; country: string; city: string
 
 // Same look as the admin form fields (Field.tsx is a client module, so its class is not imported here).
 const searchInput =
-  "mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm";
+  "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
-const pillActive = "border-navy bg-navy text-white";
-
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 export default async function SuppliersPage({ searchParams }: Props) {
   const { supabase } = await requireAdmin();
   const filters = parseSupplierFilters(await searchParams);
@@ -82,92 +81,92 @@ export default async function SuppliersPage({ searchParams }: Props) {
         }
       />
 
-      <form action="/admin/suppliers" method="get" role="search" className="mt-6 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] sm:items-end">
-        {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
-        {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
-        <div className="min-w-0">
-          <label htmlFor="supplier-search" className="text-sm font-semibold text-slate-800">
-            Search by name
-          </label>
-          <input id="supplier-search" name="q" type="search" defaultValue={filters.q} maxLength={100} className={searchInput} />
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="supplier-city" className="text-sm font-semibold text-slate-800">
-            City
-          </label>
-          <select id="supplier-city" name="city" defaultValue={filters.city} className={searchInput}>
-            <option value="">All cities</option>
-            {cities.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="submit" className="btn btn-secondary">
-          Show
-        </button>
-      </form>
-
-      <div role="group" aria-label="Filter by country" className="mt-4 flex flex-wrap items-center gap-2">
-        <span aria-hidden="true" className="w-16 text-sm font-semibold text-slate-700">
-          Country
-        </span>
-        {[{ value: "", label: "All countries" }, ...countries.map((value) => ({ value, label: value }))].map((option) => {
-          const active = filters.country === option.value;
-          return (
-            <Link
-              key={option.value || "all"}
-              href={suppliersHref({ ...filters, country: option.value, city: "", page: 1 })}
-              aria-current={active ? "true" : undefined}
-              className={`${pill} ${active ? pillActive : pillIdle}`}
-            >
-              {option.label}
-            </Link>
-          );
-        })}
-      </div>
-      <div role="group" aria-label="Filter by contact" className="mt-2 flex flex-wrap items-center gap-2">
-        <span aria-hidden="true" className="w-16 text-sm font-semibold text-slate-700">
-          Contact
-        </span>
-        {[null, ...CONTACT_FILTERS].map((filter) => {
-          const active = filter === null ? filters.has.length === 0 : filters.has.includes(filter);
-          const has = filter === null ? [] : toggleContactFilter(filters.has, filter);
-          return (
-            <Link
-              key={filter ?? "any"}
-              href={suppliersHref({ ...filters, has, page: 1 })}
-              aria-current={active ? "true" : undefined}
-              className={`${pill} ${active ? pillActive : pillIdle}`}
-            >
-              {filter === null ? "Any" : CONTACT_FILTER_LABELS[filter]}
-            </Link>
-          );
-        })}
-      </div>
-      {anyFilter ? (
-        <p className="mt-2">
-          <Link href="/admin/suppliers" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
-            Clear filters
-          </Link>
-        </p>
-      ) : null}
+      <ListToolbar
+        clearHref={anyFilter ? "/admin/suppliers" : null}
+        search={
+          <form action="/admin/suppliers" method="get" role="search" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_auto]">
+            {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
+            {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
+            <div className="relative min-w-0">
+              <label htmlFor="supplier-search" className="sr-only">
+                Search by name
+              </label>
+              <SearchIcon />
+              <input
+                id="supplier-search"
+                name="q"
+                type="search"
+                defaultValue={filters.q}
+                maxLength={100}
+                placeholder="Search by name"
+                className={`${searchInput} pr-3 pl-10`}
+              />
+            </div>
+            <div className="flex min-w-0 gap-2 sm:contents">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="supplier-city" className="sr-only">
+                  City
+                </label>
+                <select id="supplier-city" name="city" defaultValue={filters.city} className={`${searchInput} px-3`}>
+                  <option value="">All cities</option>
+                  {cities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button type="submit" className="btn btn-secondary shrink-0 rounded-lg">
+                Show
+              </button>
+            </div>
+          </form>
+        }
+        filters={
+          <>
+            <FilterMenu
+              label="Country"
+              groupLabel="Filter by country"
+              value={filters.country || "All"}
+              narrowed={filters.country !== ""}
+              options={[{ value: "", label: "All countries" }, ...countries.map((value) => ({ value, label: value }))].map((option) => ({
+                href: suppliersHref({ ...filters, country: option.value, city: "", page: 1 }),
+                label: option.label,
+                active: filters.country === option.value,
+              }))}
+            />
+            <FilterMenu
+              label="Contact"
+              groupLabel="Filter by contact"
+              multi
+              value={contactSummary(filters.has)}
+              narrowed={filters.has.length > 0}
+              options={[
+                { href: suppliersHref({ ...filters, has: [], page: 1 }), label: "Any", active: filters.has.length === 0 },
+                ...CONTACT_FILTERS.map((filter) => ({
+                  href: suppliersHref({ ...filters, has: toggleContactFilter(filters.has, filter), page: 1 }),
+                  label: CONTACT_FILTER_LABELS[filter],
+                  active: filters.has.includes(filter),
+                })),
+              ]}
+            />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {anyFilter ? "No suppliers match these filters." : "There are no suppliers yet. Add the first one."}
         </p>
       ) : (
         <>
-          <p className="mt-6 text-sm text-slate-600">
+          <ListSummary actions={<ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />}>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "supplier" : "suppliers"}
-          </p>
-          <ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />
-          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+          </ListSummary>
+          <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Suppliers, by name</caption>
-              <thead className="bg-slate-100">
+              <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th scope="col" className={headCell}>
                     Supplier

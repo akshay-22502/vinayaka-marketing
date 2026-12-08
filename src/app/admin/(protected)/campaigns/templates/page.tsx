@@ -32,7 +32,7 @@ export default async function TemplatesPage() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">There are no templates yet. Add the first one.</p>
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">There are no templates yet. Add the first one.</p>
       ) : (
         <ul className="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {rows.map((row) => (
