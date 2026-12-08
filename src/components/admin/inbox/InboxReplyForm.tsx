@@ -13,13 +13,15 @@ type Props = {
   subject: string;
   /** Quotations that can be attached as PDF. */
   quotations?: QuotationOption[];
+  /** Attached from the start, e.g. the quotation whose "Reply to an email" led here. */
+  initialAttachments?: EmailAttachmentRef[];
   action: (folder: string, uid: number, body: string, attachments: EmailAttachmentRef[]) => Promise<ActionResult>;
 };
 
 /** The reply box under an email. Sends from info@ with the original quoted below. */
-export function InboxReplyForm({ folder, uid, to, subject, quotations = [], action }: Props) {
+export function InboxReplyForm({ folder, uid, to, subject, quotations = [], initialAttachments = [], action }: Props) {
   const [body, setBody] = useState("");
-  const [attachments, setAttachments] = useState<EmailAttachmentRef[]>([]);
+  const [attachments, setAttachments] = useState<EmailAttachmentRef[]>(initialAttachments);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);

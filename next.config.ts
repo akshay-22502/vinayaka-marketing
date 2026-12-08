@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/admin/quotations/[id]/pdf": PDF_FONTS,
     "/admin/buyers/[id]/email": PDF_FONTS,
+    "/admin/quotations/[id]/email": PDF_FONTS,
     "/admin/inbox/[folder]/[uid]": PDF_FONTS,
   },
   async headers() {

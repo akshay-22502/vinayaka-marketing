@@ -163,3 +163,36 @@ test("ports are listed by use, and a new port can be added, edited and deleted",
   await item.getByRole("button", { name: /Yes, delete/ }).click();
   await expect(page.getByText(`${PORT}, Uganda`)).toHaveCount(0);
 });
+
+test("a quotation is sent by email to any address, with its PDF attached", async ({ page }) => {
+  const db = service();
+  const buyer = await db.from("wholesale_buyers").select("id").eq("company", BUYER).single();
+  const quote = await db
+    .from("sales_quotations")
+    .insert({ company: `E2E Mail ${RUN}`, buyer_id: buyer.data!.id, contact_person: "R. Patel", email: `buyer-${RUN}@example.test`, payment_terms: "100% advance" })
+    .select("id, quote_number")
+    .single();
+  expect(quote.error).toBeNull();
+  await db.from("sales_quotation_items").insert({ quotation_id: quote.data!.id, product_name: "PP biaxial geogrid", quantity_sqm: 5000, price_per_sqm: 40 });
+
+  await page.goto(`/admin/quotations/${quote.data!.id}`);
+  await expect(page.getByRole("link", { name: "Reply to an email" })).toHaveAttribute("href", `/admin/inbox?attach=${quote.data!.id}`);
+  await page.getByRole("link", { name: "Send by email" }).click();
+  await expect(page.getByLabel("To", { exact: true })).toHaveValue(`buyer-${RUN}@example.test`);
+  await expect(page.getByLabel("Message")).toHaveValue(/Dear R\. Patel,/);
+  await expect(page.getByRole("list", { name: "Attached" })).toContainText(quote.data!.quote_number);
+  await expectNoHorizontalScroll(page);
+
+  await page.getByLabel("To", { exact: true }).fill(`someone-${RUN}@example.test`);
+  await page.getByLabel("Copy to (optional)").fill("not an address");
+  await page.getByRole("button", { name: "Send email" }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByText("One of these is not a valid email address.")).toBeVisible();
+
+  await page.getByLabel("Copy to (optional)").fill("");
+  await page.getByRole("button", { name: "Send email" }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent with the quotation attached" })).toBeVisible();
+  const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", buyer.data!.id);
+  expect(notes.data?.[0]?.body).toContain(`Emailed quotation ${quote.data!.quote_number} to someone-${RUN}@example.test`);
+});
