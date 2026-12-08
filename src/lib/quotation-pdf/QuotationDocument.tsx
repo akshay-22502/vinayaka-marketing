@@ -293,8 +293,8 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
           render={({ pageNumber, totalPages }) => `${t(quote.quote_number)}  |  Page ${pageNumber} of ${totalPages}`}
         />
         <View style={styles.band}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF image, not an HTML img */}
           <View style={styles.brand}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF image, not an HTML img */}
             <Image src={EMBLEM_PNG} style={{ height: 46, width: 46 * EMBLEM_ASPECT }} />
             <Text style={styles.brandName}>{t(company.name)}</Text>
           </View>
