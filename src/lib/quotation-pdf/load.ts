@@ -110,7 +110,7 @@ export async function loadQuotationPdfData(supabase: SupabaseClient, id: string)
     items,
     products,
     company: {
-      name: "TerraTechBharat",
+      name: "TERRA TECH BHARAT INFRA PVT LTD",
       address: settings?.india_address ?? "",
       indiaPhone: settings?.india_phone ?? "",
       uaePhone: settings?.uae_phone ?? "",
