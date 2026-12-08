@@ -264,3 +264,89 @@ a:hover > .xs-hl,
 a:focus-visible > .xs-hl {
   opacity: 1;
 }
+
+/* ------------------------------------------------------------------------------------------------
+   Admin panel. A cool grey workspace with white surfaces; navy for what is chosen, the brand
+   orange only for the one thing that is "you are here" (the nav marker) and the main button.
+   ------------------------------------------------------------------------------------------------ */
+@layer components {
+  .admin-shell {
+    background: #f4f6f9;
+    --admin-rule: #dde3ec;
+  }
+
+  /* Page titles use the site's display face, so the panel reads as the same company. */
+  .admin-title {
+    font-family: var(--font-site);
+    @apply text-2xl leading-tight font-extrabold tracking-[-0.02em] text-navy sm:text-[1.875rem];
+  }
+
+  /* The block of search + filters sits on a white surface with a hairline. */
+  .list-toolbar {
+    @apply mt-5 rounded-xl border border-[var(--admin-rule)] bg-white p-3 sm:p-4;
+  }
+
+  /* A filter button: "Country: India". Narrowed filters turn navy so you can see at a glance
+     what is cutting the list down. */
+  .filter-chip {
+    @apply inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-slate-900 transition-colors hover:border-slate-400 hover:bg-slate-50;
+  }
+  .filter-chip[aria-expanded="true"] {
+    @apply border-navy ring-2 ring-navy/15;
+  }
+  .filter-chip-on {
+    @apply border-navy bg-navy text-white hover:border-navy-deep hover:bg-navy-deep;
+  }
+
+  /* The choices: a dropdown from sm up, a bottom sheet on a phone. */
+  .filter-panel {
+    @apply fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(15,23,42,0.18)];
+  }
+  @media (min-width: 40rem) {
+    .filter-panel {
+      @apply absolute inset-x-auto bottom-auto left-0 top-full mt-1.5 w-max max-w-[22rem] min-w-[15rem] rounded-xl border border-slate-200 pb-0 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)];
+    }
+  }
+  .filter-option {
+    @apply flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-2 text-[15px] text-slate-800 hover:bg-slate-100;
+  }
+  .filter-option[aria-current="true"] {
+    @apply bg-navy/[0.07] font-semibold text-navy;
+  }
+  .filter-check {
+    @apply invisible text-navy;
+  }
+  .filter-option[aria-current="true"] .filter-check {
+    @apply visible;
+  }
+
+  /* Two to four choices side by side, like a switch. */
+  .segmented {
+    @apply inline-flex shrink-0 rounded-full border border-slate-300 bg-slate-100 p-0.5;
+  }
+  .segmented > a {
+    @apply inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-slate-700 hover:text-slate-950;
+  }
+  .segmented > a[aria-current="true"] {
+    @apply bg-white text-navy shadow-sm ring-1 ring-slate-300;
+  }
+
+  /* Compact secondary buttons for toolbars (downloads). */
+  .btn-sm {
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-navy hover:border-navy hover:bg-slate-50;
+  }
+
+  /* Tables in the admin: white surface, quiet header, row hover. */
+  .admin-table-wrap {
+    @apply mt-2 overflow-x-auto rounded-xl border border-[var(--admin-rule)] bg-white;
+  }
+}
+
+@layer components {
+  /* The page's main button sits beside the title: a little smaller on a phone. */
+  @media (max-width: 39.99rem) {
+    .page-action .btn {
+      @apply min-h-10 px-3.5 py-2 text-[15px];
+    }
+  }
+}

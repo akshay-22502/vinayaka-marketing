@@ -3,6 +3,8 @@ import Link from "next/link";
 import { BuyerListControls } from "@/components/admin/BuyerListControls";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { ExportLinks } from "@/components/admin/ExportLinks";
+import { FilterMenu } from "@/components/admin/FilterMenu";
+import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { PageHeader } from "@/components/admin/PageHeader";
 import {
   BUYER_COUNTRIES,
@@ -16,7 +18,7 @@ import {
   type BuyerCountry,
   type BuyerPriority,
 } from "@/lib/admin/buyers";
-import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
@@ -41,28 +43,13 @@ type BuyerListRow = {
 
 const LIST_COLUMNS = "id, company, country, buyer_type, location, city, state, priority, status";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
-const pillActive = "border-navy bg-navy text-white";
-
-function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={`Filter by ${label.toLowerCase()}`} className="flex flex-wrap items-center gap-2">
-      <span aria-hidden="true" className="w-16 text-sm font-semibold text-slate-700">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-function FilterLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link href={href} aria-current={active ? "true" : undefined} className={`${pill} ${active ? pillActive : pillIdle}`}>
-      {children}
-    </Link>
-  );
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+/** What the Emails filter button says: "All", "No campaign yet", or the campaign's name. */
+function campaignSummary(campaign: string, options: readonly { id: string; name: string }[]): string {
+  if (campaign === "") return "All";
+  if (campaign === "none") return "No campaign yet";
+  if (campaign === "any") return "Got a campaign";
+  return options.find((option) => option.id === campaign)?.name ?? "One campaign";
 }
 
 export default async function BuyersPage({ searchParams }: Props) {
@@ -138,89 +125,98 @@ export default async function BuyersPage({ searchParams }: Props) {
         }
       />
 
-      <BuyerListControls filters={filters} cities={cities} />
-
-      <div className="mt-4 space-y-2">
-        <FilterGroup label="Country">
-          <FilterLink href={buyersHref({ ...filters, country: null, city: "", page: 1 })} active={filters.country === null}>
-            All countries
-          </FilterLink>
-          {BUYER_COUNTRIES.map((country) => (
-            <FilterLink key={country} href={buyersHref({ ...filters, country, city: "", page: 1 })} active={filters.country === country}>
-              {countryName(country)}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Contact">
-          <FilterLink href={buyersHref({ ...filters, has: [], page: 1 })} active={filters.has.length === 0}>
-            Any
-          </FilterLink>
-          {CONTACT_FILTERS.map((filter) => (
-            <FilterLink key={filter} href={buyersHref({ ...filters, has: toggleContactFilter(filters.has, filter), page: 1 })} active={filters.has.includes(filter)}>
-              {CONTACT_FILTER_LABELS[filter]}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Status">
-          <FilterLink href={buyersHref({ ...filters, status: null, page: 1 })} active={filters.status === null}>
-            All statuses
-          </FilterLink>
-          {BUYER_STATUSES.map((status) => (
-            <FilterLink key={status} href={buyersHref({ ...filters, status, page: 1 })} active={filters.status === status}>
-              {BUYER_STATUS_LABELS[status]}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Emails">
-          <FilterLink href={buyersHref({ ...filters, campaign: "", page: 1 })} active={filters.campaign === ""}>
-            All buyers
-          </FilterLink>
-          <FilterLink href={buyersHref({ ...filters, campaign: "none", page: 1 })} active={filters.campaign === "none"}>
-            No campaign yet
-          </FilterLink>
-          <FilterLink href={buyersHref({ ...filters, campaign: "any", page: 1 })} active={filters.campaign === "any"}>
-            Got a campaign
-          </FilterLink>
-          {campaignOptions.map((campaign) => (
-            <FilterLink key={campaign.id} href={buyersHref({ ...filters, campaign: campaign.id, page: 1 })} active={filters.campaign === campaign.id}>
-              Got {campaign.name}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Calls">
-          <FilterLink href={buyersHref({ ...filters, called: "", page: 1 })} active={filters.called === ""}>
-            All buyers
-          </FilterLink>
-          <FilterLink href={buyersHref({ ...filters, called: "yes", page: 1 })} active={filters.called === "yes"}>
-            Called
-          </FilterLink>
-          <FilterLink href={buyersHref({ ...filters, called: "no", page: 1 })} active={filters.called === "no"}>
-            Not called yet
-          </FilterLink>
-        </FilterGroup>
-        {anyFilter ? (
-          <p>
-            <Link href="/admin/buyers" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
-              Clear filters
-            </Link>
-          </p>
-        ) : null}
-      </div>
+      <ListToolbar
+        search={<BuyerListControls filters={filters} cities={cities} />}
+        clearHref={anyFilter ? "/admin/buyers" : null}
+        filters={
+          <>
+            <FilterMenu
+              label="Country"
+              groupLabel="Filter by country"
+              value={filters.country ? countryName(filters.country) : "All"}
+              narrowed={filters.country !== null}
+              options={[
+                { href: buyersHref({ ...filters, country: null, city: "", page: 1 }), label: "All countries", active: filters.country === null },
+                ...BUYER_COUNTRIES.map((country) => ({
+                  href: buyersHref({ ...filters, country, city: "", page: 1 }),
+                  label: countryName(country),
+                  active: filters.country === country,
+                })),
+              ]}
+            />
+            <FilterMenu
+              label="Status"
+              groupLabel="Filter by status"
+              value={filters.status ? BUYER_STATUS_LABELS[filters.status] : "All"}
+              narrowed={filters.status !== null}
+              options={[
+                { href: buyersHref({ ...filters, status: null, page: 1 }), label: "All statuses", active: filters.status === null },
+                ...BUYER_STATUSES.map((status) => ({
+                  href: buyersHref({ ...filters, status, page: 1 }),
+                  label: BUYER_STATUS_LABELS[status],
+                  active: filters.status === status,
+                })),
+              ]}
+            />
+            <FilterMenu
+              label="Contact"
+              groupLabel="Filter by contact"
+              multi
+              value={contactSummary(filters.has)}
+              narrowed={filters.has.length > 0}
+              options={[
+                { href: buyersHref({ ...filters, has: [], page: 1 }), label: "Any", active: filters.has.length === 0 },
+                ...CONTACT_FILTERS.map((filter) => ({
+                  href: buyersHref({ ...filters, has: toggleContactFilter(filters.has, filter), page: 1 }),
+                  label: CONTACT_FILTER_LABELS[filter],
+                  active: filters.has.includes(filter),
+                })),
+              ]}
+            />
+            <FilterMenu
+              label="Emails"
+              groupLabel="Filter by emails"
+              value={campaignSummary(filters.campaign, campaignOptions)}
+              narrowed={filters.campaign !== ""}
+              options={[
+                { href: buyersHref({ ...filters, campaign: "", page: 1 }), label: "All buyers", active: filters.campaign === "" },
+                { href: buyersHref({ ...filters, campaign: "none", page: 1 }), label: "No campaign yet", active: filters.campaign === "none" },
+                { href: buyersHref({ ...filters, campaign: "any", page: 1 }), label: "Got a campaign", active: filters.campaign === "any" },
+                ...campaignOptions.map((campaign) => ({
+                  href: buyersHref({ ...filters, campaign: campaign.id, page: 1 }),
+                  label: `Got ${campaign.name}`,
+                  active: filters.campaign === campaign.id,
+                })),
+              ]}
+            />
+            <FilterMenu
+              label="Calls"
+              groupLabel="Filter by calls"
+              value={filters.called === "yes" ? "Called" : filters.called === "no" ? "Not called yet" : "All"}
+              narrowed={filters.called !== ""}
+              options={[
+                { href: buyersHref({ ...filters, called: "", page: 1 }), label: "All buyers", active: filters.called === "" },
+                { href: buyersHref({ ...filters, called: "yes", page: 1 }), label: "Called", active: filters.called === "yes" },
+                { href: buyersHref({ ...filters, called: "no", page: 1 }), label: "Not called yet", active: filters.called === "no" },
+              ]}
+            />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {anyFilter ? "No buyers match these filters." : "There are no buyers yet. Add the first one."}
         </p>
       ) : (
         <>
-          <p className="mt-6 text-sm text-slate-600">
+          <ListSummary actions={<ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />}>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "buyer" : "buyers"}
-          </p>
-          <ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />
-          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+          </ListSummary>
+          <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Wholesale buyers, by company name</caption>
-              <thead className="bg-slate-100">
+              <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th scope="col" className={headCell}>
                     Company

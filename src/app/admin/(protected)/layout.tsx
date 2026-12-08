@@ -12,14 +12,14 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   await requireAdmin();
 
   return (
-    <div className="min-h-screen bg-white lg:flex">
+    <div className="admin-shell min-h-screen lg:flex">
       <a href="#admin-main" className="skip-link">
         Skip to main content
       </a>
       <IdleSignOut />
       <AdminNav />
-      <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10">
-        <div className="mx-auto w-full max-w-5xl">{children}</div>
+      <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-5 pb-10 focus:outline-none sm:px-6 lg:px-10 lg:pt-9">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>
   );

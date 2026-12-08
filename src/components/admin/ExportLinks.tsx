@@ -13,16 +13,26 @@ type Props = {
 
 export function ExportLinks({ listHref, total, noun }: Props) {
   return (
-    <div role="group" aria-label={`Download this list of ${noun}`} className="mt-4 flex flex-wrap items-center gap-2">
-      <span className="text-sm font-semibold text-slate-700">
+    <div role="group" aria-label={`Download this list of ${noun}`} className="flex flex-wrap items-center gap-2">
+      <span className="hidden text-sm text-slate-600 sm:inline">
         Download {total === 1 ? `1 ${noun.replace(/s$/, "")}` : `all ${total} ${noun}`}:
       </span>
-      <a href={exportHref(listHref, "xlsx")} download className="btn btn-secondary">
+      <a href={exportHref(listHref, "xlsx")} download className="btn-sm">
+        <FileIcon />
         Excel
       </a>
-      <a href={exportHref(listHref, "pdf")} download className="btn btn-secondary">
+      <a href={exportHref(listHref, "pdf")} download className="btn-sm">
+        <FileIcon />
         PDF
       </a>
     </div>
+  );
+}
+
+function FileIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4">
+      <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14v2h12v-2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

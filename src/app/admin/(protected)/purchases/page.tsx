@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterMenu } from "@/components/admin/FilterMenu";
+import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
 import { PURCHASE_LIST_COLUMNS, withSums, type PurchaseListRow } from "@/lib/admin/purchase-list";
@@ -17,29 +19,6 @@ import { countryName } from "@/lib/format";
 export const metadata: Metadata = { title: "Purchases" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
-const pillActive = "border-navy bg-navy text-white";
-
-function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={`Filter by ${label.toLowerCase()}`} className="flex flex-wrap items-center gap-2">
-      <span aria-hidden="true" className="w-16 text-sm font-semibold text-slate-700">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-function FilterLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link href={href} aria-current={active ? "true" : undefined} className={`${pill} ${active ? pillActive : pillIdle}`}>
-      {children}
-    </Link>
-  );
-}
 
 export default async function PurchasesPage({ searchParams }: Props) {
   const { supabase } = await requireAdmin();
@@ -93,60 +72,61 @@ export default async function PurchasesPage({ searchParams }: Props) {
         }
       />
 
-      <div className="mt-6 space-y-2">
-        {supplierName ? (
-          <p className="text-sm text-slate-700">
-            Supplier: <span className="font-semibold">{supplierName}</span>{" "}
-            <Link
-              href={purchasesHref({ ...filters, supplier: null, page: 1 })}
-              className="inline-flex min-h-11 items-center font-semibold text-navy underline underline-offset-4"
-            >
-              Show all suppliers
-            </Link>
-          </p>
-        ) : null}
-        <FilterGroup label="Into">
-          <FilterLink href={purchasesHref({ ...filters, destination: null, page: 1 })} active={filters.destination === null}>
-            All countries
-          </FilterLink>
-          {PURCHASE_DESTINATIONS.map((destination) => (
-            <FilterLink
-              key={destination}
-              href={purchasesHref({ ...filters, destination, page: 1 })}
-              active={filters.destination === destination}
-            >
-              {countryName(destination)}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Status">
-          <FilterLink href={purchasesHref({ ...filters, status: null, page: 1 })} active={filters.status === null}>
-            All statuses
-          </FilterLink>
-          {PURCHASE_STATUSES.map((status) => (
-            <FilterLink key={status} href={purchasesHref({ ...filters, status, page: 1 })} active={filters.status === status}>
-              {PURCHASE_STATUS_LABELS[status]}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        {anyFilter ? (
-          <p>
-            <Link href="/admin/purchases" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
-              Clear filters
-            </Link>
-          </p>
-        ) : null}
-      </div>
+      <ListToolbar
+        clearHref={anyFilter ? "/admin/purchases" : null}
+        filters={
+          <>
+            {supplierName ? (
+              <Link href={purchasesHref({ ...filters, supplier: null, page: 1 })} className="filter-chip filter-chip-on">
+                <span className="text-white/75">Supplier:</span>
+                <span className="max-w-[14rem] truncate">{supplierName}</span>
+                <span className="sr-only">(Show all suppliers)</span>
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l8 8M14 6l-8 8" />
+                </svg>
+              </Link>
+            ) : null}
+            <FilterMenu
+              label="Into"
+              groupLabel="Filter by destination"
+              value={filters.destination ? countryName(filters.destination) : "All"}
+              narrowed={filters.destination !== null}
+              options={[
+                { href: purchasesHref({ ...filters, destination: null, page: 1 }), label: "All countries", active: filters.destination === null },
+                ...PURCHASE_DESTINATIONS.map((destination) => ({
+                  href: purchasesHref({ ...filters, destination, page: 1 }),
+                  label: countryName(destination),
+                  active: filters.destination === destination,
+                })),
+              ]}
+            />
+            <FilterMenu
+              label="Status"
+              groupLabel="Filter by status"
+              value={filters.status ? PURCHASE_STATUS_LABELS[filters.status] : "All"}
+              narrowed={filters.status !== null}
+              options={[
+                { href: purchasesHref({ ...filters, status: null, page: 1 }), label: "All statuses", active: filters.status === null },
+                ...PURCHASE_STATUSES.map((status) => ({
+                  href: purchasesHref({ ...filters, status, page: 1 }),
+                  label: PURCHASE_STATUS_LABELS[status],
+                  active: filters.status === status,
+                })),
+              ]}
+            />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {anyFilter ? "No purchases match these filters." : "There are no purchases yet. Add a supplier first, then the first purchase."}
         </p>
       ) : (
         <>
-          <p className="mt-6 text-sm text-slate-600">
+          <ListSummary>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "purchase" : "purchases"}
-          </p>
+          </ListSummary>
           <PurchaseTable rows={rows} caption="Purchases, newest order first" />
         </>
       )}

@@ -1,3 +1,4 @@
+import { ListSummary, ListToolbar, Segmented } from "@/components/admin/ListToolbar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmailNotSentBadge, QuoteStatusBadge } from "@/components/admin/QuoteBadges";
@@ -37,30 +38,7 @@ type QuoteListRow = {
 const LIST_COLUMNS = "id, name, company, country, products, categories, status, email_sent, source, created_at";
 
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
-const pillActive = "border-navy bg-navy text-white";
-
-function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={`Filter by ${label.toLowerCase()}`} className="flex flex-wrap items-center gap-2">
-      <span aria-hidden="true" className="w-16 text-sm font-semibold text-slate-700">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-function FilterLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link href={href} aria-current={active ? "true" : undefined} className={`${pill} ${active ? pillActive : pillIdle}`}>
-      {children}
-    </Link>
-  );
-}
-
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 /** Names for the category and product slugs on this page's requests. A failed lookup only means slugs are shown instead. */
 async function productNames(
   supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
@@ -118,51 +96,51 @@ export default async function QuotesPage({ searchParams }: Props) {
     <>
       <PageHeader title="Quote requests" intro="Requests sent through the quote form on the website, newest first." />
 
-      <div className="mt-6 space-y-2">
-        <FilterGroup label="Status">
-          <FilterLink href={quotesHref({ country: filters.country })} active={filters.status === null}>
-            All statuses
-          </FilterLink>
-          {QUOTE_STATUSES.map((status) => (
-            <FilterLink key={status} href={quotesHref({ status, country: filters.country })} active={filters.status === status}>
-              {QUOTE_STATUS_LABELS[status]}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Country">
-          <FilterLink href={quotesHref({ status: filters.status })} active={filters.country === null}>
-            All countries
-          </FilterLink>
-          {QUOTE_COUNTRIES.map((country) => (
-            <FilterLink key={country} href={quotesHref({ status: filters.status, country })} active={filters.country === country}>
-              {countryName(country)}
-            </FilterLink>
-          ))}
-        </FilterGroup>
-        {filtered ? (
-          <p>
-            <Link href="/admin/quotes" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
-              Clear filters
-            </Link>
-          </p>
-        ) : null}
-      </div>
+      <ListToolbar
+        clearHref={filtered ? "/admin/quotes" : null}
+        filters={
+          <>
+            <Segmented
+              label="Filter by status"
+              options={[
+                { href: quotesHref({ country: filters.country }), label: "All statuses", active: filters.status === null },
+                ...QUOTE_STATUSES.map((status) => ({
+                  href: quotesHref({ status, country: filters.country }),
+                  label: QUOTE_STATUS_LABELS[status],
+                  active: filters.status === status,
+                })),
+              ]}
+            />
+            <Segmented
+              label="Filter by country"
+              options={[
+                { href: quotesHref({ status: filters.status }), label: "All countries", active: filters.country === null },
+                ...QUOTE_COUNTRIES.map((country) => ({
+                  href: quotesHref({ status: filters.status, country }),
+                  label: countryName(country),
+                  active: filters.country === country,
+                })),
+              ]}
+            />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {filtered
             ? "No quote requests match these filters."
             : "There are no quote requests yet. They appear here when someone sends the quote form."}
         </p>
       ) : (
         <>
-          <p className="mt-6 text-sm text-slate-600">
+          <ListSummary>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "request" : "requests"}
-          </p>
-          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+          </ListSummary>
+          <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Quote requests, newest first</caption>
-              <thead className="bg-slate-100">
+              <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th scope="col" className={headCell}>
                     Name

@@ -73,7 +73,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
       ) : null}
 
       {audience.ready.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           No {noun(2)} to send to: every match has had this campaign, had another email from us in the last 24 hours,
           unsubscribed or has no email address.
         </p>

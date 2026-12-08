@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyContactFilters, contactFiltersParam, parseContactFilters, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { applyContactFilters, contactFiltersParam, contactSummary, parseContactFilters, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { buyersHref, parseBuyerFilters } from "@/lib/admin/buyers";
 import { parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
 
@@ -97,5 +97,13 @@ describe("the lists' addresses", () => {
     expect(filters.has).toEqual(["email"]);
     expect(suppliersHref(filters)).toBe("/admin/suppliers?has=email");
     expect(contactFiltersParam(["phone", "email"])).toBe("email,phone");
+  });
+});
+
+describe("contactSummary", () => {
+  it("says Any, the one filter, or the first filter and how many more", () => {
+    expect(contactSummary([])).toBe("Any");
+    expect(contactSummary(["email"])).toBe("Has email");
+    expect(contactSummary(["email", "phone", "website"])).toBe("Has email +2");
   });
 });

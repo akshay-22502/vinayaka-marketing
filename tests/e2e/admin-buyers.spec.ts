@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "../../scripts/lib/e2e-users";
 import { BASE_URL, signInWithCookie } from "../support/admin-session";
+import { openFilter } from "../support/filters";
 import { expectNoHorizontalScroll, rowLink, rowOf, saveForm, service, withTimeout } from "../support/admin-e2e";
 
 // The wholesale buyers list (/admin/buyers), as the signed-in admin (admin@e2e.test): create a buyer,
@@ -185,7 +186,7 @@ test("the list searches as you type and filters by a city of the chosen country"
   await expect(rowOf(page, jaipur)).toContainText(`Jaipur ${RUN}, Rajasthan, India`);
 
   // Picking another country clears the city.
-  await page.getByRole("main").getByRole("link", { name: "UAE", exact: true }).click();
+  await (await openFilter(page, "Country")).getByRole("link", { name: "UAE", exact: true }).click();
   await expect(page).toHaveURL(/country=AE$/);
   await expect(page.getByLabel("City")).toHaveValue("");
   await expect(rowOf(page, dubai)).toContainText(`Deira, Dubai ${RUN}, Dubai`);
@@ -222,12 +223,12 @@ test("the list shows which campaigns a buyer was sent and filters by them", asyn
     await expect(rowOf(page, got)).toContainText(`Emailed: ${campaignName}`);
     await expect(rowOf(page, never)).not.toContainText("Emailed:");
 
-    await page.getByRole("link", { name: `Got ${campaignName}` }).click();
+    await (await openFilter(page, "Emails")).getByRole("link", { name: `Got ${campaignName}` }).click();
     await expect(page).toHaveURL(new RegExp(`campaign=${campaign.data!.id}`));
     await expect(rowLink(page, got)).toBeVisible();
     await expect(rowLink(page, never)).toHaveCount(0);
 
-    await page.getByRole("link", { name: "No campaign yet" }).click();
+    await (await openFilter(page, "Emails")).getByRole("link", { name: "No campaign yet" }).click();
     await expect(rowLink(page, never)).toBeVisible();
     await expect(rowLink(page, got)).toHaveCount(0);
     await expectNoHorizontalScroll(page);
@@ -259,23 +260,22 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E contact")}`);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
 
-  const contact = page.getByRole("group", { name: "Filter by contact" });
-  await contact.getByRole("link", { name: "Has email or phone" }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email or phone" }).click();
   await expect(page).toHaveURL(/has=contact$/);
   await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
   await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
   await expect(page.getByRole("link", { name: without })).toHaveCount(0);
 
   // A second pill narrows further: email or phone, and a phone.
-  await contact.getByRole("link", { name: "Has phone" }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has phone" }).click();
   await expect(page).toHaveURL(/has=contact%2Cphone$/);
   await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
 
   // Tapping a picked pill switches it off; "No email or phone" finds the buyers to research.
-  await contact.getByRole("link", { name: "Has phone" }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has phone" }).click();
   await expect(page).toHaveURL(/has=contact$/);
-  await contact.getByRole("link", { name: "No email or phone" }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
   await expect(page).toHaveURL(/has=no-contact$/);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);

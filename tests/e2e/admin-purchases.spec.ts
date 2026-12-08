@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "../../scripts/lib/e2e-users";
 import { BASE_URL, signInWithCookie } from "../support/admin-session";
+import { openFilter } from "../support/filters";
 import { expectNoHorizontalScroll, rowLink, saveForm, service, withTimeout } from "../support/admin-e2e";
 
 // Suppliers and purchases (/admin/suppliers, /admin/purchases), as the signed-in admin
@@ -188,14 +189,13 @@ test("the Contact filter on suppliers keeps the search and lists only suppliers 
   await page.goto(`/admin/suppliers?q=${encodeURIComponent("E2E contact")}`);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
 
-  const contact = page.getByRole("group", { name: "Filter by contact" });
-  await contact.getByRole("link", { name: "Has email", exact: true }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email", exact: true }).click();
   await expect(page).toHaveURL(/has=email/);
   await expect(page).toHaveURL(/q=E2E/);
   await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
   await expect(page.getByRole("link", { name: without })).toHaveCount(0);
 
-  await contact.getByRole("link", { name: "No email", exact: true }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email", exact: true }).click();
   await expect(page).toHaveURL(/has=no-email/);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
