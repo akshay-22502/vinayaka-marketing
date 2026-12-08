@@ -414,7 +414,7 @@ describe("quotation PDF", () => {
     quote,
     items: [line("l1", PRODUCT_ID, "HDPE Geomembrane", "1.5 mm", MODEL_ID), line("l2", PRODUCT_2_ID, "Non-woven Geotextile", "", null)],
     products: [geomembrane, { ...geomembrane, id: PRODUCT_2_ID, name: "Non-woven Geotextile", grades: [], specs: [], features: [] }],
-    company: { name: "TerraTechBharat", address: "Ahmedabad", indiaPhone: "+91 1", uaePhone: "+971 2", email: "info@example.com", website: "www.example.com" },
+    company: { name: "TERRA TECH BHARAT INFRA PVT LTD", address: "Ahmedabad", indiaPhone: "+91 1", uaePhone: "+971 2", email: "info@example.com", website: "www.example.com" },
   };
 
   it("renders an A4 portrait PDF", async () => {
