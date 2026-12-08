@@ -194,7 +194,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </Link>
         {canSendTemplate ? (
           <Link href={`/admin/buyers/${buyer.id}/email`} className="btn btn-primary">
-            Send a template email
+            Send an email
           </Link>
         ) : null}
         {call ? (

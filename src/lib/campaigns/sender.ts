@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { CAMPAIGN_REPLY_TO, DEFAULT_CAMPAIGN_FROM } from "@/lib/admin/campaigns";
+import type { EmailAttachment } from "@/lib/email/attachments-server";
 import { openSmtp, smtpConfig } from "@/lib/email/smtp";
 import { env } from "@/lib/env";
 
@@ -14,6 +15,8 @@ export type CampaignEmail = {
   text: string;
   /** The buyer's one-click unsubscribe address, for the List-Unsubscribe header. */
   oneClickUnsubscribeUrl: string;
+  /** Files sent with this email (only from a buyer's page; campaigns send none). */
+  attachments?: readonly EmailAttachment[];
 };
 
 /** What happened to each email, in the order given. */
@@ -54,6 +57,7 @@ async function sendOverSmtp(emails: readonly CampaignEmail[]): Promise<SendOutco
           subject: email.subject,
           html: email.html,
           text: email.text,
+          attachments: email.attachments,
           headers: {
             "List-Unsubscribe": `<${email.oneClickUnsubscribeUrl}>, <mailto:${CAMPAIGN_REPLY_TO}?subject=Unsubscribe>`,
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -101,6 +105,11 @@ export async function sendCampaignEmails(emails: readonly CampaignEmail[]): Prom
       console.info("[mail:dev] Campaign email not sent (no RESEND_API_KEY).", JSON.stringify({ to: email.to, subject: email.subject }));
       return { ok: true, id: `dev-${index}` };
     });
+  }
+
+  // Resend's batch endpoint takes no attachments, and only the mailbox (SMTP) is used live.
+  if (emails.some((email) => email.attachments?.length)) {
+    return emails.map(() => ({ ok: false, error: "Attachments can only be sent through the info@ mailbox: add SMTP_PASSWORD on Vercel." }));
   }
 
   const resend = new Resend(apiKey);

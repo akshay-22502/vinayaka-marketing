@@ -20,6 +20,8 @@ import {
   replyReferences,
   replySubject,
 } from "@/lib/email/inbox";
+import { attachmentsNote, parseAttachments } from "@/lib/email/attachments";
+import { loadAttachments, removeUploads } from "@/lib/email/attachments-server";
 import { sendFromMailbox } from "@/lib/email/reply";
 
 // Admin > Inbox: replying, read/unread, delete, and "this buyer replied". The mailbox itself is
@@ -42,7 +44,7 @@ function refresh(): void {
  * set, so it lands in the same conversation in the other person's mail program. A reply to one of
  * our own sent emails goes to the people it was sent to. Buyers the reply goes to get a note.
  */
-export async function sendInboxReply(folderKey: unknown, uidValue: unknown, bodyValue: unknown): Promise<ActionResult> {
+export async function sendInboxReply(folderKey: unknown, uidValue: unknown, bodyValue: unknown, attachmentsValue?: unknown): Promise<ActionResult> {
   const { supabase, userId } = await requireAdmin();
   const folder = parseFolder(folderKey);
   const uid = message(uidValue);
@@ -50,6 +52,8 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
   const body = typeof bodyValue === "string" ? bodyValue.trim() : "";
   if (!body) return failure({ body: "Write your reply first." });
   if (body.length > MAX_REPLY_LENGTH) return failure({ body: `Keep the reply under ${MAX_REPLY_LENGTH.toLocaleString("en-IN")} characters.` });
+  const parsed = parseAttachments(attachmentsValue);
+  if (!parsed.ok) return failure({ attachments: parsed.error });
   if (!inboxReady()) return failure({ [FORM_ERROR]: INBOX_NOT_CONFIGURED_MESSAGE });
   if (!(await hitRateLimit(`inbox-reply:${userId}`, LIMITS.inboxRepliesPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
 
@@ -68,6 +72,8 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
   const fromLabel = original.from ? original.from.name || original.from.address : "They";
   const header = quoteHeader(fromLabel, original.date ? new Date(original.date) : null);
   const originalText = original.text || "";
+  const loaded = await loadAttachments(supabase, parsed.refs);
+  if (!loaded.ok) return failure({ attachments: loaded.error });
   try {
     await sendFromMailbox({
       to,
@@ -76,6 +82,7 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
       html: buildReplyHtml(body, header, originalText),
       inReplyTo: original.messageId ?? undefined,
       references: replyReferences(original.messageId, original.references),
+      attachments: loaded.files,
     });
   } catch (error) {
     console.error("Could not send the inbox reply", error);
@@ -89,7 +96,12 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
     if (buyers.length) {
       const noted = await supabase
         .from("wholesale_buyer_notes")
-        .insert(buyers.map((buyer) => ({ buyer_id: buyer.id, body: `Replied by email to ${to}: "${replySubject(original.subject)}".` })));
+        .insert(
+          buyers.map((buyer) => ({
+            buyer_id: buyer.id,
+            body: `Replied by email to ${to}: "${replySubject(original.subject)}".${attachmentsNote(loaded.files.map((file) => file.filename))}`,
+          })),
+        );
       if (noted.error) console.error("Could not add the reply note", noted.error);
       revalidatePath("/admin/buyers", "layout");
     }
@@ -97,6 +109,7 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
     console.error("Could not note the reply on the buyer", error);
   }
 
+  await removeUploads(supabase, parsed.refs);
   refresh();
   return { ok: true };
 }

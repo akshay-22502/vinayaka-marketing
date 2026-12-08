@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import type { EmailAttachment } from "@/lib/email/attachments-server";
 
 // Sending through a mailbox over SMTP (Hostinger's info@terratechbharat.com by default), as an
 // alternative to Resend that needs no DNS work: the mailbox's own domain records already cover it.
@@ -44,6 +45,7 @@ export type SmtpMessage = {
   text: string;
   replyTo?: string;
   headers?: Record<string, string>;
+  attachments?: readonly EmailAttachment[];
 };
 
 /** One SMTP connection reused for a run of emails; close it when done. */
@@ -70,6 +72,7 @@ export function openSmtp(config: SmtpConfig) {
         text: message.text,
         replyTo: message.replyTo,
         headers: message.headers,
+        attachments: message.attachments?.map((file) => ({ filename: file.filename, content: file.content, contentType: file.contentType })),
       });
       return info.messageId ?? "";
     },
