@@ -85,11 +85,22 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   // Edit the details.
   await rowLink(page, name).click();
   const details = page.getByRole("region", { name: "Details" });
-  await details.getByLabel("Type").fill("EPC contractor");
+  await details.getByLabel("Type", { exact: true }).selectOption({ label: "Contractor" });
+  await details.getByLabel("Description").fill("EPC contractor");
   await saveForm(page);
   await expect(details.locator('[role="status"]')).toHaveText("Saved.");
   await page.reload();
-  await expect(details.getByLabel("Type")).toHaveValue("EPC contractor");
+  await expect(details.getByLabel("Description")).toHaveValue("EPC contractor");
+  await expect(details.getByLabel("Type", { exact: true }).locator("option:checked")).toHaveText("Contractor");
+  const buyerUrl = page.url();
+
+  // The list filters by type.
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(`lifecycle ${RUN}`)}`);
+  await (await openFilter(page, "Type")).getByRole("link", { name: "Contractor", exact: true }).click();
+  await expect(rowOf(page, name)).toContainText("Contractor");
+  await (await openFilter(page, "Type")).getByRole("link", { name: "Trader", exact: true }).click();
+  await expect(rowLink(page, name)).toHaveCount(0);
+  await page.goto(buyerUrl);
 
   // Delete the first note, then the buyer.
   await notes.getByRole("button", { name: "Delete note" }).first().click();
@@ -352,4 +363,38 @@ test("a visitor without a session cannot download the buyers list", async ({ bro
   await page.goto("/admin/buyers/export?format=xlsx").catch(() => undefined);
   await expect(page).toHaveURL(/\/admin\/login/);
   await context.close();
+});
+
+test("buyer types can be added, renamed and deleted, and the buyer form offers them", async ({ page }) => {
+  const typeName = `E2E type ${RUN}`;
+  try {
+    await page.goto("/admin/buyer-types");
+    await expect(page.getByRole("heading", { level: 1, name: "Buyer types" })).toBeVisible();
+    await expect(page.getByText("Trader", { exact: true })).toBeVisible();
+    await expect(page.getByText("Contractor", { exact: true })).toBeVisible();
+
+    const add = page.getByRole("region", { name: "Add a type" });
+    await add.getByLabel("Name").fill(typeName);
+    await add.getByLabel("Order in the list").fill("90");
+    await add.getByRole("button", { name: "Add type" }).click();
+    const item = page.getByRole("listitem").filter({ hasText: typeName });
+    await expect(item).toBeVisible();
+
+    // The same name again, in capitals, is refused.
+    await add.getByLabel("Name").fill(typeName.toUpperCase());
+    await add.getByRole("button", { name: "Add type" }).click();
+    await expect(add.getByText("There is already a type with this name")).toBeVisible();
+
+    // A new buyer can pick it.
+    await page.goto("/admin/buyers/new");
+    await expect(page.getByLabel("Type", { exact: true }).locator("option", { hasText: typeName })).toHaveCount(1);
+
+    // Delete it.
+    await page.goto("/admin/buyer-types");
+    await item.getByRole("button", { name: "Delete type" }).click();
+    await item.getByRole("button", { name: "Yes, delete" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: typeName })).toHaveCount(0);
+  } finally {
+    await service().from("buyer_types").delete().ilike("name", `E2E type ${RUN}`);
+  }
 });

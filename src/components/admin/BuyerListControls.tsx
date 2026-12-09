@@ -69,6 +69,7 @@ export function BuyerListControls({ filters, cities }: Props) {
       {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
       {filters.called ? <input type="hidden" name="called" value={filters.called} /> : null}
       {filters.scam ? <input type="hidden" name="scam" value={filters.scam} /> : null}
+      {filters.type ? <input type="hidden" name="type" value={filters.type} /> : null}
       <div className="relative min-w-0">
         <label htmlFor="buyer-search" className="sr-only">
           Search by company

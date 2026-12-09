@@ -30,6 +30,7 @@ const buyer: BuyerExportRow = {
   company: "Acme Roads & Bridges",
   country: "AE",
   buyer_type: "EPC contractor",
+  buyer_types: { name: "Contractor" },
   interested_in: "Geogrid",
   location: "Deira",
   city: "Dubai",
@@ -123,6 +124,8 @@ describe("export tables", () => {
     const row = Object.fromEntries(excel.columns.map((column, index) => [column.header, excel.rows[0][index]]));
     expect(row).toMatchObject({
       Company: "Acme Roads & Bridges",
+      Type: "Contractor",
+      Description: "EPC contractor",
       Address: "Deira, Dubai, UAE",
       Country: "UAE",
       "Contact person": "Mr. Nevon Naidoo, Sales Manager",
@@ -141,10 +144,10 @@ describe("export tables", () => {
     expect(excel.columns.map((column) => column.header)).not.toContain("Phone / mobile");
   });
 
-  it("keeps the PDF to company, address and contact details", () => {
+  it("keeps the PDF to company, type, address and contact details", () => {
     const table = tableFor(buyerExportTable([buyer], new Map(), parseBuyerFilters({}), null), "pdf");
-    expect(table.columns.map((column) => column.header)).toEqual(["Company", "Address", "Contact person", "Phone / mobile", "Email", "Website"]);
-    expect(table.rows[0]).toEqual(["Acme Roads & Bridges", "Deira, Dubai, UAE", "Mr. Old Text", "+971 4 000 0000\n+971 50 000 0000", "info@acme.example", "acme.example"]);
+    expect(table.columns.map((column) => column.header)).toEqual(["Company", "Type", "Address", "Contact person", "Phone / mobile", "Email", "Website"]);
+    expect(table.rows[0]).toEqual(["Acme Roads & Bridges", "Contractor", "Deira, Dubai, UAE", "Mr. Old Text", "+971 4 000 0000\n+971 50 000 0000", "info@acme.example", "acme.example"]);
   });
 
   it("marks scam companies and adds a separate WhatsApp number", () => {
@@ -154,9 +157,9 @@ describe("export tables", () => {
     expect(row).toMatchObject({ Company: "[SCAM] Acme Roads & Bridges", WhatsApp: "+971 55 111 1111", Scam: "Yes", "Why it is a scam": "Lookalike email domain" });
     const pdf = tableFor(buyerExportTable([scam], new Map(), parseBuyerFilters({}), null), "pdf");
     expect(pdf.rows[0][0]).toBe("[SCAM] Acme Roads & Bridges");
-    expect(pdf.rows[0][3]).toBe("+971 4 000 0000\n+971 50 000 0000\nWhatsApp +971 55 111 1111");
+    expect(pdf.rows[0][4]).toBe("+971 4 000 0000\n+971 50 000 0000\nWhatsApp +971 55 111 1111");
     // A blank WhatsApp is the mobile number, which is already in the cell.
-    expect(tableFor(buyerExportTable([buyer], new Map(), parseBuyerFilters({}), null), "pdf").rows[0][3]).toBe("+971 4 000 0000\n+971 50 000 0000");
+    expect(tableFor(buyerExportTable([buyer], new Map(), parseBuyerFilters({}), null), "pdf").rows[0][4]).toBe("+971 4 000 0000\n+971 50 000 0000");
     const supplierRow = tableFor(supplierExportTable([{ ...supplier, is_scam: true, scam_reason: "Took the advance" }], new Map(), parseSupplierFilters({})), "xlsx");
     expect(supplierRow.rows[0][0]).toBe("[SCAM] Taian Maker");
     expect(supplierRow.rows[0].slice(-2)).toEqual(["Yes", "Took the advance"]);
@@ -185,6 +188,10 @@ describe("export tables", () => {
     expect(buyerFilterSummary(filters, null)).toBe('Country: India · Status: Contacted · Search: "infra" · Contact: Has email · Calls: Not called yet');
     expect(buyerFilterSummary(parseBuyerFilters({}), null)).toBe("");
     expect(buyerFilterSummary(parseBuyerFilters({ scam: "hide" }), null)).toBe("Scam: Hide scam companies");
+    expect(buyerFilterSummary(parseBuyerFilters({ type: "11111111-1111-4111-8111-111111111111" }), null, "Trader")).toBe("Type: Trader");
+    expect(buyerFilterSummary(parseBuyerFilters({ type: "none" }), null)).toBe("Type: No type set");
+    // A buyer without a type has an empty Type cell.
+    expect(tableFor(buyerExportTable([{ ...buyer, buyer_types: null }], new Map(), parseBuyerFilters({}), null), "pdf").rows[0][1]).toBe("");
   });
 });
 

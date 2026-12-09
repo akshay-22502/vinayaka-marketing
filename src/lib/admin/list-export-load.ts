@@ -63,7 +63,12 @@ export async function loadBuyerExport(supabase: SupabaseClient, filters: BuyerFi
     const campaign = await supabase.from("email_campaigns").select("name").eq("id", filters.campaign).maybeSingle();
     campaignName = (campaign.data?.name as string | undefined) ?? null;
   }
-  return buyerExportTable(rows, people, filters, campaignName);
+  let typeName: string | null = null;
+  if (filters.type && filters.type !== "none") {
+    const type = await supabase.from("buyer_types").select("name").eq("id", filters.type).maybeSingle();
+    typeName = (type.data?.name as string | undefined) ?? null;
+  }
+  return buyerExportTable(rows, people, filters, campaignName, typeName);
 }
 
 export async function loadSupplierExport(supabase: SupabaseClient, filters: SupplierFilters): Promise<ExportTable> {

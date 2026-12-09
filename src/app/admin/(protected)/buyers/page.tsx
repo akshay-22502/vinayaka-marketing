@@ -21,6 +21,7 @@ import {
   parseBuyerFilters,
   type BuyerCountry,
   type BuyerPriority,
+  type BuyerTypeRow,
   type ScamFilter,
 } from "@/lib/admin/buyers";
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
@@ -39,6 +40,7 @@ type BuyerListRow = {
   company: string;
   country: BuyerCountry;
   buyer_type: string;
+  buyer_types: { name: string } | null;
   location: string;
   city: string;
   state: string;
@@ -47,7 +49,7 @@ type BuyerListRow = {
   is_scam: boolean;
 };
 
-const LIST_COLUMNS = "id, company, country, buyer_type, location, city, state, priority, status, is_scam";
+const LIST_COLUMNS = "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 /** What the Emails filter button says: "All", "No campaign yet", or the campaign's name. */
@@ -70,6 +72,11 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (cityRows.error) console.error("Could not load the buyer cities", cityRows.error);
   const cities = distinctCities((cityRows.data ?? []) as { city: string }[]);
 
+  // The Type filter offers each type from Admin > Buyer types. A failed lookup only leaves it with "All types".
+  const typeRows = await supabase.from("buyer_types").select("id, name, sort_order").order("sort_order").order("name");
+  if (typeRows.error) console.error("Could not load the buyer types", typeRows.error);
+  const types = (typeRows.data ?? []) as BuyerTypeRow[];
+
   // The Emails filter offers each campaign that has been sent.
   const campaignOptions = await sentCampaignOptions(supabase);
 
@@ -90,7 +97,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   const listQuery = applyBuyerFilters(supabase.from("wholesale_buyers").select(LIST_COLUMNS).order("company").order("id").range(from, to), filters, filterIds);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
-  const rows = (listed.data ?? []) as BuyerListRow[];
+  const rows = (listed.data ?? []) as unknown as BuyerListRow[];
 
   // The date of each listed buyer's latest note and latest logged call. A failed lookup only leaves them empty.
   const lastNote = new Map<string, string>();
@@ -117,7 +124,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows.map((row) => row.id),
   );
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.called !== "" || filters.scam !== "";
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.called !== "" || filters.scam !== "" || filters.type !== "";
 
   return (
     <>
@@ -148,6 +155,21 @@ export default async function BuyersPage({ searchParams }: Props) {
                   label: countryName(country),
                   active: filters.country === country,
                 })),
+              ]}
+            />
+            <FilterMenu
+              label="Type"
+              groupLabel="Filter by type"
+              value={filters.type === "" ? "All" : filters.type === "none" ? "No type" : (types.find((type) => type.id === filters.type)?.name ?? "One type")}
+              narrowed={filters.type !== ""}
+              options={[
+                { href: buyersHref({ ...filters, type: "", page: 1 }), label: "All types", active: filters.type === "" },
+                ...types.map((type) => ({
+                  href: buyersHref({ ...filters, type: type.id, page: 1 }),
+                  label: type.name,
+                  active: filters.type === type.id,
+                })),
+                { href: buyersHref({ ...filters, type: "none", page: 1 }), label: "No type set", active: filters.type === "none" },
               ]}
             />
             <FilterMenu
@@ -283,7 +305,10 @@ export default async function BuyersPage({ searchParams }: Props) {
                         {called ? <span className="mt-1 block text-xs font-medium text-sky-800">Called {formatDateIst(called)}</span> : null}
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>
-                      <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>{row.buyer_type || "–"}</td>
+                      <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>
+                        {row.buyer_types?.name ?? "–"}
+                        {row.buyer_type ? <span className="mt-1 block text-xs text-slate-600">{row.buyer_type}</span> : null}
+                      </td>
                       <td className={`${cell} hidden sm:table-cell`}>{row.priority ? BUYER_PRIORITY_LABELS[row.priority] : "–"}</td>
                       <td className={`${cell} hidden whitespace-nowrap sm:table-cell`}>{noted ? formatDateIst(noted) : "–"}</td>
                       <td className={cell}>

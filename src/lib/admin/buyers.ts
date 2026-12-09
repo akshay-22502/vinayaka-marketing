@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
-import { line, paragraphs } from "./schemas";
+import { UUID_PATTERN, line, paragraphs } from "./schemas";
 
 // The wholesale buyers list in the admin: statuses, the list's query parameters and the form
 // schemas. Plain module (no server or browser APIs), so pages, actions and unit tests share it.
@@ -116,10 +116,18 @@ export type BuyerFilters = {
   called: "" | "yes" | "no";
   /** Scam companies: "" shows every buyer, "hide" leaves them out, "only" shows just them. */
   scam: ScamFilter;
+  /** A buyer type id, "none" for buyers without a type, or "" for any type. */
+  type: string;
   page: number;
 };
 
 const CAMPAIGN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function typeFilter(value: string | undefined): string {
+  const text = (value ?? "").trim();
+  if (text === "none") return text;
+  return CAMPAIGN_ID_PATTERN.test(text) ? text.toLowerCase() : "";
+}
 
 function campaignFilter(value: string | undefined): string {
   const text = (value ?? "").trim();
@@ -152,6 +160,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     has: parseContactFilters(params.has),
     called: oneOf(["yes", "no"] as const, firstValue(params.called)) ?? "",
     scam: parseScamFilter(params.scam),
+    type: typeFilter(firstValue(params.type)),
     page: page >= 1 ? page : 1,
   };
 }
@@ -167,6 +176,7 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
   if (filters.called) query.set("called", filters.called);
   if (filters.scam) query.set("scam", filters.scam);
+  if (filters.type) query.set("type", filters.type);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";
@@ -271,10 +281,37 @@ const optionalPriority = z
 
 const statusField = z.enum(BUYER_STATUSES, { error: "Choose a status" });
 
+/** The Type picked from Admin > Buyer types, or null for none. */
+const optionalBuyerType = z
+  .string()
+  .trim()
+  .default("")
+  .refine((value) => value === "" || UUID_PATTERN.test(value), "Choose a type from the list")
+  .transform((value) => (value === "" ? null : value.toLowerCase()));
+
+// Buyer types (Admin > Buyer types) ---------------------------------------------------------
+
+/** A type a buyer can have: Trader, Contractor, or any the admin adds. */
+export type BuyerTypeRow = { id: string; name: string; sort_order: number };
+
+export const BUYER_TYPE_NAME_TAKEN_MESSAGE = "There is already a type with this name";
+
+/** A new or renamed buyer type. */
+export const buyerTypeSchema = z.object({
+  name: line("Name", 80).refine((value) => value !== "", "Enter a name"),
+  sort_order: z
+    .string()
+    .default("")
+    .transform((value) => value.replace(/[\s,]/g, ""))
+    .refine((value) => value === "" || /^-?\d{1,6}$/.test(value), "Enter a whole number, for example 10")
+    .transform((value) => (value === "" ? 0 : Number(value))),
+});
+
 const buyerFields = {
   company: z.string({ error: "Enter the company name" }).trim().min(1, "Enter the company name").max(200, "Company must be 200 characters or fewer"),
   country: z.enum(BUYER_COUNTRIES, { error: "Choose a country" }),
-  buyer_type: line("Type", 120),
+  buyer_type_id: optionalBuyerType,
+  buyer_type: line("Description", 120),
   interested_in: paragraphs("What they would buy", 1000),
   city: line("City", 100),
   state: line("State / emirate", 100),
