@@ -1,5 +1,5 @@
 // Who may do what in the admin panel. The rules live in the database (migration
-// 20261210000001_admin_roles.sql): admin_my_access() gives the signed-in person's levels, and every
+// 20261210000201_admin_roles.sql): admin_my_access() gives the signed-in person's levels, and every
 // row level security policy checks the same levels and countries. This file names the sections and
 // turns that answer into checks for menus and pages. Pure, so it is unit-tested.
 

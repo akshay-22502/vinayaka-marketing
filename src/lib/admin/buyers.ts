@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseLogFilter, type LogFilter } from "./buyer-logs";
 import { contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
 import { UUID_PATTERN, line, paragraphs } from "./schemas";
 
@@ -115,8 +116,12 @@ export type BuyerFilters = {
   campaign: string;
   /** Which contact details a buyer must have (or lack); see contact-filters.ts. */
   has: ContactFilter[];
-  /** "yes" for buyers with a logged phone call, "no" for buyers never called, "" for any. */
-  called: "" | "yes" | "no";
+  /** Email log: "" any buyer, "none" nothing logged, "any" something logged, or the latest entry's status. */
+  emailLog: LogFilter;
+  /** Call log, the same way. The old ?called=yes|no still works (as "any" and "none"). */
+  callLog: LogFilter;
+  /** Campaign log: how far the buyer got with campaign emails ("none": no campaign yet). */
+  campaignLog: LogFilter;
   /** Scam companies: "" shows every buyer, "hide" leaves them out, "only" shows just them. */
   scam: ScamFilter;
   /** A buyer type id, "none" for buyers without a type, or "" for any type. */
@@ -150,6 +155,11 @@ function oneOf<T extends string>(allowed: readonly T[], value: string | undefine
   return allowed.find((candidate) => candidate === value) ?? null;
 }
 
+/** The Calls filter before the call log: ?called=yes (any call) and ?called=no (never called). */
+function legacyCalled(value: string | undefined): LogFilter {
+  return value === "yes" ? "any" : value === "no" ? "none" : "";
+}
+
 /** The filters in the address of the list. Unknown or malformed values fall back to "no filter" and page 1. */
 export function parseBuyerFilters(params: SearchParams): BuyerFilters {
   const rawPage = firstValue(params.page);
@@ -161,7 +171,9 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
     campaign: campaignFilter(firstValue(params.campaign)),
     has: parseContactFilters(params.has),
-    called: oneOf(["yes", "no"] as const, firstValue(params.called)) ?? "",
+    emailLog: parseLogFilter("email", params.email_log),
+    callLog: parseLogFilter("call", params.call_log) || legacyCalled(firstValue(params.called)),
+    campaignLog: parseLogFilter("campaign", params.campaign_log),
     scam: parseScamFilter(params.scam),
     type: typeFilter(firstValue(params.type)),
     page: page >= 1 ? page : 1,
@@ -177,7 +189,9 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.q) query.set("q", filters.q);
   if (filters.campaign) query.set("campaign", filters.campaign);
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
-  if (filters.called) query.set("called", filters.called);
+  if (filters.emailLog) query.set("email_log", filters.emailLog);
+  if (filters.callLog) query.set("call_log", filters.callLog);
+  if (filters.campaignLog) query.set("campaign_log", filters.campaignLog);
   if (filters.scam) query.set("scam", filters.scam);
   if (filters.type) query.set("type", filters.type);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
@@ -334,14 +348,14 @@ export const newBuyerSchema = z.object({ ...buyerFields, status: statusField });
 /** An existing buyer's details. The status changes through a note (see buyerNoteSchema), so the log records it. */
 export const buyerSchema = z.object(buyerFields);
 
-export const NOTE_EMPTY_MESSAGE = "Write a note, choose how you contacted them, or choose a new status";
+export const NOTE_EMPTY_MESSAGE = "Write a note or choose a new status";
 
 /**
  * An update about a buyer: a note, how they were contacted (call, WhatsApp...), a new status, or any mix.
  * Called as addBuyerNote(buyerId, { status, currentStatus, method, body }), where `status` is the status
  * chosen in the form; it is stored on the note only when it differs from `currentStatus` (the buyer's
- * status when the page was loaded). Logging a contact with a buyer who is still "Not contacted", without
- * choosing another status, moves them to "Contacted".
+ * status when the page was loaded). The company status only changes when chosen here: calls, emails and
+ * campaigns have their own logs (see buyer-logs.ts) and never move it.
  */
 export const buyerNoteSchema = z
   .object({
@@ -356,8 +370,7 @@ export const buyerNoteSchema = z
   })
   .transform((value) => {
     const method = value.method === "" ? null : (value.method as ContactMethod);
-    let status: BuyerStatus | null = value.status === value.currentStatus ? null : value.status;
-    if (method && status === null && value.currentStatus === "not_contacted") status = "contacted";
+    const status: BuyerStatus | null = value.status === value.currentStatus ? null : value.status;
     return { body: value.body, status, method };
   })
   .superRefine((value, ctx) => {
@@ -369,8 +382,7 @@ export type BuyerNoteInput = z.output<typeof buyerNoteSchema>;
 /**
  * A changed note (the Edit button on a note). Called as updateBuyerNote(noteId, { status, currentStatus,
  * method, body }), where `status` is the status the note records ("" for none) and `currentStatus` is
- * the buyer's status when the page was loaded. As when adding, giving a contact method to a note of a
- * buyer who is still "Not contacted", without choosing a status, records "Contacted" on the note.
+ * the buyer's status when the page was loaded.
  */
 export const buyerNoteEditSchema = z
   .object({
@@ -388,8 +400,7 @@ export const buyerNoteEditSchema = z
   })
   .transform((value) => {
     const method = value.method === "" ? null : (value.method as ContactMethod);
-    let status: BuyerStatus | null = value.status === "" ? null : (value.status as BuyerStatus);
-    if (method && status === null && value.currentStatus === "not_contacted") status = "contacted";
+    const status: BuyerStatus | null = value.status === "" ? null : (value.status as BuyerStatus);
     return { body: value.body, status, method };
   })
   .superRefine((value, ctx) => {

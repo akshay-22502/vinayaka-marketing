@@ -1,7 +1,9 @@
 import { exportHref } from "@/lib/admin/list-export";
 
 // "Download Excel" and "Download PDF" for a list page. Plain links (not next/link), so the phone's
-// browser downloads the file the route sends instead of trying to show it as a page.
+// browser downloads the file the route sends instead of trying to show it as a page. No `download`
+// attribute: when the session has not typed an export code lately, the route sends the admin to
+// the code page instead, and that page must open, not be saved as a file.
 
 type Props = {
   /** The list's own address with its filters, e.g. /admin/buyers?country=IN. */
@@ -17,11 +19,11 @@ export function ExportLinks({ listHref, total, noun }: Props) {
       <span className="hidden text-sm text-slate-600 sm:inline">
         Download {total === 1 ? `1 ${noun.replace(/s$/, "")}` : `all ${total} ${noun}`}:
       </span>
-      <a href={exportHref(listHref, "xlsx")} download className="btn-sm">
+      <a href={exportHref(listHref, "xlsx")} className="btn-sm">
         <FileIcon />
         Excel
       </a>
-      <a href={exportHref(listHref, "pdf")} download className="btn-sm">
+      <a href={exportHref(listHref, "pdf")} className="btn-sm">
         <FileIcon />
         PDF
       </a>

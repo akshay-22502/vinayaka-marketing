@@ -335,6 +335,10 @@ begin
   perform pg_temp.set_admin_policies('wholesale_buyer_notes', array['buyers', 'campaigns', 'inbox', 'quotations'],
     array['buyers', 'campaigns', 'inbox', 'quotations'],
     format(buyer_ok, 'buyer_id'));
+  -- Email and call logs per buyer (migration 20261210000101_buyer_logs.sql).
+  perform pg_temp.set_admin_policies('wholesale_buyer_logs', array['buyers', 'campaigns', 'inbox'],
+    array['buyers', 'campaigns', 'inbox'],
+    format(buyer_ok, 'buyer_id'));
   perform pg_temp.set_admin_policies('buyer_types', null, array['buyer_types'], null);
   perform pg_temp.set_admin_policies('people', null, array['buyers', 'suppliers', 'people'],
     format('(buyer_id is not null and %s) or (supplier_id is not null and %s) or (buyer_id is null and supplier_id is null and %s)',

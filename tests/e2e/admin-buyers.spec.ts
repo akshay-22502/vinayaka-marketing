@@ -49,28 +49,28 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   const name = company("lifecycle");
   await createBuyer(page, name, "United Arab Emirates (UAE)");
 
-  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ })).toBeVisible();
+  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/971501234567");
   await expect(page.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:buyer@example.com");
 
   // An empty update is refused.
-  await page.getByRole("button", { name: "Add update" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Write a note, choose how you contacted them, or choose a new status" })).toBeVisible();
+  const log = page.getByRole("region", { name: "Company log" });
+  await log.getByRole("button", { name: "Add to company log" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Write a note or choose a new status" })).toBeVisible();
 
   // A note that moves the buyer on.
-  const update = page.getByRole("region", { name: "Add an update" });
-  await update.getByLabel("Status").selectOption({ label: "In discussion" });
-  await update.getByLabel("Note").fill("Spoke to the purchase manager.\nSending samples.");
-  await update.getByRole("button", { name: "Add update" }).click();
-  const notes = page.getByRole("region", { name: "Notes" });
+  await log.getByLabel("Company status").selectOption({ label: "In discussion" });
+  await log.getByLabel("Note").fill("Spoke to the purchase manager.\nSending samples.");
+  await log.getByRole("button", { name: "Add to company log" }).click();
+  const notes = log.getByRole("list");
   await expect(notes.getByText("Spoke to the purchase manager.")).toBeVisible();
   await expect(notes.getByText("Status set to")).toBeVisible();
-  await expect(update.getByLabel("Note")).toHaveValue("");
-  await expect(update.getByLabel("Status")).toHaveValue("in_discussion");
+  await expect(log.getByLabel("Note")).toHaveValue("");
+  await expect(log.getByLabel("Company status")).toHaveValue("in_discussion");
 
   // A plain note.
-  await update.getByLabel("Note").fill("Samples dispatched");
-  await update.getByRole("button", { name: "Add update" }).click();
+  await log.getByLabel("Note").fill("Samples dispatched");
+  await log.getByRole("button", { name: "Add to company log" }).click();
   await expect(notes.getByText("Samples dispatched")).toBeVisible();
   await expect(notes.getByRole("listitem")).toHaveCount(2);
 
@@ -113,16 +113,16 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   await expect(rowLink(page, name)).toHaveCount(0);
 });
 
-test("a note can be edited: marking an old note as a call moves a Not contacted buyer to Contacted", async ({ page }) => {
+test("a note can be edited, and calls go in the Call log without changing the company status", async ({ page }) => {
   const name = company("edit-note");
   await createBuyer(page, name, "United Arab Emirates (UAE)");
+  const buyerUrl = page.url();
 
-  const update = page.getByRole("region", { name: "Add an update" });
-  await update.getByLabel("Note").fill("Got the number from a dealer");
-  await update.getByRole("button", { name: "Add update" }).click();
-  const notes = page.getByRole("region", { name: "Notes" });
+  const log = page.getByRole("region", { name: "Company log" });
+  await log.getByLabel("Note").fill("Got the number from a dealer");
+  await log.getByRole("button", { name: "Add to company log" }).click();
+  const notes = log.getByRole("list");
   await expect(notes.getByText("Got the number from a dealer")).toBeVisible();
-  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ }).first()).toBeVisible();
 
   // Edit, then Cancel changes nothing.
   await notes.getByRole("button", { name: "Edit note" }).click();
@@ -130,19 +130,56 @@ test("a note can be edited: marking an old note as a call moves a Not contacted 
   await notes.getByRole("button", { name: "Cancel" }).click();
   await expect(notes.getByText("Got the number from a dealer")).toBeVisible();
 
-  // Mark it as a phone call and fix the text.
+  // Fix the text.
   await notes.getByRole("button", { name: "Edit note" }).click();
   await expect(notes.getByLabel("Note")).toHaveValue("Got the number from a dealer");
-  await notes.getByLabel("How did you contact them?").selectOption({ label: "Phone call" });
-  await notes.getByLabel("Note").fill("Called the purchase manager");
+  await notes.getByLabel("Note").fill("Number from the Sharjah dealer");
   await notes.getByRole("button", { name: "Save note" }).click();
-  await expect(notes.getByText("Called the purchase manager")).toBeVisible();
+  await expect(notes.getByText("Number from the Sharjah dealer")).toBeVisible();
   await expect(notes.getByRole("button", { name: "Save note" })).toHaveCount(0);
-  await expect(notes.getByText("Status set to")).toBeVisible();
-  await expect(notes.getByRole("listitem")).toHaveCount(1);
-  await page.reload();
-  await expect(page.getByRole("main").locator("span", { hasText: /^Contacted$/ }).first()).toBeVisible();
-  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ })).toHaveCount(0);
+
+  // Log a call: it goes in the Call log, with its own status, and a call-back date.
+  await page.getByRole("link", { name: "Log a call" }).click();
+  const calls = page.getByRole("region", { name: "Call log" });
+  await calls.getByRole("button", { name: "Add to call log" }).click();
+  await expect(calls.getByRole("alert").filter({ hasText: "Choose what happened" })).toBeVisible();
+  await calls.getByText("WhatsApp", { exact: true }).click();
+  await calls.getByText("Call back", { exact: true }).click();
+  await calls.getByLabel("Note").fill("Busy on site, call after 4 pm");
+  await calls.getByLabel("Call back on (optional)").fill("2030-01-15");
+  await calls.getByRole("button", { name: "Add to call log" }).click();
+  const entries = calls.getByRole("list");
+  await expect(entries.getByText("Busy on site, call after 4 pm")).toBeVisible();
+  const cards = page.getByRole("navigation", { name: "Buyer logs" });
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("Call back");
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("15 January 2030");
+  await expect(cards.getByRole("link", { name: /Company/ })).toContainText("Not contacted");
+
+  // A second call takes over the call status; deleting it brings the first back.
+  await calls.getByText("No answer", { exact: true }).click();
+  await calls.getByRole("button", { name: "Add to call log" }).click();
+  await expect(entries.getByRole("listitem")).toHaveCount(2);
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("No answer");
+
+  // The list shows the call status and filters by it.
+  await page.goto(`/admin/buyers?call_log=no_answer&q=${encodeURIComponent(`edit-note ${RUN}`)}`);
+  await expect(rowOf(page, name)).toContainText("Call: No answer");
+  await expect(rowOf(page, name)).toContainText("Not contacted");
+  await page.goto(`/admin/buyers?call_log=answered&q=${encodeURIComponent(`edit-note ${RUN}`)}`);
+  await expect(rowLink(page, name)).toHaveCount(0);
+
+  await page.goto(`${buyerUrl}?tab=calls`);
+  await entries.getByRole("button", { name: "Delete entry" }).first().click();
+  await entries.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(entries.getByRole("listitem")).toHaveCount(1);
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("Call back");
+
+  // An email by hand goes in the Email log.
+  await cards.getByRole("link", { name: /Emails/ }).click();
+  const emails = page.getByRole("region", { name: "Email log" });
+  await emails.getByText("Replied", { exact: true }).click();
+  await emails.getByRole("button", { name: "Add to email log" }).click();
+  await expect(cards.getByRole("link", { name: /Emails/ })).toContainText("Replied");
 
   await page.getByRole("button", { name: "Delete buyer" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
@@ -231,23 +268,33 @@ test("the list shows which campaigns a buyer was sent and filters by them", asyn
     expect(recipient.error).toBeNull();
 
     await page.goto("/admin/buyers?country=NG");
-    await expect(rowOf(page, got)).toContainText(`Emailed: ${campaignName}`);
-    await expect(rowOf(page, never)).not.toContainText("Emailed:");
+    await expect(rowOf(page, got)).toContainText("Campaign: Sent");
+    await expect(rowOf(page, never)).not.toContainText("Campaign:");
 
-    await (await openFilter(page, "Emails")).getByRole("link", { name: `Got ${campaignName}` }).click();
+    await (await openFilter(page, "Campaign")).getByRole("link", { name: `Got ${campaignName}` }).click();
     await expect(page).toHaveURL(new RegExp(`campaign=${campaign.data!.id}`));
     await expect(rowLink(page, got)).toBeVisible();
     await expect(rowLink(page, never)).toHaveCount(0);
 
-    await (await openFilter(page, "Emails")).getByRole("link", { name: "No campaign yet" }).click();
+    await (await openFilter(page, "Campaign")).getByRole("link", { name: "No campaign yet" }).click();
     await expect(rowLink(page, never)).toBeVisible();
     await expect(rowLink(page, got)).toHaveCount(0);
     await expectNoHorizontalScroll(page);
 
     await rowLink(page, never).click();
-    await expect(page.getByRole("region", { name: "Campaign emails" })).toContainText("No campaign emails sent yet.");
-    await page.goto(`/admin/buyers/${gotId}`);
-    await expect(page.getByRole("region", { name: "Campaign emails" }).getByRole("link", { name: campaignName })).toBeVisible();
+    await page.getByRole("navigation", { name: "Buyer logs" }).getByRole("link", { name: /Campaigns/ }).click();
+    await expect(page.getByRole("region", { name: "Campaign log" })).toContainText("No campaign emails sent yet.");
+    await page.goto(`/admin/buyers/${gotId}?tab=campaigns`);
+    const campaignLog = page.getByRole("region", { name: "Campaign log" });
+    await expect(campaignLog.getByRole("link", { name: campaignName })).toBeVisible();
+
+    // "They replied" marks it in the Campaign log; the list filters by it.
+    await campaignLog.getByRole("button", { name: "They replied" }).click();
+    await expect(campaignLog.getByRole("button", { name: "Undo replied" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Buyer logs" }).getByRole("link", { name: /Campaigns/ })).toContainText("Replied");
+    await page.goto("/admin/buyers?country=NG&campaign_log=replied");
+    await expect(rowLink(page, got)).toBeVisible();
+    await expect(rowLink(page, never)).toHaveCount(0);
   } finally {
     await db.from("email_campaigns").delete().eq("id", campaign.data!.id);
   }

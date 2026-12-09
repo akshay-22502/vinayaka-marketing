@@ -1,3 +1,4 @@
+import { logFilterSummary } from "./buyer-logs";
 import { countryName } from "@/lib/format";
 import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
 import { CONTACT_FILTER_LABELS } from "./contact-filters";
@@ -288,11 +289,13 @@ export function buyerFilterSummary(filters: BuyerFilters, campaignName: string |
     filters.country ? `Country: ${countryName(filters.country)}` : "",
     filters.type === "none" ? "Type: No type set" : filters.type ? `Type: ${typeName ?? "One type"}` : "",
     filters.city ? `City: ${filters.city}` : "",
-    filters.status ? `Status: ${BUYER_STATUS_LABELS[filters.status]}` : "",
+    filters.status ? `Company status: ${BUYER_STATUS_LABELS[filters.status]}` : "",
     filters.q ? `Search: "${filters.q}"` : "",
     contactSummary(filters.has),
-    filters.campaign === "none" ? "Emails: No campaign yet" : filters.campaign === "any" ? "Emails: Got a campaign" : filters.campaign ? `Emails: Got ${campaignName ?? "a campaign"}` : "",
-    filters.called === "yes" ? "Calls: Called" : filters.called === "no" ? "Calls: Not called yet" : "",
+    filters.campaign === "none" ? "Campaign: No campaign yet" : filters.campaign === "any" ? "Campaign: Got a campaign" : filters.campaign ? `Campaign: Got ${campaignName ?? "a campaign"}` : "",
+    filters.emailLog ? `Email log: ${logFilterSummary("email", filters.emailLog)}` : "",
+    filters.callLog ? `Call log: ${logFilterSummary("call", filters.callLog)}` : "",
+    filters.campaignLog ? `Campaign log: ${logFilterSummary("campaign", filters.campaignLog)}` : "",
     filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : "",
   ];
   return parts.filter(Boolean).join(" · ");

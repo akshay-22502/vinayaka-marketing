@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createUser, serviceClient, signedInClient } from "./helpers";
 
-// Team members (migration 20261210000001_admin_roles.sql): section levels from a role and a
+// Team members (migration 20261210000201_admin_roles.sql): section levels from a role and a
 // person's own, countries, turned-off accounts, and who may change the team. The database is the
 // real guard, so these call it directly with each person's session.
 
@@ -105,6 +105,14 @@ describe("country rules", () => {
     expect(seen).not.toContain(buyers.in);
     const people = await uaeSales.from("people").select("name").like("name", `%${run}`);
     expect(people.data?.map((row) => row.name)).toEqual([`UAE person ${run}`]);
+  });
+
+  it("scopes buyer email and call logs by the buyer's country", async () => {
+    const india = await insert("wholesale_buyer_logs", { buyer_id: buyers.in, kind: "email", status: "sent" });
+    const uae = await insert("wholesale_buyer_logs", { buyer_id: buyers.ae, kind: "email", status: "sent" });
+    const seen = await ids(uaeSales, "wholesale_buyer_logs");
+    expect(seen).toContain(uae);
+    expect(seen).not.toContain(india);
   });
 
   it("matches supplier country names to codes", async () => {

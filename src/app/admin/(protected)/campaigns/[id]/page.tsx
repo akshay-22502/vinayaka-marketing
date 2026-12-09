@@ -63,7 +63,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: id === "new" ? "New campaign" : "Campaign" };
 }
 
-function CampaignFields({ campaign, supplierCountries, audience }: { campaign: CampaignRow | null; supplierCountries: readonly string[]; audience: string }) {
+type CampaignOption = { id: string; name: string };
+
+const tickRow = "flex min-h-11 items-start gap-3 text-sm text-slate-800";
+const tickBox = "mt-0.5 size-5 shrink-0 accent-navy";
+
+/** "India · Not contacted · after 1. Intro · only buyers new to campaigns · replied left out". */
+function targetingText(campaign: CampaignRow, campaigns: readonly CampaignOption[]): string {
+  if (campaign.audience === "suppliers") return campaignAudienceText(campaign, BUYER_STATUS_LABELS);
+  const parts = [campaignAudienceText(campaign, BUYER_STATUS_LABELS)];
+  if (campaign.follows_campaign_id) parts.push(`only buyers who got "${campaigns.find((c) => c.id === campaign.follows_campaign_id)?.name ?? "another campaign"}"`);
+  if (campaign.only_new) parts.push("only buyers new to campaigns");
+  if (campaign.skip_replied) parts.push("buyers who replied left out");
+  return parts.join(" · ");
+}
+
+function CampaignFields({
+  campaign,
+  supplierCountries,
+  audience,
+  campaigns,
+}: {
+  campaign: CampaignRow | null;
+  supplierCountries: readonly string[];
+  audience: string;
+  campaigns: readonly CampaignOption[];
+}) {
   return (
     <div key={campaign?.updated_at ?? "new"} className="space-y-6">
       <Field label="Campaign name" name="name" required maxLength={120} defaultValue={campaign?.name} hint="For example UAE traders intro, December 2026." />
@@ -97,8 +122,36 @@ function CampaignFields({ campaign, supplierCountries, audience }: { campaign: C
         name="buyer_statuses"
         options={BUYER_STATUSES.map((status) => ({ value: status, label: BUYER_STATUS_LABELS[status] }))}
         selected={campaign?.buyer_statuses ?? ["not_contacted"]}
-        hint="Buyers without an email address, and buyers who unsubscribed, are always left out."
+        hint="The company status, set by hand in each buyer's Company log. Buyers without an email address, and buyers who unsubscribed, are always left out."
       />
+      <fieldset className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-800">Use the buyers&apos; campaign log (buyer campaigns)</legend>
+        <Field
+          label="Follow-up of"
+          name="follows_campaign_id"
+          type="select"
+          defaultValue={campaign?.follows_campaign_id ?? ""}
+          options={[
+            { value: "", label: "Not a follow-up" },
+            ...campaigns.filter((option) => option.id !== campaign?.id).map((option) => ({ value: option.id, label: `Only buyers who got "${option.name}"` })),
+          ]}
+          hint="For a series: step 2 goes only to buyers who got step 1."
+        />
+        <label className={tickRow}>
+          <input type="checkbox" name="only_new" defaultChecked={campaign?.only_new ?? false} className={tickBox} />
+          <span>
+            <span className="font-semibold">Only buyers no campaign has reached yet</span>
+            <span className="block text-slate-600">For an intro email, so nobody gets a first intro twice.</span>
+          </span>
+        </label>
+        <label className={tickRow}>
+          <input type="checkbox" name="skip_replied" defaultChecked={campaign?.skip_replied ?? true} className={tickBox} />
+          <span>
+            <span className="font-semibold">Leave out buyers who replied</span>
+            <span className="block text-slate-600">Replied in their Campaign log or Email log.</span>
+          </span>
+        </label>
+      </fieldset>
       <Field label="Notes" name="notes" type="textarea" rows={3} maxLength={2000} defaultValue={campaign?.notes} hint="Only you see these." />
     </div>
   );
@@ -131,6 +184,11 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const supplierCountries = distinctCities(((supplierCountryRows.data ?? []) as { country: string }[]).map((row) => ({ city: row.country })));
   const audienceDefault = query.audience === "suppliers" ? "suppliers" : "buyers";
 
+  // The buyer campaigns, for "Follow-up of". A failed lookup only leaves "Not a follow-up".
+  const campaignRows = await supabase.from("email_campaigns").select("id, name").eq("audience", "buyers").order("name");
+  if (campaignRows.error) console.error("Could not load the campaigns", campaignRows.error);
+  const buyerCampaigns = (campaignRows.data ?? []) as CampaignOption[];
+
   if (id === "new") {
     return (
       <>
@@ -142,7 +200,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         </div>
         <div className="mt-8 max-w-2xl">
           <EntityForm action={saveCampaign} listHref="/admin/campaigns" submitLabel="Save campaign">
-            <CampaignFields campaign={null} supplierCountries={supplierCountries} audience={audienceDefault} />
+            <CampaignFields campaign={null} supplierCountries={supplierCountries} audience={audienceDefault} campaigns={buyerCampaigns} />
           </EntityForm>
         </div>
       </>
@@ -186,7 +244,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       <div className="mt-3">
         <PageHeader
           title={campaign.name}
-          intro={campaignAudienceText(campaign, BUYER_STATUS_LABELS)}
+          intro={targetingText(campaign, buyerCampaigns)}
           action={
             audience.ready.length > 0 ? (
               <Link href={`/admin/campaigns/${campaign.id}/send`} className="btn btn-primary">
@@ -208,7 +266,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
             Sent to {justSent} {noun(justSent)}.{justFailed > 0 ? ` ${justFailed} failed; see below why.` : ""}
             {justSkipped > 0 ? ` ${justSkipped} skipped because they had an email from us in the last 24 hours.` : ""}
           </p>
-          {forSuppliers ? null : <p className="mt-1 text-sm">Each buyer got a dated note, and buyers who were Not contacted are now Contacted.</p>}
+          {forSuppliers ? null : <p className="mt-1 text-sm">It is in each buyer&apos;s Campaign log. Their company status did not change.</p>}
         </div>
       ) : null}
 
@@ -313,7 +371,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
         </h2>
         <div className="mt-4">
           <EntityForm action={saveCampaign} id={campaign.id} listHref="/admin/campaigns" submitLabel="Save campaign">
-            <CampaignFields campaign={campaign} supplierCountries={supplierCountries} audience={campaign.audience} />
+            <CampaignFields campaign={campaign} supplierCountries={supplierCountries} audience={campaign.audience} campaigns={buyerCampaigns} />
           </EntityForm>
         </div>
         <DeleteButton id={campaign.id} name={campaign.name} noun="campaign" action={deleteCampaign} listHref="/admin/campaigns" />

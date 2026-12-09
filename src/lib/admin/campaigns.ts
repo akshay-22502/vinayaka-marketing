@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { countryName } from "@/lib/format";
 import { AFRICA_COUNTRIES, BUYER_COUNTRIES, BUYER_STATUSES, type BuyerCountry, type BuyerStatus } from "./buyers";
-import { paragraphs } from "./schemas";
+import { UUID_PATTERN, paragraphs } from "./schemas";
 
 // Email campaigns to wholesale buyers: form schemas, who a campaign goes to, and how a template's
 // merge tags are filled in for one buyer. Plain module (no server or browser APIs), so pages,
@@ -125,6 +125,14 @@ export const campaignSchema = z.object({
     .refine((value) => value === "" || (CAMPAIGN_COUNTRIES as readonly string[]).includes(value), "Choose a country")
     .transform((value) => (value === "" ? null : (value as CampaignCountry))),
   buyer_statuses: statusList,
+  follows_campaign_id: z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value === "" || UUID_PATTERN.test(value), "Choose a campaign from the list")
+    .transform((value) => (value === "" ? null : value.toLowerCase())),
+  only_new: z.boolean().default(false),
+  skip_replied: z.boolean().default(true),
   notes: paragraphs("Notes", 2000),
 });
 
@@ -141,6 +149,10 @@ export function campaignFormInput(form: FormData): Record<string, unknown> {
     country: audience === "suppliers" ? "" : (form.get("country") ?? ""),
     supplier_country: audience === "suppliers" ? (form.get("supplier_country") ?? "") : "",
     buyer_statuses: audience === "suppliers" && statuses.length === 0 ? ["not_contacted"] : statuses,
+    // Targeting by the buyer logs; a supplier campaign keeps the defaults.
+    follows_campaign_id: audience === "suppliers" ? "" : (form.get("follows_campaign_id") ?? ""),
+    only_new: audience !== "suppliers" && form.get("only_new") === "on",
+    skip_replied: audience === "suppliers" || form.get("skip_replied") === "on",
     notes: form.get("notes") ?? "",
   };
 }

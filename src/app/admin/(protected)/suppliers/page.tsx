@@ -10,6 +10,8 @@ import { ScamBadge } from "@/components/admin/ScamFlag";
 import { SCAM_FILTERS, SCAM_FILTER_LABELS, SCAM_FILTER_SUMMARY, buyerPlace, distinctCities, type ScamFilter } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactFiltersParam, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { requireListsUnlocked } from "@/lib/admin/data-code";
+import { pageHref } from "@/lib/admin/data-code-paths";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { applySupplierFilters, parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
 
@@ -25,8 +27,11 @@ const searchInput =
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 export default async function SuppliersPage({ searchParams }: Props) {
-  const { supabase, access } = await requireAdmin("suppliers", "view");
-  const filters = parseSupplierFilters(await searchParams);
+  const { userId, supabase, access } = await requireAdmin("suppliers", "view");
+  const params = await searchParams;
+  // The list itself needs a fresh emailed code first (kept open while the lists are in use).
+  await requireListsUnlocked(userId, supabase, pageHref("/admin/suppliers", params));
+  const filters = parseSupplierFilters(params);
 
   // The Country and City filters offer the values written on suppliers; cities are narrowed to the
   // chosen country. A failed lookup only leaves the filters with "All".
