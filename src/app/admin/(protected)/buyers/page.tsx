@@ -6,17 +6,22 @@ import { ExportLinks } from "@/components/admin/ExportLinks";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { ScamBadge } from "@/components/admin/ScamFlag";
 import {
   BUYER_COUNTRIES,
   BUYER_PRIORITY_LABELS,
   BUYER_STATUSES,
   BUYER_STATUS_LABELS,
+  SCAM_FILTERS,
+  SCAM_FILTER_LABELS,
+  SCAM_FILTER_SUMMARY,
   buyerPlace,
   buyersHref,
   distinctCities,
   parseBuyerFilters,
   type BuyerCountry,
   type BuyerPriority,
+  type ScamFilter,
 } from "@/lib/admin/buyers";
 import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
@@ -39,9 +44,10 @@ type BuyerListRow = {
   state: string;
   priority: BuyerPriority | null;
   status: string;
+  is_scam: boolean;
 };
 
-const LIST_COLUMNS = "id, company, country, buyer_type, location, city, state, priority, status";
+const LIST_COLUMNS = "id, company, country, buyer_type, location, city, state, priority, status, is_scam";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 /** What the Emails filter button says: "All", "No campaign yet", or the campaign's name. */
@@ -111,7 +117,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows.map((row) => row.id),
   );
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.called !== "";
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.called !== "" || filters.scam !== "";
 
   return (
     <>
@@ -200,6 +206,17 @@ export default async function BuyersPage({ searchParams }: Props) {
                 { href: buyersHref({ ...filters, called: "no", page: 1 }), label: "Not called yet", active: filters.called === "no" },
               ]}
             />
+            <FilterMenu
+              label="Scam"
+              groupLabel="Filter by scam companies"
+              value={SCAM_FILTER_SUMMARY[filters.scam]}
+              narrowed={filters.scam !== ""}
+              options={(["", ...SCAM_FILTERS] as ScamFilter[]).map((scam) => ({
+                href: buyersHref({ ...filters, scam, page: 1 }),
+                label: SCAM_FILTER_LABELS[scam],
+                active: filters.scam === scam,
+              }))}
+            />
           </>
         }
       />
@@ -244,8 +261,13 @@ export default async function BuyersPage({ searchParams }: Props) {
                   const sent = sentCampaigns.get(row.id) ?? [];
                   const called = lastCall.get(row.id);
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50">
+                    <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-slate-50"}>
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
+                        {row.is_scam ? (
+                          <span className="mr-2 align-middle">
+                            <ScamBadge />
+                          </span>
+                        ) : null}
                         <Link href={`/admin/buyers/${row.id}`} className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                           {row.company}
                         </Link>

@@ -62,6 +62,40 @@ const SEARCH_MAX = 100;
 /** The longest city name in a filter; longer values are not a city we have. */
 const CITY_MAX = 100;
 
+// Scam companies ---------------------------------------------------------------------------
+
+/** The Scam filter of Admin > Buyers and Suppliers (?scam=): every company, scams hidden, or only scams. */
+export const SCAM_FILTERS = ["hide", "only"] as const;
+export type ScamFilter = "" | (typeof SCAM_FILTERS)[number];
+
+export const SCAM_FILTER_LABELS: Record<ScamFilter, string> = { "": "All companies", hide: "Hide scam companies", only: "Only scam companies" };
+
+/** What the Scam filter button says: "All", "Hidden" or "Only scams". */
+export const SCAM_FILTER_SUMMARY: Record<ScamFilter, string> = { "": "All", hide: "Hidden", only: "Only scams" };
+
+export function parseScamFilter(value: string | string[] | undefined): ScamFilter {
+  const text = Array.isArray(value) ? value[0] : value;
+  return (SCAM_FILTERS as readonly string[]).includes(text ?? "") ? (text as ScamFilter) : "";
+}
+
+/** The WhatsApp number to message: the WhatsApp field, or the mobile number when it is blank. */
+export function companyWhatsapp(company: { whatsapp: string; mobile: string }): string {
+  return company.whatsapp.trim() || company.mobile.trim();
+}
+
+/** A checkbox: browsers post "on" when ticked and nothing when not. */
+const checkbox = z
+  .string()
+  .optional()
+  .transform((value) => value === "on" || value === "true");
+
+/** The WhatsApp and "Scam company" fields, shared by the buyer and supplier forms. */
+export const whatsappAndScamFields = {
+  whatsapp: line("WhatsApp", 100),
+  is_scam: checkbox,
+  scam_reason: paragraphs("Why it is a scam", 1000),
+};
+
 // List filters (?country=, ?city=, ?status=, ?q=, ?page=) ----------------------------------
 
 export type BuyerFilters = {
@@ -80,6 +114,8 @@ export type BuyerFilters = {
   has: ContactFilter[];
   /** "yes" for buyers with a logged phone call, "no" for buyers never called, "" for any. */
   called: "" | "yes" | "no";
+  /** Scam companies: "" shows every buyer, "hide" leaves them out, "only" shows just them. */
+  scam: ScamFilter;
   page: number;
 };
 
@@ -115,6 +151,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     campaign: campaignFilter(firstValue(params.campaign)),
     has: parseContactFilters(params.has),
     called: oneOf(["yes", "no"] as const, firstValue(params.called)) ?? "",
+    scam: parseScamFilter(params.scam),
     page: page >= 1 ? page : 1,
   };
 }
@@ -129,6 +166,7 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.campaign) query.set("campaign", filters.campaign);
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
   if (filters.called) query.set("called", filters.called);
+  if (filters.scam) query.set("scam", filters.scam);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";
@@ -242,7 +280,8 @@ const buyerFields = {
   state: line("State / emirate", 100),
   location: line("Area / address", 200),
   phone: line("Phone", 100),
-  mobile: line("Mobile / WhatsApp", 100),
+  mobile: line("Mobile", 100),
+  ...whatsappAndScamFields,
   email: line("Email", 200),
   website: line("Website", 300),
   priority: optionalPriority,

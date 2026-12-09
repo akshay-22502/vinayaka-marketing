@@ -1,5 +1,5 @@
 import { countryName } from "@/lib/format";
-import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
+import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
 import { CONTACT_FILTER_LABELS } from "./contact-filters";
 import type { SupplierFilters } from "./suppliers";
 
@@ -48,6 +48,9 @@ export type BuyerExportRow = {
   contact_person: string;
   phone: string;
   mobile: string;
+  whatsapp: string;
+  is_scam: boolean;
+  scam_reason: string;
   email: string;
   website: string;
   priority: BuyerPriority | null;
@@ -64,6 +67,9 @@ export type SupplierExportRow = {
   contact_person: string;
   phone: string;
   mobile: string;
+  whatsapp: string;
+  is_scam: boolean;
+  scam_reason: string;
   email: string;
   website: string;
   makes: string;
@@ -82,6 +88,9 @@ export const BUYER_EXPORT_COLUMNS = [
   "contact_person",
   "phone",
   "mobile",
+  "whatsapp",
+  "is_scam",
+  "scam_reason",
   "email",
   "website",
   "priority",
@@ -89,7 +98,7 @@ export const BUYER_EXPORT_COLUMNS = [
   "email_opt_out",
 ].join(", ");
 
-export const SUPPLIER_EXPORT_COLUMNS = ["id", "name", "country", "location", "city", "contact_person", "phone", "mobile", "email", "website", "makes", "payment_terms"].join(", ");
+export const SUPPLIER_EXPORT_COLUMNS = ["id", "name", "country", "location", "city", "contact_person", "phone", "mobile", "whatsapp", "is_scam", "scam_reason", "email", "website", "makes", "payment_terms"].join(", ");
 
 /** "Mr. Nevon Naidoo, Sales Manager". */
 function personName(person: ExportPerson): string {
@@ -128,14 +137,21 @@ export function exportAddress(parts: readonly string[]): string {
   return out.join(", ");
 }
 
-/** Phone and mobile in one cell, without repeating a number. */
-function phones(phone: string, mobile: string): string {
+/** Phone, mobile and WhatsApp in one cell, without repeating a number. */
+function phones(phone: string, mobile: string, whatsapp = ""): string {
   const out: string[] = [];
   for (const part of [phone, mobile]) {
     const text = part.trim();
     if (text && !out.includes(text)) out.push(text);
   }
+  const wa = whatsapp.trim();
+  if (wa && !out.includes(wa)) out.push(`WhatsApp ${wa}`);
   return out.join("\n");
+}
+
+/** The company name as the PDF and Excel show it: "[SCAM] Name" for a company marked as a scam. */
+function companyName(name: string, isScam: boolean): string {
+  return isScam ? `[SCAM] ${name}` : name;
 }
 
 const BUYER_COLUMNS: ExportColumn[] = [
@@ -146,7 +162,8 @@ const BUYER_COLUMNS: ExportColumn[] = [
   { header: "Country", width: 13 },
   { header: "Contact person", width: 28, pdf: 14 },
   { header: "Phone", width: 20 },
-  { header: "Mobile / WhatsApp", width: 20 },
+  { header: "Mobile", width: 20 },
+  { header: "WhatsApp", width: 20 },
   { header: "Phone / mobile", width: 0, pdf: 12 },
   { header: "Email", width: 32, pdf: 21 },
   { header: "Website", width: 28, pdf: 15 },
@@ -156,6 +173,8 @@ const BUYER_COLUMNS: ExportColumn[] = [
   { header: "Priority", width: 10 },
   { header: "Status", width: 15 },
   { header: "Unsubscribed", width: 13 },
+  { header: "Scam", width: 8 },
+  { header: "Why it is a scam", width: 40 },
 ];
 
 const SUPPLIER_COLUMNS: ExportColumn[] = [
@@ -165,13 +184,16 @@ const SUPPLIER_COLUMNS: ExportColumn[] = [
   { header: "Country", width: 13 },
   { header: "Contact person", width: 28, pdf: 14 },
   { header: "Phone", width: 20 },
-  { header: "Mobile / WhatsApp / WeChat", width: 22 },
+  { header: "Mobile / WeChat", width: 22 },
+  { header: "WhatsApp", width: 20 },
   { header: "Phone / mobile", width: 0, pdf: 12 },
   { header: "Email", width: 32, pdf: 21 },
   { header: "Website", width: 28, pdf: 15 },
   { header: "All people", width: 50 },
   { header: "What they make", width: 40 },
   { header: "Payment terms", width: 30 },
+  { header: "Scam", width: 8 },
+  { header: "Why it is a scam", width: 40 },
 ];
 
 /** The columns of one format, with each row cut down to match. */
@@ -193,7 +215,7 @@ export function buyerExportTable(rows: readonly BuyerExportRow[], people: Readon
       const atCompany = people.get(row.id) ?? [];
       const country = countryName(row.country);
       return [
-        row.company,
+        companyName(row.company, row.is_scam),
         exportAddress([row.location, row.city, row.state, country]),
         row.city,
         row.state,
@@ -201,7 +223,8 @@ export function buyerExportTable(rows: readonly BuyerExportRow[], people: Readon
         mainContact(row.contact_person, atCompany),
         row.phone,
         row.mobile,
-        phones(row.phone, row.mobile),
+        row.whatsapp,
+        phones(row.phone, row.mobile, companyWhatsapp(row)),
         row.email,
         row.website,
         peopleText(atCompany),
@@ -210,6 +233,8 @@ export function buyerExportTable(rows: readonly BuyerExportRow[], people: Readon
         row.priority ? BUYER_PRIORITY_LABELS[row.priority] : "",
         BUYER_STATUS_LABELS[row.status as BuyerStatus] ?? row.status,
         row.email_opt_out ? "Yes" : "",
+        row.is_scam ? "Yes" : "",
+        row.is_scam ? row.scam_reason : "",
       ];
     }),
   };
@@ -223,19 +248,22 @@ export function supplierExportTable(rows: readonly SupplierExportRow[], people: 
     rows: rows.map((row) => {
       const atCompany = people.get(row.id) ?? [];
       return [
-        row.name,
+        companyName(row.name, row.is_scam),
         exportAddress([row.location, row.city, row.country]),
         row.city,
         row.country,
         mainContact(row.contact_person, atCompany),
         row.phone,
         row.mobile,
-        phones(row.phone, row.mobile),
+        row.whatsapp,
+        phones(row.phone, row.mobile, companyWhatsapp(row)),
         row.email,
         row.website,
         peopleText(atCompany),
         row.makes,
         row.payment_terms,
+        row.is_scam ? "Yes" : "",
+        row.is_scam ? row.scam_reason : "",
       ];
     }),
   };
@@ -254,12 +282,13 @@ export function buyerFilterSummary(filters: BuyerFilters, campaignName: string |
     contactSummary(filters.has),
     filters.campaign === "none" ? "Emails: No campaign yet" : filters.campaign === "any" ? "Emails: Got a campaign" : filters.campaign ? `Emails: Got ${campaignName ?? "a campaign"}` : "",
     filters.called === "yes" ? "Calls: Called" : filters.called === "no" ? "Calls: Not called yet" : "",
+    filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : "",
   ];
   return parts.filter(Boolean).join(" · ");
 }
 
 export function supplierFilterSummary(filters: SupplierFilters): string {
-  const parts = [filters.country ? `Country: ${filters.country}` : "", filters.city ? `City: ${filters.city}` : "", filters.q ? `Search: "${filters.q}"` : "", contactSummary(filters.has)];
+  const parts = [filters.country ? `Country: ${filters.country}` : "", filters.city ? `City: ${filters.city}` : "", filters.q ? `Search: "${filters.q}"` : "", contactSummary(filters.has), filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : ""];
   return parts.filter(Boolean).join(" · ");
 }
 
