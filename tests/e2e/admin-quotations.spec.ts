@@ -76,7 +76,11 @@ test("a quotation is made on the phone and downloads as a PDF", async ({ page })
   await expect(lines).toHaveCount(2);
   const second = lines.nth(1);
   await second.getByLabel("Product", { exact: true }).selectOption({ label: "PP Biaxial Geogrid (Geogrid)" });
-  await second.getByLabel("How many m²").fill("1000");
+  // Counted in containers: the total m² is worked out (2 × 500).
+  await second.getByLabel("Container size").selectOption({ label: "40 ft container" });
+  await second.getByLabel("Containers").fill("2");
+  await second.getByLabel("m² per container").fill("500");
+  await expect(second.getByLabel("Total m²")).toHaveValue("1000");
   await second.getByLabel("Price per m² (INR)").fill("50");
   await expect(second.getByText("INR 50,000.00")).toBeVisible();
   await expect(page.getByText("INR 20,79,750.00")).toBeVisible();
@@ -102,13 +106,13 @@ test("a quotation is made on the phone and downloads as a PDF", async ({ page })
 
   const { data: saved } = await service()
     .from("sales_quotations")
-    .select("quote_number, buyer_id, incoterm, port_of_loading, port_of_discharge, production_time, delivery_time, sales_quotation_items(sort_order, product_name, grade, quantity_sqm, price_per_sqm)")
+    .select("quote_number, buyer_id, incoterm, port_of_loading, port_of_discharge, production_time, delivery_time, sales_quotation_items(sort_order, product_name, grade, container_type, containers, sqm_per_container, quantity_sqm, price_per_sqm)")
     .eq("company", BUYER)
     .single();
   const savedLines = [...((saved?.sales_quotation_items ?? []) as { sort_order: number }[])].sort((a, b) => a.sort_order - b.sort_order);
   expect(savedLines).toEqual([
-    { sort_order: 0, product_name: "HDPE Geomembrane", grade: "1.5 mm", quantity_sqm: 25000, price_per_sqm: 68.5 },
-    { sort_order: 1, product_name: "PP Biaxial Geogrid", grade: "", quantity_sqm: 1000, price_per_sqm: 50 },
+    { sort_order: 0, product_name: "HDPE Geomembrane", grade: "1.5 mm", container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 25000, price_per_sqm: 68.5 },
+    { sort_order: 1, product_name: "PP Biaxial Geogrid", grade: "", container_type: "40ft", containers: 2, sqm_per_container: 500, quantity_sqm: 1000, price_per_sqm: 50 },
   ]);
   expect(saved).toMatchObject({
     incoterm: "CIF",
@@ -128,7 +132,9 @@ test("a quotation is made on the phone and downloads as a PDF", async ({ page })
 
   // The saved form shows both lines again.
   await expect(lines).toHaveCount(2);
-  await expect(lines.nth(1).getByLabel("How many m²")).toHaveValue("1000");
+  await expect(lines.nth(0).getByLabel("How many m²")).toHaveValue("25000");
+  await expect(lines.nth(1).getByLabel("Containers")).toHaveValue("2");
+  await expect(lines.nth(1).getByLabel("Total m²")).toHaveValue("1000");
 
   // The list shows it, with both products and its total.
   await page.goto("/admin/quotations");

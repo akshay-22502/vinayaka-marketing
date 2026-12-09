@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
   amountInWords,
+  containerText,
   incotermText,
   moneyText,
   quantityText,
@@ -358,6 +359,7 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
                   <Text style={styles.bold}>{t(itemTitle(item))}</Text>
                   {item.product_id && categoryOf.get(item.product_id) ? <Text style={styles.muted}>{t(categoryOf.get(item.product_id))}</Text> : null}
                   {item.specification ? <Text style={{ marginTop: 2 }}>{t(item.specification)}</Text> : null}
+                  {containerText(item, currency) ? <Text style={{ marginTop: 2 }}>{t(containerText(item, currency))}</Text> : null}
                 </View>
                 <Text style={[styles.cell, styles.colQty]}>{quantityText(Number(item.quantity_sqm), currency)}</Text>
                 <Text style={[styles.cell, styles.colRate]}>{unitPriceText(Number(item.price_per_sqm), currency)}</Text>

@@ -53,6 +53,9 @@ type ItemRow = {
   spec_model_id: string | null;
   grade: string;
   specification: string;
+  container_type: string | null;
+  containers: number | null;
+  sqm_per_container: number | null;
   quantity_sqm: number;
   price_per_sqm: number;
 };
@@ -117,6 +120,9 @@ export async function saveQuotation(_previous: ActionResult | null, form: FormDa
       spec_model_id: item.spec_model_id,
       grade: item.spec_model_id ? (grades.get(item.spec_model_id)?.code ?? "") : "",
       specification: item.specification,
+      container_type: item.container_type,
+      containers: item.containers,
+      sqm_per_container: item.sqm_per_container,
       quantity_sqm: item.quantity_sqm,
       price_per_sqm: item.price_per_sqm,
     }));
