@@ -37,6 +37,9 @@ const buyer: BuyerExportRow = {
   contact_person: "Mr. Old Text",
   phone: "+971 4 000 0000",
   mobile: "+971 50 000 0000",
+  whatsapp: "",
+  is_scam: false,
+  scam_reason: "",
   email: "info@acme.example",
   website: "acme.example",
   priority: "high",
@@ -53,6 +56,9 @@ const supplier: SupplierExportRow = {
   contact_person: "",
   phone: "",
   mobile: "+86 1",
+  whatsapp: "",
+  is_scam: false,
+  scam_reason: "",
   email: "sales@maker.example",
   website: "maker.example",
   makes: "PP biaxial geogrid",
@@ -121,13 +127,16 @@ describe("export tables", () => {
       Country: "UAE",
       "Contact person": "Mr. Nevon Naidoo, Sales Manager",
       Phone: "+971 4 000 0000",
-      "Mobile / WhatsApp": "+971 50 000 0000",
+      Mobile: "+971 50 000 0000",
+      WhatsApp: "",
       Email: "info@acme.example",
       Website: "acme.example",
       "All people": "Mr. Nevon Naidoo, Sales Manager, +27 63, sales@prestgelab.co.za\nAsha, +27 11",
       Priority: "High",
       Status: "In discussion",
       Unsubscribed: "",
+      Scam: "",
+      "Why it is a scam": "",
     });
     expect(excel.columns.map((column) => column.header)).not.toContain("Phone / mobile");
   });
@@ -136,6 +145,21 @@ describe("export tables", () => {
     const table = tableFor(buyerExportTable([buyer], new Map(), parseBuyerFilters({}), null), "pdf");
     expect(table.columns.map((column) => column.header)).toEqual(["Company", "Address", "Contact person", "Phone / mobile", "Email", "Website"]);
     expect(table.rows[0]).toEqual(["Acme Roads & Bridges", "Deira, Dubai, UAE", "Mr. Old Text", "+971 4 000 0000\n+971 50 000 0000", "info@acme.example", "acme.example"]);
+  });
+
+  it("marks scam companies and adds a separate WhatsApp number", () => {
+    const scam = { ...buyer, is_scam: true, scam_reason: "Lookalike email domain", whatsapp: "+971 55 111 1111" };
+    const excel = tableFor(buyerExportTable([scam], new Map(), parseBuyerFilters({}), null), "xlsx");
+    const row = Object.fromEntries(excel.columns.map((column, index) => [column.header, excel.rows[0][index]]));
+    expect(row).toMatchObject({ Company: "[SCAM] Acme Roads & Bridges", WhatsApp: "+971 55 111 1111", Scam: "Yes", "Why it is a scam": "Lookalike email domain" });
+    const pdf = tableFor(buyerExportTable([scam], new Map(), parseBuyerFilters({}), null), "pdf");
+    expect(pdf.rows[0][0]).toBe("[SCAM] Acme Roads & Bridges");
+    expect(pdf.rows[0][3]).toBe("+971 4 000 0000\n+971 50 000 0000\nWhatsApp +971 55 111 1111");
+    // A blank WhatsApp is the mobile number, which is already in the cell.
+    expect(tableFor(buyerExportTable([buyer], new Map(), parseBuyerFilters({}), null), "pdf").rows[0][3]).toBe("+971 4 000 0000\n+971 50 000 0000");
+    const supplierRow = tableFor(supplierExportTable([{ ...supplier, is_scam: true, scam_reason: "Took the advance" }], new Map(), parseSupplierFilters({})), "xlsx");
+    expect(supplierRow.rows[0][0]).toBe("[SCAM] Taian Maker");
+    expect(supplierRow.rows[0].slice(-2)).toEqual(["Yes", "Took the advance"]);
   });
 
   it("writes suppliers", () => {
@@ -160,6 +184,7 @@ describe("export tables", () => {
     const filters = parseBuyerFilters({ country: "IN", status: "contacted", has: "email", called: "no", q: "infra" });
     expect(buyerFilterSummary(filters, null)).toBe('Country: India · Status: Contacted · Search: "infra" · Contact: Has email · Calls: Not called yet');
     expect(buyerFilterSummary(parseBuyerFilters({}), null)).toBe("");
+    expect(buyerFilterSummary(parseBuyerFilters({ scam: "hide" }), null)).toBe("Scam: Hide scam companies");
   });
 });
 
@@ -190,12 +215,13 @@ describe("filters as queries", () => {
 
   it("applies every buyer filter the list has", () => {
     const { query, calls } = recorder();
-    applyBuyerFilters(query, parseBuyerFilters({ country: "IN", city: "Pune", status: "contacted", q: "a_b", campaign: "none", called: "yes", has: "email" }), { emailed: ["e1"], called: [] });
+    applyBuyerFilters(query, parseBuyerFilters({ country: "IN", city: "Pune", status: "contacted", q: "a_b", campaign: "none", called: "yes", has: "email", scam: "hide" }), { emailed: ["e1"], called: [] });
     expect(calls).toEqual([
       ["eq", "country", "IN"],
       ["eq", "city", "Pune"],
       ["eq", "status", "contacted"],
       ["ilike", "company", "%a\\_b%"],
+      ["eq", "is_scam", false],
       ["not", "id", "in", "(e1)"],
       ["in", "id", ["00000000-0000-0000-0000-000000000000"]],
       ["neq", "email", ""],
@@ -204,10 +230,11 @@ describe("filters as queries", () => {
 
   it("applies the supplier filters", () => {
     const { query, calls } = recorder();
-    applySupplierFilters(query, parseSupplierFilters({ country: "China", q: "tai", has: "no-phone" }));
+    applySupplierFilters(query, parseSupplierFilters({ country: "China", q: "tai", has: "no-phone", scam: "only" }));
     expect(calls).toEqual([
       ["eq", "country", "China"],
       ["ilike", "name", "%tai%"],
+      ["eq", "is_scam", true],
       ["eq", "phone", ""],
       ["eq", "mobile", ""],
     ]);

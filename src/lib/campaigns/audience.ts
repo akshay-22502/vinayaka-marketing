@@ -35,7 +35,7 @@ export const CAMPAIGN_COLUMNS =
 export type TemplateRow = { id: string; name: string; subject: string; html: string; updated_at: string };
 
 /**
- * The buyers a campaign matches (country and status), split into who gets it now and why the
+ * The buyers a campaign matches (country and status, never one marked as a scam), split into who gets it now and why the
  * others don't. Runs with the admin's session, so row level security applies.
  */
 export async function loadAudience(
@@ -43,7 +43,7 @@ export async function loadAudience(
   campaign: Pick<CampaignRow, "id" | "audience" | "country" | "supplier_country" | "buyer_statuses">,
 ): Promise<Audience> {
   if (campaign.audience === "suppliers") return loadSupplierAudience(supabase, campaign);
-  let query = supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).in("status", campaign.buyer_statuses).order("company").order("id");
+  let query = supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).in("status", campaign.buyer_statuses).eq("is_scam", false).order("company").order("id");
   const countries = campaignBuyerCountries(campaign.country);
   if (countries) query = query.in("country", countries);
 
@@ -64,7 +64,7 @@ export async function loadAudience(
  * split the same way as buyers. Suppliers have no status, so buyer statuses play no part.
  */
 async function loadSupplierAudience(supabase: SupabaseClient, campaign: Pick<CampaignRow, "id" | "supplier_country">): Promise<Audience> {
-  let query = supabase.from("suppliers").select(SUPPLIER_AUDIENCE_COLUMNS).order("name").order("id");
+  let query = supabase.from("suppliers").select(SUPPLIER_AUDIENCE_COLUMNS).eq("is_scam", false).order("name").order("id");
   if (campaign.supplier_country) query = query.ilike("country", campaign.supplier_country.replace(/[\\%_]/g, (character) => `\\${character}`));
 
   const [suppliers, sent, recent] = await Promise.all([

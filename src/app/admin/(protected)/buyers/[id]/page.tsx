@@ -10,6 +10,7 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { ScamFields, ScamWarning } from "@/components/admin/ScamFlag";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import { PORTAL_MEMBER_COLUMNS, PortalAccessSection, type PortalMemberCard } from "@/components/admin/PortalAccessSection";
 import {
@@ -21,6 +22,7 @@ import {
   BUYER_STATUS_LABELS,
   CONTACT_METHOD_LABELS,
   buyerPlace,
+  companyWhatsapp,
   isContactMethod,
   websiteHref,
 } from "@/lib/admin/buyers";
@@ -51,6 +53,9 @@ type BuyerRow = {
   contact_person: string;
   phone: string;
   mobile: string;
+  whatsapp: string;
+  is_scam: boolean;
+  scam_reason: string;
   email: string;
   website: string;
   priority: string | null;
@@ -64,7 +69,7 @@ type BuyerRow = {
 type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, interested_in, location, city, state, contact_person, phone, mobile, email, website, priority, status, source, email_opt_out, created_at, updated_at";
+  "id, company, country, buyer_type, interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -105,7 +110,7 @@ function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
       <Field label="Area / address" name="location" maxLength={200} defaultValue={buyer?.location} hint="Optional: the area or street address." />
       <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={buyer?.phone} />
       <Field
-        label="Mobile / WhatsApp"
+        label="Mobile"
         name="mobile"
         type="tel"
         inputMode="tel"
@@ -113,9 +118,19 @@ function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
         defaultValue={buyer?.mobile}
         hint="With the country code, for example +971 50 123 4567."
       />
+      <Field
+        label="WhatsApp"
+        name="whatsapp"
+        type="tel"
+        inputMode="tel"
+        maxLength={100}
+        defaultValue={buyer?.whatsapp}
+        hint="With the country code. Leave blank when it is the mobile number."
+      />
       <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={buyer?.email} />
       <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={buyer?.website} />
       <Field label="Source" name="source" maxLength={300} defaultValue={buyer?.source} hint="Where the contact details came from." />
+      <ScamFields isScam={buyer?.is_scam ?? false} reason={buyer?.scam_reason ?? ""} />
     </div>
   );
 }
@@ -160,7 +175,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const sentCampaigns = (await sentCampaignsFor(supabase, [buyer.id])).get(buyer.id) ?? [];
 
   const call = telHref(buyer.mobile) ?? telHref(buyer.phone);
-  const whatsapp = whatsappHref(buyer.mobile);
+  const whatsapp = whatsappHref(companyWhatsapp(buyer));
   const mailto = safeMailto(buyer.email);
   const website = websiteHref(buyer.website);
   const canSendTemplate = firstEmail(buyer.email) !== null && !buyer.email_opt_out;
@@ -181,6 +196,8 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       <div className="mt-3">
         <PageHeader title={buyer.company} intro={place} action={<BuyerStatusBadge status={buyer.status} />} />
       </div>
+
+      {buyer.is_scam ? <ScamWarning reason={buyer.scam_reason} noun="buyer" /> : null}
 
       {emailed ? (
         <p role="status" className="mt-4 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">

@@ -5,7 +5,8 @@ import { SearchIcon } from "@/components/admin/BuyerListControls";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ExportLinks } from "@/components/admin/ExportLinks";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { buyerPlace, distinctCities } from "@/lib/admin/buyers";
+import { ScamBadge } from "@/components/admin/ScamFlag";
+import { SCAM_FILTERS, SCAM_FILTER_LABELS, SCAM_FILTER_SUMMARY, buyerPlace, distinctCities, type ScamFilter } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactFiltersParam, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Suppliers" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-type SupplierListRow = { id: string; name: string; country: string; city: string; location: string; makes: string };
+type SupplierListRow = { id: string; name: string; country: string; city: string; location: string; makes: string; is_scam: boolean };
 
 // Same look as the admin form fields (Field.tsx is a client module, so its class is not imported here).
 const searchInput =
@@ -45,7 +46,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
   const { from, to } = rangeForPage(page);
 
   // By name; the id breaks ties so a supplier never moves between pages.
-  const listQuery = applySupplierFilters(supabase.from("suppliers").select("id, name, country, city, location, makes").order("name").order("id").range(from, to), filters);
+  const listQuery = applySupplierFilters(supabase.from("suppliers").select("id, name, country, city, location, makes, is_scam").order("name").order("id").range(from, to), filters);
   const listed = await listQuery;
   if (listed.error) throw new Error(`Could not load suppliers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as SupplierListRow[];
@@ -67,7 +68,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
     }
   }
 
-  const anyFilter = filters.q !== "" || filters.country !== "" || filters.city !== "" || filters.has.length > 0;
+  const anyFilter = filters.q !== "" || filters.country !== "" || filters.city !== "" || filters.has.length > 0 || filters.scam !== "";
 
   return (
     <>
@@ -87,6 +88,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
           <form action="/admin/suppliers" method="get" role="search" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_auto]">
             {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
             {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
+            {filters.scam ? <input type="hidden" name="scam" value={filters.scam} /> : null}
             <div className="relative min-w-0">
               <label htmlFor="supplier-search" className="sr-only">
                 Search by name
@@ -150,6 +152,17 @@ export default async function SuppliersPage({ searchParams }: Props) {
                 })),
               ]}
             />
+            <FilterMenu
+              label="Scam"
+              groupLabel="Filter by scam companies"
+              value={SCAM_FILTER_SUMMARY[filters.scam]}
+              narrowed={filters.scam !== ""}
+              options={(["", ...SCAM_FILTERS] as ScamFilter[]).map((scam) => ({
+                href: suppliersHref({ ...filters, scam, page: 1 }),
+                label: SCAM_FILTER_LABELS[scam],
+                active: filters.scam === scam,
+              }))}
+            />
           </>
         }
       />
@@ -181,8 +194,13 @@ export default async function SuppliersPage({ searchParams }: Props) {
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
                 {rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50">
+                  <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-slate-50"}>
                     <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
+                      {row.is_scam ? (
+                        <span className="mr-2 align-middle">
+                          <ScamBadge />
+                        </span>
+                      ) : null}
                       <Link href={`/admin/suppliers/${row.id}`} className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                         {row.name}
                       </Link>

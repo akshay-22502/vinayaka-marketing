@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { containsPattern } from "./buyers";
+import { containsPattern, parseScamFilter, whatsappAndScamFields, type ScamFilter } from "./buyers";
 import { applyContactFilters, contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
 import { line, paragraphs } from "./schemas";
 
@@ -19,6 +19,8 @@ export type SupplierFilters = {
   city: string;
   /** Which contact details a supplier must have (or lack); see contact-filters.ts. */
   has: ContactFilter[];
+  /** Scam companies: "" shows every supplier, "hide" leaves them out, "only" shows just them. */
+  scam: ScamFilter;
   page: number;
 };
 
@@ -37,6 +39,7 @@ export function parseSupplierFilters(params: SearchParams): SupplierFilters {
     country: (firstValue(params.country) ?? "").trim().slice(0, SEARCH_MAX),
     city: (firstValue(params.city) ?? "").trim().slice(0, SEARCH_MAX),
     has: parseContactFilters(params.has),
+    scam: parseScamFilter(params.scam),
     page: page >= 1 ? page : 1,
   };
 }
@@ -48,6 +51,7 @@ export function suppliersHref(filters: Partial<SupplierFilters>): string {
   if (filters.city) query.set("city", filters.city);
   if (filters.q) query.set("q", filters.q);
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
+  if (filters.scam) query.set("scam", filters.scam);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/suppliers?${text}` : "/admin/suppliers";
@@ -59,7 +63,8 @@ export const supplierSchema = z.object({
   city: line("City", 100),
   location: line("Area / address", 200),
   phone: line("Phone", 100),
-  mobile: line("Mobile / WhatsApp / WeChat", 100),
+  mobile: line("Mobile / WeChat", 100),
+  ...whatsappAndScamFields,
   email: line("Email", 200),
   website: line("Website", 300),
   makes: paragraphs("What they make", 1000),
@@ -69,7 +74,7 @@ export const supplierSchema = z.object({
 
 /** The filter methods used here, each returning the same kind of query. */
 type SupplierChain = {
-  eq: (column: string, value: string) => SupplierChain;
+  eq: (column: string, value: string | boolean) => SupplierChain;
   neq: (column: string, value: string) => SupplierChain;
   or: (filters: string) => SupplierChain;
   ilike: (column: string, pattern: string) => SupplierChain;
@@ -82,5 +87,6 @@ export function applySupplierFilters<Q>(query: Q, filters: SupplierFilters): Q {
   if (filters.country) next = next.eq("country", filters.country);
   if (filters.city) next = next.eq("city", filters.city);
   if (filters.q) next = next.ilike("name", containsPattern(filters.q));
+  if (filters.scam) next = next.eq("is_scam", filters.scam === "only");
   return applyContactFilters(next, filters.has) as unknown as Q;
 }

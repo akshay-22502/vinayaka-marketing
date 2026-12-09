@@ -5,6 +5,7 @@ import {
   buyerNoteSchema,
   buyerPlace,
   buyerSchema,
+  companyWhatsapp,
   buyersHref,
   containsPattern,
   distinctCities,
@@ -85,6 +86,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       campaign: "",
       has: [],
       called: "",
+      scam: "",
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -95,9 +97,14 @@ describe("parseBuyerFilters and buyersHref", () => {
       campaign: "",
       has: [],
       called: "",
+      scam: "",
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);
+    expect(parseBuyerFilters({ scam: "hide" }).scam).toBe("hide");
+    expect(parseBuyerFilters({ scam: "only" }).scam).toBe("only");
+    expect(parseBuyerFilters({ scam: "yes" }).scam).toBe("");
+    expect(buyersHref({ scam: "only", page: 1 })).toBe("/admin/buyers?scam=only");
     expect(parseBuyerFilters({ campaign: "none" }).campaign).toBe("none");
     expect(parseBuyerFilters({ campaign: "any" }).campaign).toBe("any");
     expect(parseBuyerFilters({ campaign: "11111111-1111-4111-8111-11111111111A" }).campaign).toBe("11111111-1111-4111-8111-11111111111a");
@@ -169,6 +176,15 @@ describe("buyer schemas", () => {
       ok: true,
       data: { company: "Dutco", country: "AE", status: "contacted", priority: "high", email: "", city: "Dubai", state: "Dubai", location: "" },
     });
+  });
+
+  it("reads the WhatsApp number and the scam tick box, unticked by default", () => {
+    const plain = parseForm(buyerSchema, form({ company: "Dutco", country: "AE" }));
+    expect(plain).toMatchObject({ ok: true, data: { whatsapp: "", is_scam: false, scam_reason: "" } });
+    const scam = parseForm(buyerSchema, form({ company: "Prestige", country: "ZA", whatsapp: " +27 63 000 ", is_scam: "on", scam_reason: " Lookalike domain " }));
+    expect(scam).toMatchObject({ ok: true, data: { whatsapp: "+27 63 000", is_scam: true, scam_reason: "Lookalike domain" } });
+    expect(companyWhatsapp({ whatsapp: " ", mobile: "+971 50" })).toBe("+971 50");
+    expect(companyWhatsapp({ whatsapp: "+971 55", mobile: "+971 50" })).toBe("+971 55");
   });
 
   it("an existing buyer's details never carry a status, and a blank priority is null", () => {

@@ -31,7 +31,7 @@ async function createBuyer(page: Page, name: string, country: "India" | "United 
   await page.getByLabel("Company").fill(name);
   await page.getByLabel("Country").selectOption({ label: country });
   await page.getByLabel("Priority").selectOption({ label: "High" });
-  await page.getByLabel("Mobile / WhatsApp").fill("+971 50 123 4567");
+  await page.getByLabel("Mobile", { exact: true }).fill("+971 50 123 4567");
   await page.getByLabel("Email").fill("buyer@example.com");
   await saveForm(page);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
@@ -279,6 +279,40 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   await expect(page).toHaveURL(/has=no-contact$/);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+});
+
+test("a buyer marked as a scam shows a red Scam mark, its own WhatsApp number, and can be hidden from the list", async ({ page }) => {
+  const scam = company("scam-flag");
+  const honest = company("scam-honest");
+  await createBuyer(page, scam, "India");
+  await page.getByLabel("WhatsApp").fill("+91 99999 00000");
+  await page.getByLabel("Mark as scam").check();
+  await page.getByLabel("Why it is a scam").fill("Lookalike email domain, wants open-account terms.");
+  await saveForm(page);
+
+  const warning = page.getByRole("alert").filter({ hasText: "Marked as a scam company" });
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("Lookalike email domain");
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/919999900000");
+  await expect(page.getByLabel("Mark as scam")).toBeChecked();
+
+  const inserted = await service().from("wholesale_buyers").insert({ company: honest, country: "IN" });
+  expect(inserted.error).toBeNull();
+
+  await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E scam")}`);
+  await expect(rowOf(page, scam)).toContainText("Scam");
+  await expect(rowOf(page, honest)).not.toContainText("Scam");
+
+  await (await openFilter(page, "Scam")).getByRole("link", { name: "Hide scam companies" }).click();
+  await expect(page).toHaveURL(/scam=hide/);
+  await expect(page.getByRole("link", { name: honest })).toBeVisible();
+  await expect(page.getByRole("link", { name: scam })).toHaveCount(0);
+
+  await (await openFilter(page, "Scam")).getByRole("link", { name: "Only scam companies" }).click();
+  await expect(page).toHaveURL(/scam=only/);
+  await expect(page.getByRole("link", { name: scam })).toBeVisible();
+  await expect(page.getByRole("link", { name: honest })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
 

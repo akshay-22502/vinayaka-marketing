@@ -24,7 +24,7 @@ export async function loadBuyerFilterIds(supabase: SupabaseClient, filters: Buye
 
 /** The filter methods used here, each returning the same kind of query. */
 type Chain = {
-  eq: (column: string, value: string) => Chain;
+  eq: (column: string, value: string | boolean) => Chain;
   neq: (column: string, value: string) => Chain;
   or: (filters: string) => Chain;
   in: (column: string, values: string[]) => Chain;
@@ -41,6 +41,7 @@ export function applyBuyerFilters<Q>(query: Q, filters: BuyerFilters, ids: Buyer
   if (filters.city) next = next.eq("city", filters.city);
   if (filters.status) next = next.eq("status", filters.status);
   if (filters.q) next = next.ilike("company", containsPattern(filters.q));
+  if (filters.scam) next = next.eq("is_scam", filters.scam === "only");
 
   // Emails: buyers sent a given campaign (or any), or never emailed by one.
   if (filters.campaign === "none") {
