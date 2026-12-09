@@ -246,11 +246,13 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   const withEmail = company("contact-email");
   const withMobile = company("contact-mobile");
   const without = company("contact-none");
+  const withBoth = company("contact-both");
   // One insert per row: a bulk insert sends NULL for keys a row leaves out.
   const rows: Record<string, string>[] = [
     { company: withEmail, country: "IN", email: "a@example.com" },
     { company: withMobile, country: "IN", mobile: "+91 98765 43210", website: "example.com" },
     { company: without, country: "IN", website: "example.org" },
+    { company: withBoth, country: "IN", email: "b@example.com", phone: "+91 79 0000 0000" },
   ];
   for (const row of rows) {
     const inserted = await service().from("wholesale_buyers").insert(row);
@@ -266,19 +268,26 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
   await expect(page.getByRole("link", { name: without })).toHaveCount(0);
 
-  // A second pill narrows further: email or phone, and a phone.
-  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has phone" }).click();
-  await expect(page).toHaveURL(/has=contact%2Cphone$/);
-  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
-  await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
-
   // Tapping a picked pill switches it off; "No email or phone" finds the buyers to research.
-  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has phone" }).click();
-  await expect(page).toHaveURL(/has=contact$/);
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email or phone" }).click();
+  await expect(page).not.toHaveURL(/has=/);
   await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
   await expect(page).toHaveURL(/has=no-contact$/);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
+  await expect(page).not.toHaveURL(/has=/);
+
+  // Several picks match any of them: No email + No phone lists buyers missing either one.
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email", exact: true }).click();
+  await expect(page).toHaveURL(/has=no-email$/);
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No phone", exact: true }).click();
+  await expect(page).toHaveURL(/has=no-email%2Cno-phone$/);
+  await expect(page.getByRole("link", { name: without })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
+  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
+  // A buyer with both an email and a phone is not missing either.
+  await expect(page.getByRole("link", { name: withBoth })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
 

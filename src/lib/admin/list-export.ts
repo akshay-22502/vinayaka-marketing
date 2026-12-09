@@ -270,7 +270,7 @@ export function supplierExportTable(rows: readonly SupplierExportRow[], people: 
 }
 
 function contactSummary(has: BuyerFilters["has"]): string {
-  return has.length > 0 ? `Contact: ${has.map((filter) => CONTACT_FILTER_LABELS[filter]).join(", ")}` : "";
+  return has.length > 0 ? `Contact: ${has.map((filter) => CONTACT_FILTER_LABELS[filter]).join(" or ")}` : "";
 }
 
 export function buyerFilterSummary(filters: BuyerFilters, campaignName: string | null): string {
