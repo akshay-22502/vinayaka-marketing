@@ -33,7 +33,7 @@ vi.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidat
 const requireAdmin = vi.fn();
 vi.mock("@/lib/admin/require-admin", () => ({ requireAdmin: () => requireAdmin() }));
 
-const { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer, updateBuyerNote } = await import("@/app/admin/(protected)/buyers/actions");
+const { addBuyerLog, addBuyerNote, deleteBuyer, deleteBuyerLog, deleteBuyerNote, saveBuyer, setCampaignReplied, updateBuyerLog, updateBuyerNote } = await import("@/app/admin/(protected)/buyers/actions");
 
 const BUYER_ID = "0b5f2c1e-8d7a-4c3b-9e21-5a6f7d8c9b10";
 const NOTE_ID = "1c6f3d2e-9e8b-4d4c-8f32-6b7a8e9d0c21";
@@ -86,7 +86,9 @@ describe("parseBuyerFilters and buyersHref", () => {
       q: "dutco",
       campaign: "",
       has: [],
-      called: "",
+      emailLog: "",
+      callLog: "",
+      campaignLog: "",
       scam: "",
       type: "",
       page: 2,
@@ -98,7 +100,9 @@ describe("parseBuyerFilters and buyersHref", () => {
       q: "",
       campaign: "",
       has: [],
-      called: "",
+      emailLog: "",
+      callLog: "",
+      campaignLog: "",
       scam: "",
       type: "",
       page: 1,
@@ -116,10 +120,18 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ campaign: "any" }).campaign).toBe("any");
     expect(parseBuyerFilters({ campaign: "11111111-1111-4111-8111-11111111111A" }).campaign).toBe("11111111-1111-4111-8111-11111111111a");
     expect(parseBuyerFilters({ campaign: "x'); drop" }).campaign).toBe("");
-    expect(parseBuyerFilters({ called: "yes" }).called).toBe("yes");
-    expect(parseBuyerFilters({ called: "no" }).called).toBe("no");
-    expect(parseBuyerFilters({ called: "maybe" }).called).toBe("");
-    expect(buyersHref({ country: "IN", called: "no" })).toBe("/admin/buyers?country=IN&called=no");
+    // The old Calls filter still works, as the Call log's "any" and "none".
+    expect(parseBuyerFilters({ called: "yes" }).callLog).toBe("any");
+    expect(parseBuyerFilters({ called: "no" }).callLog).toBe("none");
+    expect(parseBuyerFilters({ called: "maybe" }).callLog).toBe("");
+    expect(parseBuyerFilters({ call_log: "call_back" }).callLog).toBe("call_back");
+    expect(parseBuyerFilters({ call_log: "replied" }).callLog).toBe("");
+    expect(parseBuyerFilters({ email_log: "replied" }).emailLog).toBe("replied");
+    expect(parseBuyerFilters({ email_log: "opened" }).emailLog).toBe("");
+    expect(parseBuyerFilters({ campaign_log: "opened" }).campaignLog).toBe("opened");
+    expect(parseBuyerFilters({ campaign_log: "none" }).campaignLog).toBe("none");
+    expect(buyersHref({ country: "IN", callLog: "none" })).toBe("/admin/buyers?country=IN&call_log=none");
+    expect(buyersHref({ emailLog: "replied", campaignLog: "any" })).toBe("/admin/buyers?email_log=replied&campaign_log=any");
   });
 
   it("writes only the filters that are set", () => {
@@ -237,10 +249,10 @@ describe("buyer schemas", () => {
       ok: true,
       data: { body: "", status: "onboarded", method: null },
     });
-    // A logged call alone is enough, and moves a buyer who was not contacted yet to Contacted.
+    // An old contact method is kept, but never moves the company status any more.
     expect(parseInput(buyerNoteSchema, { status: "not_contacted", currentStatus: "not_contacted", method: "call", body: "" })).toEqual({
       ok: true,
-      data: { body: "", status: "contacted", method: "call" },
+      data: { body: "", status: null, method: "call" },
     });
     expect(parseInput(buyerNoteSchema, { status: "in_discussion", currentStatus: "in_discussion", method: "whatsapp", body: "Sent photos" })).toEqual({
       ok: true,
@@ -270,10 +282,10 @@ describe("buyerNoteEditSchema", () => {
     });
   });
 
-  it("a contact method on a Not contacted buyer's note records Contacted", () => {
+  it("a contact method no longer moves a Not contacted buyer", () => {
     expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "not_contacted", method: "call", body: "Spoke to purchase" })).toEqual({
       ok: true,
-      data: { body: "Spoke to purchase", status: "contacted", method: "call" },
+      data: { body: "Spoke to purchase", status: null, method: "call" },
     });
   });
 
@@ -294,6 +306,10 @@ describe("buyer actions", () => {
     ["addBuyerNote", () => addBuyerNote(BUYER_ID, { status: "contacted", currentStatus: "", body: "x" })],
     ["deleteBuyerNote", () => deleteBuyerNote(NOTE_ID)],
     ["updateBuyerNote", () => updateBuyerNote(NOTE_ID, { status: "", currentStatus: "", method: "call", body: "" })],
+    ["addBuyerLog", () => addBuyerLog(BUYER_ID, { kind: "call", status: "answered", channel: "phone", body: "", date: "", followUpOn: "" })],
+    ["updateBuyerLog", () => updateBuyerLog(NOTE_ID, { kind: "call", status: "answered", channel: "phone", body: "", date: "", followUpOn: "" })],
+    ["deleteBuyerLog", () => deleteBuyerLog(NOTE_ID)],
+    ["setCampaignReplied", () => setCampaignReplied(NOTE_ID, true)],
   ] as const)("%s sends a visitor to the login page and touches nothing", async (_name, run) => {
     const { queries } = createFakeSupabase({});
     requireAdmin.mockImplementation(() => {
@@ -367,7 +383,7 @@ describe("buyer actions", () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/buyers/${BUYER_ID}`);
   });
 
-  it("marking an old note as a call moves a Not contacted buyer to the newest note's status", async () => {
+  it("giving an old note a status moves the buyer to the newest note's status", async () => {
     let selects = 0;
     const { queries } = fakeSupabase((query) => {
       if (query.ops[0].name === "select") {
@@ -376,7 +392,7 @@ describe("buyer actions", () => {
       }
       return { data: [{ id: NOTE_ID }] };
     });
-    await expect(updateBuyerNote(NOTE_ID, { status: "", currentStatus: "not_contacted", method: "call", body: "Called" })).resolves.toEqual({ ok: true });
+    await expect(updateBuyerNote(NOTE_ID, { status: "contacted", currentStatus: "not_contacted", method: "call", body: "Called" })).resolves.toEqual({ ok: true });
     expect(queries[1].ops[0].args[0]).toEqual({ body: "Called", status: "contacted", method: "call" });
     expect(queries[2].table).toBe("wholesale_buyer_notes");
     expect(opNames(queries[2])).toEqual(["select", "eq", "not", "order", "limit"]);

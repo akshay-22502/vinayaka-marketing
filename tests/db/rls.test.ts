@@ -496,7 +496,7 @@ describe("wholesale buyers", () => {
 
   it("are hidden from visitors and signed-in non-admins, who cannot write them either", async () => {
     for (const client of [anon, member]) {
-      for (const table of ["wholesale_buyers", "wholesale_buyer_notes"]) {
+      for (const table of ["wholesale_buyers", "wholesale_buyer_notes", "wholesale_buyer_logs", "wholesale_buyer_status_backup"]) {
         const { data } = await client.from(table).select("*");
         expect(data ?? [], table).toHaveLength(0);
       }
@@ -527,6 +527,55 @@ describe("wholesale buyers", () => {
     expect(notes.data).toHaveLength(2);
     const removed = await admin.from("wholesale_buyer_notes").delete().eq("id", plain.data!.id).select("id");
     expect(removed.data).toHaveLength(1);
+  });
+
+  it("email and call log entries set the buyer's own log statuses, and leave the company status alone", async () => {
+    const id = await insert("wholesale_buyers", { company: `Logs ${run}`, country: "IN" });
+    for (const client of [anon, member]) {
+      expect((await client.from("wholesale_buyer_logs").insert({ buyer_id: id, kind: "email", status: "sent" })).error).not.toBeNull();
+    }
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+    const first = await admin
+      .from("wholesale_buyer_logs")
+      .insert({ buyer_id: id, kind: "call", status: "call_back", channel: "phone", follow_up_on: "2030-01-15", happened_at: yesterday })
+      .select("id")
+      .single();
+    expect(first.error).toBeNull();
+    const second = await admin.from("wholesale_buyer_logs").insert({ buyer_id: id, kind: "call", status: "no_answer", channel: "whatsapp" }).select("id").single();
+    expect((await admin.from("wholesale_buyer_logs").insert({ buyer_id: id, kind: "email", status: "replied" })).error).toBeNull();
+    let buyer = await admin.from("wholesale_buyers").select("status, email_status, call_status, call_back_on").eq("id", id).single();
+    expect(buyer.data).toEqual({ status: "not_contacted", email_status: "replied", call_status: "no_answer", call_back_on: null });
+
+    await admin.from("wholesale_buyer_logs").delete().eq("id", second.data!.id);
+    buyer = await admin.from("wholesale_buyers").select("status, email_status, call_status, call_back_on").eq("id", id).single();
+    expect(buyer.data).toEqual({ status: "not_contacted", email_status: "replied", call_status: "call_back", call_back_on: "2030-01-15" });
+
+    // Each log only takes its own statuses; a call needs phone or WhatsApp.
+    expect((await service.from("wholesale_buyer_logs").insert({ buyer_id: id, kind: "email", status: "answered" })).error?.code).toBe("23514");
+    expect((await service.from("wholesale_buyer_logs").insert({ buyer_id: id, kind: "call", status: "answered" })).error?.code).toBe("23514");
+  });
+
+  it("campaign emails set the campaign status: sent, opened, replied, and unsubscribed above all", async () => {
+    const id = await insert("wholesale_buyers", { company: `Campaign log ${run}`, country: "IN", email: `log-${run}@example.test` });
+    const campaign = await insert("email_campaigns", { name: `Log ${run}` });
+    let buyer = await service.from("wholesale_buyers").select("campaign_status").eq("id", id).single();
+    expect(buyer.data?.campaign_status).toBeNull();
+    const recipient = await service
+      .from("email_campaign_recipients")
+      .insert({ campaign_id: campaign, buyer_id: id, email: `log-${run}@example.test`, company: "x", status: "sent", sent_at: new Date().toISOString() })
+      .select("id, tracking_token")
+      .single();
+    expect(recipient.error).toBeNull();
+    const status = async () => (await service.from("wholesale_buyers").select("campaign_status").eq("id", id).single()).data?.campaign_status;
+    expect(await status()).toBe("sent");
+    await anon.rpc("record_email_open", { token: recipient.data!.tracking_token });
+    expect(await status()).toBe("opened");
+    await admin.from("email_campaign_recipients").update({ replied_at: new Date().toISOString() }).eq("id", recipient.data!.id);
+    expect(await status()).toBe("replied");
+    await service.from("wholesale_buyers").update({ email_opt_out: true }).eq("id", id);
+    expect(await status()).toBe("unsubscribed");
+    await service.from("wholesale_buyers").update({ email_opt_out: false }).eq("id", id);
+    expect(await status()).toBe("replied");
   });
 
   it("refuses unknown statuses, countries and empty notes", async () => {
@@ -834,7 +883,7 @@ describe("database guards", () => {
         "email_campaigns", "email_templates", "people", "portal_login_codes", "portal_members", "ports", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotation_items", "sales_quotations", "site_settings", "spec_models", "spec_properties",
-        "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_notes", "wholesale_buyers",
+        "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_logs", "wholesale_buyer_notes", "wholesale_buyer_status_backup", "wholesale_buyers",
       ],
     );
     expect(rows.filter((row) => !row.rowsecurity).map((row) => row.tablename)).toEqual([]);

@@ -5,6 +5,7 @@ import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { ExportLinks } from "@/components/admin/ExportLinks";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
+import { LogStatusBadge } from "@/components/admin/LogStatusBadge";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import {
@@ -20,6 +21,7 @@ import {
   distinctCities,
   parseBuyerFilters,
   type BuyerCountry,
+  type BuyerFilters,
   type BuyerPriority,
   type BuyerTypeRow,
   type ScamFilter,
@@ -27,7 +29,8 @@ import {
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
+import { sentCampaignOptions } from "@/lib/campaigns/buyer-campaigns";
+import { CALL_LOG_STATUSES, CAMPAIGN_LOG_STATUSES, EMAIL_LOG_STATUSES, logFilterSummary } from "@/lib/admin/buyer-logs";
 import { applyBuyerFilters, loadBuyerFilterIds } from "@/lib/admin/buyer-list-query";
 import { countryName, formatDateIst } from "@/lib/format";
 
@@ -47,12 +50,28 @@ type BuyerListRow = {
   priority: BuyerPriority | null;
   status: string;
   is_scam: boolean;
+  email_status: string | null;
+  call_status: string | null;
+  call_back_on: string | null;
+  campaign_status: string | null;
 };
 
-const LIST_COLUMNS = "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam";
+const LIST_COLUMNS =
+  "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam, email_status, call_status, call_back_on, campaign_status";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
-/** What the Emails filter button says: "All", "No campaign yet", or the campaign's name. */
+/** The options of a log filter (Email log, Call log, Campaign log): all, none yet, any, then each status. */
+function logFilterOptions(kind: "email" | "call" | "campaign", filters: BuyerFilters, key: "emailLog" | "callLog" | "campaignLog") {
+  const statuses: readonly string[] = kind === "email" ? EMAIL_LOG_STATUSES : kind === "call" ? CALL_LOG_STATUSES : CAMPAIGN_LOG_STATUSES;
+  const values = ["", "none", "any", ...statuses];
+  return values.map((value) => ({
+    href: buyersHref({ ...filters, [key]: value, page: 1 }),
+    label: value === "" ? "All buyers" : value === "none" || value === "any" ? logFilterSummary(kind, value) : `Latest: ${logFilterSummary(kind, value)}`,
+    active: filters[key] === value,
+  }));
+}
+
+/** What the Campaign filter button says: "All", "No campaign yet", or the campaign's name. */
 function campaignSummary(campaign: string, options: readonly { id: string; name: string }[]): string {
   if (campaign === "") return "All";
   if (campaign === "none") return "No campaign yet";
@@ -80,7 +99,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   // The Emails filter offers each campaign that has been sent.
   const campaignOptions = await sentCampaignOptions(supabase);
 
-  // The Emails and Calls filters need the ids of emailed and called buyers.
+  // The Campaign filter needs the ids of buyers a campaign reached.
   const filterIds = await loadBuyerFilterIds(supabase, filters);
 
   // Counted first, so a page past the end can be pulled back to the last page.
@@ -99,32 +118,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
   const rows = (listed.data ?? []) as unknown as BuyerListRow[];
 
-  // The date of each listed buyer's latest note and latest logged call. A failed lookup only leaves them empty.
-  const lastNote = new Map<string, string>();
-  const lastCall = new Map<string, string>();
-  if (rows.length > 0) {
-    const notes = await supabase
-      .from("wholesale_buyer_notes")
-      .select("buyer_id, method, created_at")
-      .in(
-        "buyer_id",
-        rows.map((row) => row.id),
-      )
-      .order("created_at", { ascending: false });
-    if (notes.error) console.error("Could not load the latest buyer notes", notes.error);
-    for (const note of notes.data ?? []) {
-      if (!lastNote.has(note.buyer_id as string)) lastNote.set(note.buyer_id as string, note.created_at as string);
-      if (note.method === "call" && !lastCall.has(note.buyer_id as string)) lastCall.set(note.buyer_id as string, note.created_at as string);
-    }
-  }
-
-  // Which campaigns each listed buyer has been sent.
-  const sentCampaigns = await sentCampaignsFor(
-    supabase,
-    rows.map((row) => row.id),
-  );
-
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.called !== "" || filters.scam !== "" || filters.type !== "";
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "";
 
   return (
     <>
@@ -173,8 +167,8 @@ export default async function BuyersPage({ searchParams }: Props) {
               ]}
             />
             <FilterMenu
-              label="Status"
-              groupLabel="Filter by status"
+              label="Company status"
+              groupLabel="Filter by company status"
               value={filters.status ? BUYER_STATUS_LABELS[filters.status] : "All"}
               narrowed={filters.status !== null}
               options={[
@@ -203,8 +197,29 @@ export default async function BuyersPage({ searchParams }: Props) {
               ]}
             />
             <FilterMenu
-              label="Emails"
-              groupLabel="Filter by emails"
+              label="Email log"
+              groupLabel="Filter by email log"
+              value={logFilterSummary("email", filters.emailLog)}
+              narrowed={filters.emailLog !== ""}
+              options={logFilterOptions("email", filters, "emailLog")}
+            />
+            <FilterMenu
+              label="Call log"
+              groupLabel="Filter by call log"
+              value={logFilterSummary("call", filters.callLog)}
+              narrowed={filters.callLog !== ""}
+              options={logFilterOptions("call", filters, "callLog")}
+            />
+            <FilterMenu
+              label="Campaign log"
+              groupLabel="Filter by campaign log"
+              value={logFilterSummary("campaign", filters.campaignLog)}
+              narrowed={filters.campaignLog !== ""}
+              options={logFilterOptions("campaign", filters, "campaignLog")}
+            />
+            <FilterMenu
+              label="Campaign"
+              groupLabel="Filter by campaign"
               value={campaignSummary(filters.campaign, campaignOptions)}
               narrowed={filters.campaign !== ""}
               options={[
@@ -216,17 +231,6 @@ export default async function BuyersPage({ searchParams }: Props) {
                   label: `Got ${campaign.name}`,
                   active: filters.campaign === campaign.id,
                 })),
-              ]}
-            />
-            <FilterMenu
-              label="Calls"
-              groupLabel="Filter by calls"
-              value={filters.called === "yes" ? "Called" : filters.called === "no" ? "Not called yet" : "All"}
-              narrowed={filters.called !== ""}
-              options={[
-                { href: buyersHref({ ...filters, called: "", page: 1 }), label: "All buyers", active: filters.called === "" },
-                { href: buyersHref({ ...filters, called: "yes", page: 1 }), label: "Called", active: filters.called === "yes" },
-                { href: buyersHref({ ...filters, called: "no", page: 1 }), label: "Not called yet", active: filters.called === "no" },
               ]}
             />
             <FilterMenu
@@ -270,9 +274,6 @@ export default async function BuyersPage({ searchParams }: Props) {
                   <th scope="col" className={`${headCell} hidden sm:table-cell`}>
                     Priority
                   </th>
-                  <th scope="col" className={`${headCell} hidden sm:table-cell`}>
-                    Last note (IST)
-                  </th>
                   <th scope="col" className={headCell}>
                     Status
                   </th>
@@ -280,9 +281,6 @@ export default async function BuyersPage({ searchParams }: Props) {
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
                 {rows.map((row) => {
-                  const noted = lastNote.get(row.id);
-                  const sent = sentCampaigns.get(row.id) ?? [];
-                  const called = lastCall.get(row.id);
                   return (
                     <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-slate-50"}>
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
@@ -295,14 +293,9 @@ export default async function BuyersPage({ searchParams }: Props) {
                           {row.company}
                         </Link>
                         <span className="mt-1 block text-xs text-slate-600">{buyerPlace(row, countryName(row.country))}</span>
-                        {sent.length > 0 ? (
-                          <span className="mt-1 block text-xs font-medium text-emerald-800">
-                            Emailed: {sent[0].name}
-                            {sent.length > 1 ? ` (+${sent.length - 1} more)` : ""}
-                            {sent[0].sent_at ? `, ${formatDateIst(sent[0].sent_at)}` : ""}
-                          </span>
+                        {row.call_back_on ? (
+                          <span className="mt-1 block text-xs font-semibold text-violet-800">Call back {formatDateIst(`${row.call_back_on}T12:00:00+05:30`)}</span>
                         ) : null}
-                        {called ? <span className="mt-1 block text-xs font-medium text-sky-800">Called {formatDateIst(called)}</span> : null}
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>
                       <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>
@@ -310,9 +303,13 @@ export default async function BuyersPage({ searchParams }: Props) {
                         {row.buyer_type ? <span className="mt-1 block text-xs text-slate-600">{row.buyer_type}</span> : null}
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{row.priority ? BUYER_PRIORITY_LABELS[row.priority] : "–"}</td>
-                      <td className={`${cell} hidden whitespace-nowrap sm:table-cell`}>{noted ? formatDateIst(noted) : "–"}</td>
                       <td className={cell}>
-                        <BuyerStatusBadge status={row.status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <BuyerStatusBadge status={row.status} />
+                          <LogStatusBadge kind="email" status={row.email_status} prefix="Email:" />
+                          <LogStatusBadge kind="call" status={row.call_status} prefix="Call:" />
+                          <LogStatusBadge kind="campaign" status={row.campaign_status} prefix="Campaign:" />
+                        </div>
                       </td>
                     </tr>
                   );

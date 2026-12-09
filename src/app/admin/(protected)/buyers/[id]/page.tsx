@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
+import { BuyerLogEntry } from "@/components/admin/BuyerLogEntry";
+import { BuyerLogForm } from "@/components/admin/BuyerLogForm";
 import { BuyerNoteEntry } from "@/components/admin/BuyerNoteEntry";
 import { BuyerNoteForm } from "@/components/admin/BuyerNoteForm";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
+import { CampaignReplyButton } from "@/components/admin/CampaignReplyButton";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
+import { LogStatusBadge } from "@/components/admin/LogStatusBadge";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamFields, ScamWarning } from "@/components/admin/ScamFlag";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
@@ -27,15 +31,33 @@ import {
   websiteHref,
   type BuyerTypeRow,
 } from "@/lib/admin/buyers";
+import {
+  BUYER_LOG_COLUMNS,
+  BUYER_TABS,
+  BUYER_TAB_LABELS,
+  campaignEmailStatus,
+  parseBuyerTab,
+  type BuyerLogRow,
+  type BuyerTab,
+} from "@/lib/admin/buyer-logs";
 import { firstEmail } from "@/lib/admin/campaigns";
 import { personName } from "@/lib/admin/people";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { telHref, whatsappHref } from "@/lib/contact";
-import { sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
-import { countryName, formatDateTimeIst } from "@/lib/format";
-import { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer, updateBuyerNote } from "../actions";
+import { countryName, formatDateIst, formatDateTimeIst } from "@/lib/format";
+import {
+  addBuyerLog,
+  addBuyerNote,
+  deleteBuyer,
+  deleteBuyerLog,
+  deleteBuyerNote,
+  saveBuyer,
+  setCampaignReplied,
+  updateBuyerLog,
+  updateBuyerNote,
+} from "../actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -65,14 +87,31 @@ type BuyerRow = {
   status: string;
   source: string;
   email_opt_out: boolean;
+  email_status: string | null;
+  email_logged_at: string | null;
+  call_status: string | null;
+  call_logged_at: string | null;
+  call_back_on: string | null;
+  campaign_status: string | null;
   created_at: string;
   updated_at: string;
+};
+
+type CampaignEmailRow = {
+  id: string;
+  campaign_id: string;
+  sent_at: string | null;
+  tracked: boolean;
+  opened_at: string | null;
+  clicked_at: string | null;
+  replied_at: string | null;
+  email_campaigns: { name: string } | null;
 };
 
 type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, created_at, updated_at";
+  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -93,6 +132,43 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function typeOptions(types: readonly BuyerTypeRow[]) {
   return [{ value: "", label: "Not set" }, ...types.map((type) => ({ value: type.id, label: type.name }))];
 }
+
+/** A date only ("call back on"), shown in India time. */
+function dayText(date: string): string {
+  return formatDateIst(`${date}T12:00:00+05:30`);
+}
+
+/** "3 entries · last 7 Dec 2026". */
+function countLine(count: number, noun: string, last: string | null | undefined): string {
+  if (count === 0) return `No ${noun}s yet`;
+  return `${count} ${count === 1 ? noun : `${noun}s`}${last ? ` · last ${formatDateIst(last)}` : ""}`;
+}
+
+/**
+ * One of the four logs as a card at the top of the activity area: its name, its own status and a
+ * line under it. The cards are the tabs: the chosen one is outlined and marked as current.
+ */
+function LogCard({ tab, active, href, status, line }: { tab: BuyerTab; active: boolean; href: string; status: ReactNode; line: string }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? "page" : undefined}
+      className={`group flex min-h-24 flex-col justify-between gap-2 rounded-xl border bg-white p-3 text-left shadow-sm transition-colors sm:p-4 ${
+        active ? "border-navy ring-2 ring-navy" : "border-slate-200 hover:border-slate-400"
+      }`}
+    >
+      <span className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+        {BUYER_TAB_LABELS[tab]}
+        <span aria-hidden className={`size-1.5 rounded-full ${active ? "bg-orange" : "bg-transparent"}`} />
+      </span>
+      <span className="min-h-6">{status}</span>
+      <span className="text-xs text-slate-600">{line}</span>
+    </Link>
+  );
+}
+
+const nothingYet = <span className="text-sm font-medium text-slate-500">Nothing yet</span>;
 
 /** The details form, shared by "New buyer" and an existing buyer. */
 function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly BuyerTypeRow[] }) {
@@ -183,21 +259,33 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [buyerResult, notesResult, peopleResult, portalResult] = await Promise.all([
+  const [buyerResult, notesResult, logsResult, campaignResult, peopleResult, portalResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("wholesale_buyer_notes").select("id, body, status, method, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
+    supabase.from("wholesale_buyer_logs").select(BUYER_LOG_COLUMNS).eq("buyer_id", id).order("happened_at", { ascending: false }).order("created_at", { ascending: false }),
+    supabase
+      .from("email_campaign_recipients")
+      .select("id, campaign_id, sent_at, tracked, opened_at, clicked_at, replied_at, email_campaigns(name)")
+      .eq("buyer_id", id)
+      .eq("status", "sent")
+      .order("sent_at", { ascending: false }),
     supabase.from("people").select(PERSON_CARD_COLUMNS).eq("buyer_id", id).order("is_primary", { ascending: false }).order("created_at"),
     supabase.from("portal_members").select(PORTAL_MEMBER_COLUMNS).eq("buyer_id", id).order("status").order("invited_at"),
   ]);
   if (buyerResult.error) throw new Error(`Could not load the buyer: ${buyerResult.error.message}`);
   if (notesResult.error) throw new Error(`Could not load the buyer's notes: ${notesResult.error.message}`);
+  if (logsResult.error) throw new Error(`Could not load the buyer's email and call logs: ${logsResult.error.message}`);
+  if (campaignResult.error) throw new Error(`Could not load the buyer's campaign emails: ${campaignResult.error.message}`);
   if (peopleResult.error) throw new Error(`Could not load the buyer's people: ${peopleResult.error.message}`);
   if (portalResult.error) throw new Error(`Could not load the buyer's portal access: ${portalResult.error.message}`);
   if (!buyerResult.data) notFound();
   const people = (peopleResult.data ?? []) as PersonCard[];
   const buyer = buyerResult.data as unknown as BuyerRow;
   const notes = (notesResult.data ?? []) as NoteRow[];
-  const sentCampaigns = (await sentCampaignsFor(supabase, [buyer.id])).get(buyer.id) ?? [];
+  const logs = (logsResult.data ?? []) as BuyerLogRow[];
+  const emailLog = logs.filter((entry) => entry.kind === "email");
+  const callLog = logs.filter((entry) => entry.kind === "call");
+  const campaignEmails = (campaignResult.data ?? []) as unknown as CampaignEmailRow[];
 
   const call = telHref(buyer.mobile) ?? telHref(buyer.phone);
   const whatsapp = whatsappHref(companyWhatsapp(buyer));
@@ -209,7 +297,9 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const portalNote = typeof query.portal === "string" ? query.portal : undefined;
   const portalMembers = (portalResult.data ?? []) as PortalMemberCard[];
   const portalPeople = people.map((person) => ({ id: person.id, label: person.email ? `${personName(person)} (${person.email})` : `${personName(person)} (no email)` }));
-  const logMethod = isContactMethod(query.log) ? query.log : "";
+  const tab: BuyerTab = emailed && query.tab === undefined ? "emails" : parseBuyerTab(query.tab, query.log);
+  const logChannel = query.log === "whatsapp" ? "whatsapp" : "phone";
+  const tabHref = (next: BuyerTab) => `/admin/buyers/${buyer.id}${next === "company" ? "" : `?tab=${next}`}#activity`;
   const place = buyerPlace(buyer, countryName(buyer.country));
 
   // Everything here is shown as plain text by React (escaped); links are only made from values that passed a strict check.
@@ -226,7 +316,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
 
       {emailed ? (
         <p role="status" className="mt-4 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
-          Email sent. It is noted under Updates below.
+          Email sent. It is in the Email log below.
         </p>
       ) : null}
 
@@ -244,7 +334,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
             Call
           </a>
         ) : null}
-        <Link href={`/admin/buyers/${buyer.id}?log=call#update-heading`} className={contactLink}>
+        <Link href={`/admin/buyers/${buyer.id}?tab=calls#activity`} scroll={false} className={contactLink}>
           Log a call
         </Link>
         {whatsapp ? (
@@ -264,100 +354,160 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         ) : null}
       </div>
 
+      <section id="activity" aria-labelledby="activity-heading" className="mt-8 max-w-3xl scroll-mt-20">
+        <h2 id="activity-heading" className="text-lg font-semibold text-navy">
+          Activity
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">Four separate logs, each with its own status. Tap one to open it.</p>
+        <nav aria-label="Buyer logs" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+          {BUYER_TABS.map((key) => {
+            const card =
+              key === "company"
+                ? { status: <BuyerStatusBadge status={buyer.status} />, line: countLine(notes.length, "note", notes[0]?.created_at) }
+                : key === "emails"
+                  ? { status: buyer.email_status ? <LogStatusBadge kind="email" status={buyer.email_status} /> : nothingYet, line: countLine(emailLog.length, "email", buyer.email_logged_at) }
+                  : key === "calls"
+                    ? {
+                        status: buyer.call_status ? <LogStatusBadge kind="call" status={buyer.call_status} /> : nothingYet,
+                        line: buyer.call_back_on ? `Call back ${dayText(buyer.call_back_on)}` : countLine(callLog.length, "call", buyer.call_logged_at),
+                      }
+                    : {
+                        status: buyer.campaign_status ? <LogStatusBadge kind="campaign" status={buyer.campaign_status} /> : nothingYet,
+                        line: countLine(campaignEmails.length, "campaign", campaignEmails[0]?.sent_at),
+                      };
+            return <LogCard key={key} tab={key} active={tab === key} href={tabHref(key)} status={card.status} line={card.line} />;
+          })}
+        </nav>
+
+        <section aria-labelledby="log-heading" className="mt-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          {tab === "company" ? (
+            <>
+              <h3 id="log-heading" className="text-base font-semibold text-navy">
+                Company log
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">Notes about the buyer, and where they are with us. Only you change the company status; calls, emails and campaigns never do.</p>
+              <div className="mt-4">
+                {/* A new key after each saved note (or status change) brings the form back empty. */}
+                <BuyerNoteForm key={`${notes[0]?.id ?? "none"}-${buyer.status}`} buyerId={buyer.id} status={buyer.status} add={addBuyerNote} />
+              </div>
+              {notes.length === 0 ? (
+                <p className="mt-6 text-slate-600">No notes yet.</p>
+              ) : (
+                <ol className="mt-6 divide-y divide-slate-200 border-t border-slate-200">
+                  {notes.map((note) => (
+                    <li key={`${note.id}-${note.status}-${note.method}-${note.body}`} className="py-4">
+                      <BuyerNoteEntry
+                        note={note}
+                        buyerStatus={buyer.status}
+                        update={updateBuyerNote}
+                        remove={deleteBuyerNote}
+                        heading={
+                          <p className="text-sm font-semibold text-slate-700">
+                            {formatDateTimeIst(note.created_at)}
+                            {isContactMethod(note.method) ? (
+                              <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
+                                {CONTACT_METHOD_LABELS[note.method]}
+                              </span>
+                            ) : null}
+                            {note.status ? (
+                              <span className="ml-2 font-normal">
+                                Status set to <BuyerStatusBadge status={note.status} />
+                              </span>
+                            ) : null}
+                          </p>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          ) : null}
+
+          {tab === "emails" || tab === "calls" ? (
+            <>
+              <h3 id="log-heading" className="text-base font-semibold text-navy">
+                {tab === "emails" ? "Email log" : "Call log"}
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                {tab === "emails"
+                  ? "Emails you send or get by hand. Emails sent from this page are added as Sent; campaign emails are in Campaigns."
+                  : "Phone calls and WhatsApp. The newest entry's status shows on the buyers list."}
+              </p>
+              <div className="mt-4">
+                <BuyerLogForm
+                  key={`${tab}-${(tab === "emails" ? emailLog : callLog)[0]?.id ?? "none"}`}
+                  kind={tab === "emails" ? "email" : "call"}
+                  buyerId={buyer.id}
+                  channel={logChannel}
+                  save={addBuyerLog}
+                />
+              </div>
+              {(tab === "emails" ? emailLog : callLog).length === 0 ? (
+                <p className="mt-6 text-slate-600">{tab === "emails" ? "No emails logged yet." : "No calls logged yet."}</p>
+              ) : (
+                <ol className="mt-6 space-y-5 border-t border-slate-200 pt-5">
+                  {(tab === "emails" ? emailLog : callLog).map((entry) => (
+                    <li key={`${entry.id}-${entry.status}-${entry.happened_at}-${entry.body}-${entry.follow_up_on}-${entry.channel}`}>
+                      <BuyerLogEntry entry={entry} buyerId={buyer.id} update={updateBuyerLog} remove={deleteBuyerLog} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {tab === "emails" ? (
+                <div className="mt-8 border-t border-slate-200 pt-5">
+                  <h4 className="text-sm font-semibold text-slate-800">In the info@ mailbox</h4>
+                  <Suspense fallback={<ContactEmailsLoading />}>
+                    <ContactEmails email={buyer.email} />
+                  </Suspense>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {tab === "campaigns" ? (
+            <>
+              <h3 id="log-heading" className="text-base font-semibold text-navy">
+                Campaign log
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Filled in by itself from the campaigns you send. Mark &quot;They replied&quot; and follow-up campaigns leave this buyer out.
+                {buyer.email_opt_out ? " This buyer unsubscribed, so no more campaigns go to them." : ""}
+              </p>
+              {campaignEmails.length === 0 ? (
+                <p className="mt-6 text-slate-600">No campaign emails sent yet.</p>
+              ) : (
+                <ol className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
+                  {campaignEmails.map((sent) => (
+                    <li key={sent.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <LogStatusBadge kind="campaign" status={campaignEmailStatus(sent)} />
+                          <Link href={`/admin/campaigns/${sent.campaign_id}`} className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]">
+                            {sent.email_campaigns?.name ?? "Deleted campaign"}
+                          </Link>
+                        </p>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {sent.sent_at ? `Sent ${formatDateTimeIst(sent.sent_at)}` : "Sent"}
+                          {sent.opened_at ? ` · opened ${formatDateIst(sent.opened_at)}` : ""}
+                          {sent.clicked_at ? ` · clicked ${formatDateIst(sent.clicked_at)}` : ""}
+                          {sent.replied_at ? ` · replied ${formatDateIst(sent.replied_at)}` : ""}
+                          {!sent.tracked && !sent.replied_at ? " · opens not tracked" : ""}
+                        </p>
+                      </div>
+                      <CampaignReplyButton recipientId={sent.id} replied={sent.replied_at !== null} action={setCampaignReplied} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          ) : null}
+        </section>
+      </section>
+
       <PeopleSection company={{ kind: "buyer", id: buyer.id }} people={people} />
 
       <PortalAccessSection buyerId={buyer.id} members={portalMembers} people={portalPeople} note={portalNote} />
-
-      <section aria-labelledby="update-heading" className="mt-8 max-w-2xl">
-        <h2 id="update-heading" className="text-lg font-semibold text-navy">
-          Add an update
-        </h2>
-        <div className="mt-4">
-          {/* A new key after each saved note (or status change) brings the form back empty. */}
-          <BuyerNoteForm
-            key={`${notes[0]?.id ?? "none"}-${buyer.status}-${logMethod}`}
-            buyerId={buyer.id}
-            status={buyer.status}
-            method={logMethod}
-            add={addBuyerNote}
-          />
-        </div>
-      </section>
-
-      <section aria-labelledby="emails-heading" className="mt-10 max-w-2xl">
-        <h2 id="emails-heading" className="text-lg font-semibold text-navy">
-          Emails
-        </h2>
-        <Suspense fallback={<ContactEmailsLoading />}>
-          <ContactEmails email={buyer.email} />
-        </Suspense>
-      </section>
-
-      <section aria-labelledby="campaigns-heading" className="mt-10 max-w-2xl">
-        <h2 id="campaigns-heading" className="text-lg font-semibold text-navy">
-          Campaign emails
-        </h2>
-        {sentCampaigns.length === 0 ? (
-          <p className="mt-3 text-slate-600">No campaign emails sent yet.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-            {sentCampaigns.map((sent) => (
-              <li key={sent.campaign_id} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
-                <Link href={`/admin/campaigns/${sent.campaign_id}`} className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]">
-                  {sent.name}
-                </Link>
-                <span className="text-sm text-slate-600">
-                  {sent.sent_at ? `Sent ${formatDateTimeIst(sent.sent_at)}` : "Sent"}
-                  {sent.tracked
-                    ? sent.clicked_at
-                      ? ` · Opened, clicked ${formatDateTimeIst(sent.clicked_at)}`
-                      : sent.opened_at
-                        ? ` · Opened ${formatDateTimeIst(sent.opened_at)}`
-                        : " · Not opened yet"
-                    : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="notes-heading" className="mt-10 max-w-2xl">
-        <h2 id="notes-heading" className="text-lg font-semibold text-navy">
-          Notes
-        </h2>
-        {notes.length === 0 ? (
-          <p className="mt-3 text-slate-600">No notes yet.</p>
-        ) : (
-          <ol className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-            {notes.map((note) => (
-              <li key={`${note.id}-${note.status}-${note.method}-${note.body}`} className="py-4">
-                <BuyerNoteEntry
-                  note={note}
-                  buyerStatus={buyer.status}
-                  update={updateBuyerNote}
-                  remove={deleteBuyerNote}
-                  heading={
-                    <p className="text-sm font-semibold text-slate-700">
-                      {formatDateTimeIst(note.created_at)}
-                      {isContactMethod(note.method) ? (
-                        <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
-                          {CONTACT_METHOD_LABELS[note.method]}
-                        </span>
-                      ) : null}
-                      {note.status ? (
-                        <span className="ml-2 font-normal">
-                          Status set to <BuyerStatusBadge status={note.status} />
-                        </span>
-                      ) : null}
-                    </p>
-                  }
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
 
       <section aria-labelledby="details-heading" className="mt-10 max-w-2xl">
         <h2 id="details-heading" className="text-lg font-semibold text-navy">

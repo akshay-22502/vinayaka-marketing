@@ -184,8 +184,8 @@ describe("export tables", () => {
   });
 
   it("describes the filters in words", () => {
-    const filters = parseBuyerFilters({ country: "IN", status: "contacted", has: "email", called: "no", q: "infra" });
-    expect(buyerFilterSummary(filters, null)).toBe('Country: India · Status: Contacted · Search: "infra" · Contact: Has email · Calls: Not called yet');
+    const filters = parseBuyerFilters({ country: "IN", status: "contacted", has: "email", called: "no", q: "infra", email_log: "replied" });
+    expect(buyerFilterSummary(filters, null)).toBe('Country: India · Company status: Contacted · Search: "infra" · Contact: Has email · Email log: Replied · Call log: Not called yet');
     expect(buyerFilterSummary(parseBuyerFilters({}), null)).toBe("");
     expect(buyerFilterSummary(parseBuyerFilters({ scam: "hide" }), null)).toBe("Scam: Hide scam companies");
     expect(buyerFilterSummary(parseBuyerFilters({ type: "11111111-1111-4111-8111-111111111111" }), null, "Trader")).toBe("Type: Trader");
@@ -216,13 +216,17 @@ describe("filters as queries", () => {
   function recorder() {
     const calls: unknown[][] = [];
     const query: Record<string, (...args: unknown[]) => unknown> = {};
-    for (const method of ["eq", "neq", "or", "in", "not", "ilike"]) query[method] = (...args: unknown[]) => (calls.push([method, ...args]), query);
+    for (const method of ["eq", "neq", "or", "in", "not", "ilike", "is"]) query[method] = (...args: unknown[]) => (calls.push([method, ...args]), query);
     return { query, calls };
   }
 
   it("applies every buyer filter the list has", () => {
     const { query, calls } = recorder();
-    applyBuyerFilters(query, parseBuyerFilters({ country: "IN", city: "Pune", status: "contacted", q: "a_b", campaign: "none", called: "yes", has: "email", scam: "hide" }), { emailed: ["e1"], called: [] });
+    applyBuyerFilters(
+      query,
+      parseBuyerFilters({ country: "IN", city: "Pune", status: "contacted", q: "a_b", campaign: "none", called: "yes", email_log: "none", campaign_log: "opened", has: "email", scam: "hide" }),
+      { emailed: ["e1"] },
+    );
     expect(calls).toEqual([
       ["eq", "country", "IN"],
       ["eq", "city", "Pune"],
@@ -230,7 +234,9 @@ describe("filters as queries", () => {
       ["ilike", "company", "%a\\_b%"],
       ["eq", "is_scam", false],
       ["not", "id", "in", "(e1)"],
-      ["in", "id", ["00000000-0000-0000-0000-000000000000"]],
+      ["is", "email_status", null],
+      ["not", "call_status", "is", "null"],
+      ["eq", "campaign_status", "opened"],
       ["neq", "email", ""],
     ]);
   });
