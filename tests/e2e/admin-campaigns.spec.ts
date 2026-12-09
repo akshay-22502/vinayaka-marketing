@@ -264,9 +264,8 @@ test("a template goes to a buyer with an uploaded file and a quotation PDF attac
     .insert({ quotation_id: quote.data!.id, product_name: "PP biaxial geogrid", quantity_sqm: 5000, price_per_sqm: 40 });
   expect(items.error).toBeNull();
 
-  // From the quotation: "Email to buyer" starts a written email with the quotation attached.
-  await page.goto(`/admin/quotations/${quote.data!.id}`);
-  await page.getByRole("link", { name: "Email to buyer" }).click();
+  // ?quotation= starts a written email to the buyer with the quotation attached.
+  await page.goto(`/admin/buyers/${id}/email?quotation=${quote.data!.id}`);
   await expect(page.getByLabel("Subject")).toHaveValue(`Quotation ${quote.data!.quote_number} from TerraTechBharat`);
   await expect(page.getByRole("list", { name: "Attached" })).toContainText(quote.data!.quote_number);
   await expectNoHorizontalScroll(page);

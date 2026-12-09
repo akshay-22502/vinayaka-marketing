@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ContactChip, PaperClip, shortDate } from "@/components/admin/inbox/InboxParts";
+import { loadAttachQuotation } from "@/lib/admin/quotation-options";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { loadContactIndex } from "@/lib/email/contacts";
 import { INBOX_NOT_CONFIGURED_MESSAGE, INBOX_UNREACHABLE_MESSAGE, inboxReady, listFolder, type FolderPage } from "@/lib/email/imap";
@@ -26,6 +27,9 @@ export default async function InboxPage({ searchParams }: Props) {
   const folder = parseFolder(first(query.folder));
   const page = parsePage(first(query.page));
   const search = (first(query.q) ?? "").trim().slice(0, 100);
+  // From a quotation's "Reply to an email": the quotation is attached to the reply of the email chosen here.
+  const attachQuotation = await loadAttachQuotation(supabase, first(query.attach));
+  const attach = attachQuotation?.id;
 
   if (!inboxReady()) {
     return (
@@ -52,6 +56,7 @@ export default async function InboxPage({ searchParams }: Props) {
     if (next.folder && next.folder !== "inbox") params.set("folder", String(next.folder));
     if (next.q) params.set("q", String(next.q));
     if (next.page && Number(next.page) > 1) params.set("page", String(next.page));
+    if (attach) params.set("attach", attach);
     const text = params.toString();
     return text ? `/admin/inbox?${text}` : "/admin/inbox";
   };
@@ -65,11 +70,20 @@ export default async function InboxPage({ searchParams }: Props) {
         intro={`Emails to info@terratechbharat.com${result && folder === "inbox" ? `, ${result.unseen} unread` : ""}.`}
       />
 
+      {attachQuotation ? (
+        <p role="status" className="mt-4 rounded-md border border-navy/30 bg-navy/5 px-4 py-3 text-sm text-slate-900 [overflow-wrap:anywhere]">
+          <span className="font-semibold">Choose the email to reply to.</span> Quotation {attachQuotation.label} will be attached to your reply.{" "}
+          <Link href={`/admin/quotations/${attachQuotation.id}`} className="font-semibold text-navy underline underline-offset-4">
+            Cancel
+          </Link>
+        </p>
+      ) : null}
+
       <nav aria-label="Folders" className="mt-5 flex flex-wrap gap-2">
         {INBOX_FOLDERS.map((key) => (
           <Link
             key={key}
-            href={key === "inbox" ? "/admin/inbox" : `/admin/inbox?folder=${key}`}
+            href={href({ folder: key, q: undefined })}
             aria-current={key === folder ? "page" : undefined}
             className={`${pill} ${key === folder ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"}`}
           >
@@ -80,6 +94,7 @@ export default async function InboxPage({ searchParams }: Props) {
 
       <form role="search" action="/admin/inbox" className="mt-4 flex gap-2">
         {folder !== "inbox" ? <input type="hidden" name="folder" value={folder} /> : null}
+        {attach ? <input type="hidden" name="attach" value={attach} /> : null}
         <label htmlFor="inbox-search" className="sr-only">
           Search {FOLDER_LABELS[folder]}
         </label>
@@ -125,7 +140,7 @@ export default async function InboxPage({ searchParams }: Props) {
             const unread = !entry.seen && folder !== "sent";
             return (
               <li key={entry.uid}>
-                <Link href={`/admin/inbox/${folder}/${entry.uid}`} className="block px-1 py-3 hover:bg-slate-50 sm:px-3">
+                <Link href={`/admin/inbox/${folder}/${entry.uid}${attach ? `?attach=${attach}#reply` : ""}`} className="block px-1 py-3 hover:bg-slate-50 sm:px-3">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className={`min-w-0 truncate ${unread ? "font-bold text-slate-950" : "font-medium text-slate-800"}`}>
                       {unread ? <span className="mr-1.5 inline-block size-2 rounded-full bg-orange align-middle" aria-hidden="true" /> : null}

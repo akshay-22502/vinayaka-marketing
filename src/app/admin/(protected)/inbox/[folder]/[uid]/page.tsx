@@ -5,7 +5,7 @@ import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { EmailBody } from "@/components/admin/inbox/EmailBody";
 import { InboxMessageActions } from "@/components/admin/inbox/InboxMessageActions";
 import { ContactChip, PaperClip } from "@/components/admin/inbox/InboxParts";
-import { loadQuotationOptions } from "@/lib/admin/quotation-options";
+import { loadAttachQuotation, loadQuotationOptions } from "@/lib/admin/quotation-options";
 import { InboxReplyForm } from "@/components/admin/inbox/InboxReplyForm";
 import { MarkRepliedButton } from "@/components/admin/inbox/MarkRepliedButton";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -31,7 +31,10 @@ export const metadata: Metadata = { title: "Email" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-type Props = { params: Promise<{ folder: string; uid: string }> };
+type Props = {
+  params: Promise<{ folder: string; uid: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 function label(address: Address): string {
   return address.name ? `${address.name} <${address.address}>` : address.address;
@@ -41,9 +44,10 @@ function label(address: Address): string {
 const WAITING_STATUSES = new Set(["not_contacted", "contacted"]);
 
 /** One email from the info@ mailbox: who it is from, the buyer or supplier, the email, and a reply box. */
-export default async function InboxMessagePage({ params }: Props) {
+export default async function InboxMessagePage({ params, searchParams }: Props) {
   const { supabase } = await requireAdmin();
   const { folder: folderParam, uid: uidParam } = await params;
+  const { attach } = await searchParams;
   if (!(INBOX_FOLDERS as readonly string[]).includes(folderParam)) notFound();
   const folder = folderParam as InboxFolder;
   const uid = parseUid(uidParam);
@@ -99,9 +103,12 @@ export default async function InboxMessagePage({ params }: Props) {
   const waitingBuyers = folder === "sent" ? [] : linked.filter((contact) => contact.kind === "buyer" && WAITING_STATUSES.has(contact.status ?? ""));
   const replyTo = folder === "sent" ? message.to[0]?.address : (message.replyTo ?? message.from)?.address;
   const body = message.html ?? (message.text ? textAsHtml(message.text) : "");
-  const quotations = replyTo
-    ? await loadQuotationOptions(supabase, { buyerIds: linked.filter((contact) => contact.kind === "buyer").map((contact) => contact.id) })
-    : [];
+  const [quotations, attachQuotation] = replyTo
+    ? await Promise.all([
+        loadQuotationOptions(supabase, { buyerIds: linked.filter((contact) => contact.kind === "buyer").map((contact) => contact.id) }),
+        loadAttachQuotation(supabase, Array.isArray(attach) ? attach[0] : attach),
+      ])
+    : [[], null];
 
   return (
     <>
@@ -199,7 +206,10 @@ export default async function InboxMessagePage({ params }: Props) {
         </h2>
         <div className="mt-3">
           {replyTo ? (
-            <InboxReplyForm folder={folder} uid={uid} to={replyTo} subject={replySubject(message.subject)} quotations={quotations} action={sendInboxReply} />
+            <InboxReplyForm folder={folder} uid={uid} to={replyTo} subject={replySubject(message.subject)} quotations={attachQuotation && !quotations.some((entry) => entry.id === attachQuotation.id) ? [attachQuotation, ...quotations] : quotations}
+              initialAttachments={attachQuotation ? [{ kind: "quotation", id: attachQuotation.id, name: attachQuotation.label }] : []}
+              action={sendInboxReply}
+            />
           ) : (
             <p className="text-slate-600">This email has no address to reply to.</p>
           )}

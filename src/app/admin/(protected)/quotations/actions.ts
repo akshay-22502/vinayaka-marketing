@@ -17,7 +17,13 @@ import {
 } from "@/lib/admin/quotations";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { portLabel } from "@/lib/admin/ports";
+import { hitRateLimit, LIMITS, RATE_LIMITED_MESSAGE } from "@/lib/admin/rate-limit";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
+import { campaignFrom } from "@/lib/campaigns/sender";
+import { attachmentsNote, parseAttachments } from "@/lib/email/attachments";
+import { loadAttachments, removeUploads } from "@/lib/email/attachments-server";
+import { messageHtml } from "@/lib/email/inbox";
+import { fromName, mailboxSendingReady, sendFromMailbox } from "@/lib/email/reply";
 
 // Quote maker: quotations we send to buyers. Everything runs with the admin's own session, so row
 // level security is the real permission check. The product's name and the grade's code are copied
@@ -200,4 +206,83 @@ export async function duplicateQuotation(id: string): Promise<void> {
   }
   refresh();
   redirect(`/admin/quotations/${newId}`);
+}
+
+const SEND_EMAIL_PATTERN = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
+const MAX_SUBJECT = 200;
+const MAX_MESSAGE = 20_000;
+const MAX_CC = 5;
+
+/**
+ * Sends a quotation by email to any address, from the info@ mailbox, with its PDF (and any other
+ * attachments). A copy goes into Sent. When the quotation is linked to a buyer, the buyer's page
+ * gets a note. The quotation's status is left as it is.
+ */
+export async function sendQuotationEmail(
+  quotationId: unknown,
+  toValue: unknown,
+  ccValue: unknown,
+  subjectValue: unknown,
+  bodyValue: unknown,
+  attachmentsValue: unknown,
+): Promise<ActionResult> {
+  const { supabase, userId } = await requireAdmin();
+  if (typeof quotationId !== "string" || !UUID_PATTERN.test(quotationId)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
+  const to = typeof toValue === "string" ? toValue.trim() : "";
+  const cc = (typeof ccValue === "string" ? ccValue : "")
+    .split(/[,;\s]+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const subject = typeof subjectValue === "string" ? subjectValue.replace(/\s+/g, " ").trim() : "";
+  const body = typeof bodyValue === "string" ? bodyValue.trim() : "";
+
+  const errors: Record<string, string> = {};
+  if (!SEND_EMAIL_PATTERN.test(to)) errors.to = "Enter one valid email address.";
+  if (cc.length > MAX_CC) errors.cc = `Copy at most ${MAX_CC} addresses.`;
+  else if (cc.some((entry) => !SEND_EMAIL_PATTERN.test(entry))) errors.cc = "One of these is not a valid email address.";
+  if (!subject) errors.subject = "Write a subject.";
+  else if (subject.length > MAX_SUBJECT) errors.subject = `Keep the subject under ${MAX_SUBJECT} characters.`;
+  if (!body) errors.body = "Write your message.";
+  else if (body.length > MAX_MESSAGE) errors.body = `Keep the message under ${MAX_MESSAGE.toLocaleString("en-IN")} characters.`;
+  const parsed = parseAttachments(attachmentsValue);
+  if (!parsed.ok) errors.attachments = parsed.error;
+  else if (!parsed.refs.length) errors.attachments = "Attach the quotation (or another file) before sending.";
+  if (Object.keys(errors).length || !parsed.ok) return failure(errors);
+  if (!mailboxSendingReady()) return failure({ [FORM_ERROR]: "Email sending is not set up yet: add SMTP_PASSWORD on Vercel, redeploy, then send again." });
+  if (!(await hitRateLimit(`buyer-email:${userId}`, LIMITS.buyerEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
+
+  const found = await supabase.from("sales_quotations").select("id, quote_number, buyer_id").eq("id", quotationId).maybeSingle();
+  if (found.error) return dbFailure(found.error);
+  if (!found.data) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
+
+  const loaded = await loadAttachments(supabase, parsed.refs);
+  if (!loaded.ok) return failure({ attachments: loaded.error });
+
+  try {
+    await sendFromMailbox({
+      to,
+      cc,
+      subject,
+      text: `${body}\n`,
+      html: messageHtml(body),
+      fromName: fromName(campaignFrom()),
+      attachments: loaded.files,
+    });
+  } catch (error) {
+    console.error("Could not send the quotation email", error);
+    return failure({ [FORM_ERROR]: "The email was not sent. The mail server refused it or could not be reached. Please try again." });
+  }
+
+  const buyerId = found.data.buyer_id as string | null;
+  if (buyerId) {
+    const noted = await supabase.from("wholesale_buyer_notes").insert({
+      buyer_id: buyerId,
+      body: `Emailed quotation ${found.data.quote_number as string} to ${[to, ...cc].join(", ")}: "${subject}".${attachmentsNote(loaded.files.map((file) => file.filename))}`,
+    });
+    if (noted.error) console.error("Could not add the email note to the buyer", noted.error);
+    revalidatePath("/admin/buyers", "layout");
+  }
+  await removeUploads(supabase, parsed.refs);
+  revalidatePath("/admin/inbox", "layout");
+  return { ok: true };
 }

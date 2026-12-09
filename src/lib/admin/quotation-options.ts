@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { UUID_PATTERN } from "@/lib/admin/schemas";
 import type { QuotationOption } from "@/lib/email/attachments";
 
 const RECENT_LIMIT = 50;
@@ -33,4 +34,12 @@ export async function loadQuotationOptions(
   const theirs = rows.filter((row) => row.buyer_id && buyerIds.includes(row.buyer_id));
   const rest = rows.filter((row) => !theirs.includes(row));
   return [...theirs, ...rest].map((row) => ({ id: row.id, label: quotationOptionLabel(row) }));
+}
+
+/** The quotation named by a page's `?attach=<id>`, as an attachment option, or null. */
+export async function loadAttachQuotation(supabase: SupabaseClient, id: string | undefined): Promise<QuotationOption | null> {
+  if (!id || !UUID_PATTERN.test(id)) return null;
+  const { data, error } = await supabase.from("sales_quotations").select("id, quote_number, company").eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  return { id: data.id as string, label: quotationOptionLabel(data as Pick<Row, "quote_number" | "company">) };
 }
