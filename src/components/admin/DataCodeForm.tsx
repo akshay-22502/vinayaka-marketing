@@ -1,29 +1,32 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { sendExportCodeAction, verifyExportCodeAction, type ExportCodeState } from "@/app/admin/(protected)/export-code/actions";
+import { sendDataCodeAction, verifyDataCodeAction, type DataCodeState } from "@/app/admin/(protected)/data-code/actions";
+import type { DataPurpose } from "@/lib/admin/data-code-paths";
 
 type Props = {
-  /** The export address to download once the code is right. */
+  /** The list or export address to open once the code is right. */
   next: string;
-  /** "buyers list as Excel", for the download button. */
+  purpose: DataPurpose;
+  /** "buyers list" or "buyers list as Excel", for the button. */
   what: string;
-  /** This session typed a code in the last few minutes, so the download can start straight away. */
+  /** This session already has a live unlock, so it can go straight on. */
   alreadyUnlocked: boolean;
 };
 
-/** "Email me a code", the code field, and then the download itself. */
-export function ExportCodeForm({ next, what, alreadyUnlocked }: Props) {
-  const [sent, sendAction, sending] = useActionState<ExportCodeState, FormData>(sendExportCodeAction, null);
-  const [checked, verifyAction, verifying] = useActionState<ExportCodeState, FormData>(verifyExportCodeAction, null);
+/** "Email me a code", the code field, and then the list or the download. */
+export function DataCodeForm({ next, purpose, what, alreadyUnlocked }: Props) {
+  const [sent, sendAction, sending] = useActionState<DataCodeState, FormData>(sendDataCodeAction, null);
+  const [checked, verifyAction, verifying] = useActionState<DataCodeState, FormData>(verifyDataCodeAction, null);
   // Only the message of the form used last is shown, so a new code clears an old "wrong code".
   const [last, setLast] = useState<"send" | "verify" | null>(null);
   const latest = last === "send" ? sent : last === "verify" ? checked : null;
   const unlocked = alreadyUnlocked || checked?.unlocked === true;
   const codeSent = sent?.sent === true || checked?.sent === true;
+  const goLabel = purpose === "export" ? `Download the ${what}` : `Open the ${what}`;
 
-  // Start the download as soon as the code is right. The file comes as an attachment, so the
-  // page stays; the button below is there if the phone did not start it.
+  // Go on as soon as the code is right. A download comes as an attachment, so the page stays;
+  // the button below is there if the phone did not start it.
   useEffect(() => {
     if (checked?.unlocked) window.location.assign(next);
   }, [checked, next]);
@@ -32,10 +35,10 @@ export function ExportCodeForm({ next, what, alreadyUnlocked }: Props) {
     return (
       <div className="space-y-4">
         <p role="status" className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {checked?.unlocked ? "Code accepted. Your download is starting." : "Downloads are open in this browser for a few more minutes."}
+          {checked?.unlocked ? (purpose === "export" ? "Code accepted. Your download is starting." : "Code accepted. Opening the list…") : "This is already open in this browser."}
         </p>
         <a href={next} className="btn btn-primary w-full">
-          Download the {what}
+          {goLabel}
         </a>
       </div>
     );
@@ -55,6 +58,7 @@ export function ExportCodeForm({ next, what, alreadyUnlocked }: Props) {
 
       {codeSent ? (
         <form action={verifyAction} onSubmit={() => setLast("verify")} className="space-y-5">
+          <input type="hidden" name="next" value={next} />
           <div>
             <label htmlFor="code" className="block text-sm font-semibold text-slate-800">
               Code
@@ -72,7 +76,7 @@ export function ExportCodeForm({ next, what, alreadyUnlocked }: Props) {
             />
           </div>
           <button type="submit" disabled={verifying} className="btn btn-primary w-full disabled:cursor-wait disabled:opacity-70">
-            {verifying ? "Checking…" : "Check code and download"}
+            {verifying ? "Checking…" : purpose === "export" ? "Check code and download" : "Check code and open"}
           </button>
         </form>
       ) : null}

@@ -3,7 +3,7 @@ import { exportFileName, parseExportFormat } from "@/lib/admin/list-export";
 import { loadBuyerExport } from "@/lib/admin/list-export-load";
 import { listExportResponse } from "@/lib/admin/list-export-response";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { exportGate } from "@/lib/admin/export-code";
+import { exportGate } from "@/lib/admin/data-code";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;

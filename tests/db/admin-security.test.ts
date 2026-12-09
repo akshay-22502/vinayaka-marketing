@@ -161,53 +161,66 @@ describe("sign-in codes", () => {
   });
 });
 
-describe("data export codes", () => {
-  const exportHash = (sessionId: string, code: string) => createHash("sha256").update(`export:${sessionId}:${code}`).digest("hex");
-  const unlocked = async (sessionId: string) =>
-    (await service.rpc("admin_export_unlocked", { p_user_id: adminId, p_session_id: sessionId })).data;
+describe("data codes (lists and exports)", () => {
+  type Purpose = "lists" | "export";
+  const dataHash = (purpose: Purpose, sessionId: string, code: string) => createHash("sha256").update(`${purpose}:${sessionId}:${code}`).digest("hex");
+  const unlocked = async (sessionId: string, purpose: Purpose = "export", extend = 0) =>
+    (await service.rpc("admin_data_unlocked", { p_user_id: adminId, p_session_id: sessionId, p_purpose: purpose, p_extend_minutes: extend })).data;
+  const create = (sessionId: string, purpose: Purpose, code: string, ttl = 600) =>
+    service.rpc("create_admin_data_code", { p_user_id: adminId, p_session_id: sessionId, p_purpose: purpose, p_code_hash: dataHash(purpose, sessionId, code), p_ttl_seconds: ttl });
+  const verify = async (sessionId: string, purpose: Purpose, code: string, minutes = 10, hashPurpose: Purpose = purpose) =>
+    (await service.rpc("verify_admin_data_code", { p_user_id: adminId, p_session_id: sessionId, p_purpose: purpose, p_code_hash: dataHash(hashPurpose, sessionId, code), p_unlock_minutes: minutes })).data;
 
   it("are not needed while sign-in codes are off", async () => {
     await setCodesRequired(false);
-    expect(await unlocked(randomUUID())).toBe(true);
+    expect(await unlocked(randomUUID(), "lists")).toBe(true);
+    expect(await unlocked(randomUUID(), "export")).toBe(true);
   });
 
-  it("unlock exports for the one session that typed the right code, and only once per code", async () => {
+  it("unlock one purpose for the one session that typed the right code, and only once per code", async () => {
     await setCodesRequired(true);
     const sessionId = randomUUID();
     expect(await unlocked(sessionId)).toBe(false);
-    const create = (code: string, ttl = 600) =>
-      service.rpc("create_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: exportHash(sessionId, code), p_ttl_seconds: ttl });
-    const verify = async (code: string, session = sessionId) =>
-      (await service.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: session, p_code_hash: exportHash(session, code), p_unlock_minutes: 10 })).data;
 
-    expect((await create("123456")).error).toBeNull();
-    expect(await verify("000000")).toBe("wrong");
-    expect(await verify("123456", randomUUID())).toBe("expired");
-    // A sign-in code hash for the same digits does not count as an export code.
-    const loginHash = await service.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: hash(sessionId, "123456"), p_unlock_minutes: 10 });
+    expect((await create(sessionId, "export", "123456")).error).toBeNull();
+    expect(await verify(sessionId, "export", "000000")).toBe("wrong");
+    expect(await verify(randomUUID(), "export", "123456")).toBe("expired");
+    // A sign-in code hash, or a list code hash, for the same digits does not count.
+    const loginHash = await service.rpc("verify_admin_data_code", { p_user_id: adminId, p_session_id: sessionId, p_purpose: "export", p_code_hash: hash(sessionId, "123456"), p_unlock_minutes: 10 });
     expect(loginHash.data).toBe("wrong");
-    expect(await verify("123456")).toBe("ok");
-    expect(await unlocked(sessionId)).toBe(true);
-    expect(await unlocked(randomUUID())).toBe(false);
-    expect(await verify("123456")).toBe("expired");
+    expect(await verify(sessionId, "export", "123456", 10, "lists")).toBe("wrong");
+    // An export code does not open the lists.
+    expect(await verify(sessionId, "lists", "123456")).toBe("expired");
+    expect(await verify(sessionId, "export", "123456")).toBe("ok");
+    expect(await unlocked(sessionId, "export")).toBe(true);
+    expect(await unlocked(sessionId, "lists")).toBe(false);
+    expect(await unlocked(randomUUID(), "export")).toBe(false);
+    expect(await verify(sessionId, "export", "123456")).toBe("expired");
 
     // 5 wrong tries end a code.
-    await create("222222");
-    for (let attempt = 1; attempt <= 4; attempt += 1) expect(await verify("999999")).toBe("wrong");
-    expect(await verify("999999")).toBe("too_many");
-    expect(await verify("222222")).toBe("too_many");
+    await create(sessionId, "lists", "222222");
+    for (let attempt = 1; attempt <= 4; attempt += 1) expect(await verify(sessionId, "lists", "999999")).toBe("wrong");
+    expect(await verify(sessionId, "lists", "999999")).toBe("too_many");
+    expect(await verify(sessionId, "lists", "222222")).toBe("too_many");
 
     // Codes expire.
-    await create("333333", 0);
-    expect(await verify("333333")).toBe("expired");
+    await create(sessionId, "lists", "333333", 0);
+    expect(await verify(sessionId, "lists", "333333")).toBe("expired");
   });
 
-  it("stop working when the unlock time is over", async () => {
+  it("stop working when the unlock time is over, and a list view moves a live unlock on", async () => {
     await setCodesRequired(true);
-    const sessionId = randomUUID();
-    await service.rpc("create_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: exportHash(sessionId, "444444"), p_ttl_seconds: 600 });
-    await service.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: exportHash(sessionId, "444444"), p_unlock_minutes: 0 });
-    expect(await unlocked(sessionId)).toBe(false);
+    const ended = randomUUID();
+    await create(ended, "lists", "444444");
+    await verify(ended, "lists", "444444", 0);
+    expect(await unlocked(ended, "lists", 30)).toBe(false);
+
+    const live = randomUUID();
+    await create(live, "lists", "555555");
+    await verify(live, "lists", "555555", 1);
+    expect(await unlocked(live, "lists", 30)).toBe(true);
+    const { data } = await service.from("admin_data_unlocks").select("expires_at").eq("session_id", live).eq("purpose", "lists").single();
+    expect(new Date(data!.expires_at as string).getTime() - Date.now()).toBeGreaterThan(29 * 60 * 1000);
   });
 
   it("cannot be read, made, checked or skipped by a signed-in user or a visitor", async () => {
@@ -215,13 +228,13 @@ describe("data export codes", () => {
     const admin = await signedInClient(adminEmail, password);
     const sessionId = await sessionIdOf(admin);
     for (const client of [admin, anonClient()]) {
-      expect((await client.from("admin_export_codes").select("*")).data ?? []).toHaveLength(0);
-      expect((await client.from("admin_export_unlocks").insert({ session_id: sessionId, user_id: adminId, expires_at: "2100-01-01" })).error).not.toBeNull();
-      expect((await client.rpc("create_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: "x", p_ttl_seconds: 600 })).error).not.toBeNull();
-      expect((await client.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: "x", p_unlock_minutes: 10 })).error).not.toBeNull();
-      expect((await client.rpc("admin_export_unlocked", { p_user_id: adminId, p_session_id: sessionId })).error).not.toBeNull();
+      expect((await client.from("admin_data_codes").select("*")).data ?? []).toHaveLength(0);
+      expect((await client.from("admin_data_unlocks").insert({ session_id: sessionId, purpose: "lists", user_id: adminId, expires_at: "2100-01-01" })).error).not.toBeNull();
+      expect((await client.rpc("create_admin_data_code", { p_user_id: adminId, p_session_id: sessionId, p_purpose: "lists", p_code_hash: "x", p_ttl_seconds: 600 })).error).not.toBeNull();
+      expect((await client.rpc("verify_admin_data_code", { p_user_id: adminId, p_session_id: sessionId, p_purpose: "lists", p_code_hash: "x", p_unlock_minutes: 10 })).error).not.toBeNull();
+      expect((await client.rpc("admin_data_unlocked", { p_user_id: adminId, p_session_id: sessionId, p_purpose: "lists", p_extend_minutes: 0 })).error).not.toBeNull();
     }
-    expect(await unlocked(sessionId)).toBe(false);
+    expect(await unlocked(sessionId, "lists")).toBe(false);
   });
 });
 
