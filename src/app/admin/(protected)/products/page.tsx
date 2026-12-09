@@ -16,7 +16,7 @@ type ProductListRow = {
 };
 
 export default async function ProductsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("products", "view");
 
   const { data, error } = await supabase
     .from("products")

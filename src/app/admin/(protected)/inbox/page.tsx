@@ -3,7 +3,9 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ContactChip, PaperClip, shortDate } from "@/components/admin/inbox/InboxParts";
 import { loadAttachQuotation } from "@/lib/admin/quotation-options";
+import { seesAllCountries } from "@/lib/admin/access";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { mayOpen } from "@/lib/email/inbox-access";
 import { loadContactIndex } from "@/lib/email/contacts";
 import { INBOX_NOT_CONFIGURED_MESSAGE, INBOX_UNREACHABLE_MESSAGE, inboxReady, listFolder, type FolderPage } from "@/lib/email/imap";
 import { FOLDER_LABELS, INBOX_FOLDERS, PAGE_SIZE, matchContacts, parseFolder, parsePage, type ContactIndex } from "@/lib/email/inbox";
@@ -22,7 +24,8 @@ const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm
 
 /** Admin > Inbox: the info@ mailbox, read live from the mail server, newest first. */
 export default async function InboxPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase, access } = await requireAdmin("inbox", "view");
+  const limited = !seesAllCountries(access);
   const query = await searchParams;
   const folder = parseFolder(first(query.folder));
   const page = parsePage(first(query.page));
@@ -46,6 +49,11 @@ export default async function InboxPage({ searchParams }: Props) {
   let contacts: ContactIndex | null = null;
   try {
     [result, contacts] = await Promise.all([listFolder(folder, page, search || undefined), loadContactIndex(supabase)]);
+    // A team member limited to some countries sees only emails with their buyers and suppliers.
+    if (limited && result && contacts) {
+      const index = contacts;
+      result = { ...result, messages: result.messages.filter((entry) => mayOpen(access, folder, entry, index)) };
+    }
   } catch (error) {
     console.error("Could not open the mailbox", error);
   }
@@ -67,7 +75,11 @@ export default async function InboxPage({ searchParams }: Props) {
     <>
       <PageHeader
         title="Inbox"
-        intro={`Emails to info@terratechbharat.com${result && folder === "inbox" ? `, ${result.unseen} unread` : ""}.`}
+        intro={
+          limited
+            ? "Emails with the buyers and suppliers of your countries."
+            : `Emails to info@terratechbharat.com${result && folder === "inbox" ? `, ${result.unseen} unread` : ""}.`
+        }
       />
 
       {attachQuotation ? (

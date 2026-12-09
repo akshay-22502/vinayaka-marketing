@@ -66,7 +66,7 @@ type ItemRow = {
  * after, so a failed save never leaves a quotation without its products.
  */
 export async function saveQuotation(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "edit");
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const parsed = parseQuotationForm(form);
@@ -158,7 +158,7 @@ export async function saveQuotation(_previous: ActionResult | null, form: FormDa
 }
 
 export async function deleteQuotation(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const { error } = await supabase.from("sales_quotations").delete().eq("id", id);
   if (error) return dbFailure(error);
@@ -172,7 +172,7 @@ export async function deleteQuotation(id: string): Promise<ActionResult> {
  * form action, so a failure is an error page rather than a message.
  */
 export async function duplicateQuotation(id: string): Promise<void> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) throw new Error(BAD_ID_MESSAGE);
   const found = await supabase.from("sales_quotations").select(QUOTATION_COLUMNS).eq("id", id).maybeSingle();
   if (found.error) throw new Error(`Could not load the quotation: ${found.error.message}`);
@@ -232,7 +232,7 @@ export async function sendQuotationEmail(
   bodyValue: unknown,
   attachmentsValue: unknown,
 ): Promise<ActionResult> {
-  const { supabase, userId } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin("quotations", "edit");
   if (typeof quotationId !== "string" || !UUID_PATTERN.test(quotationId)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const to = typeof toValue === "string" ? toValue.trim() : "";
   const cc = (typeof ccValue === "string" ? ccValue : "")

@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CategoryPage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("categories", "view");
   const { id } = await params;
 
   let category: {

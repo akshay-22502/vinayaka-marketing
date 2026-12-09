@@ -52,7 +52,7 @@ function refresh(): void {
 
 /** Creates a template (then opens it), or saves the one named by the form's hidden `id`. */
 export async function saveTemplate(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "edit");
   const rawId = form.get("id");
   const parsed = parseForm(templateSchema, form);
   if (!parsed.ok) return failure(parsed.errors);
@@ -74,7 +74,7 @@ export async function saveTemplate(_previous: ActionResult | null, form: FormDat
 
 /** Deletes a template. Campaigns sent with it keep their own copy of what went out. */
 export async function deleteTemplate(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_TEMPLATE_MESSAGE });
   const { error } = await supabase.from("email_templates").delete().eq("id", id);
   if (error) return dbFailure(error);
@@ -84,7 +84,7 @@ export async function deleteTemplate(id: string): Promise<ActionResult> {
 
 /** Sends one copy of a template, filled with example values, to our own inbox. */
 export async function sendTestEmail(templateId: unknown): Promise<ActionResult> {
-  const { supabase, userId } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin("campaigns", "edit");
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: BAD_TEMPLATE_MESSAGE });
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
   if (!(await hitRateLimit(`test-email:${userId}`, LIMITS.testEmailsPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
@@ -112,7 +112,7 @@ export async function sendTestEmail(templateId: unknown): Promise<ActionResult> 
 
 /** Creates a campaign (then opens it), or saves the one named by the form's hidden `id`. */
 export async function saveCampaign(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "edit");
   const rawId = form.get("id");
   const parsed = parseInput(campaignSchema, campaignFormInput(form));
   if (!parsed.ok) return failure(parsed.errors);
@@ -134,7 +134,7 @@ export async function saveCampaign(_previous: ActionResult | null, form: FormDat
 
 /** Deletes a campaign and its record of who was emailed. Buyer notes stay. */
 export async function deleteCampaign(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_CAMPAIGN_MESSAGE });
   const { error } = await supabase.from("email_campaigns").delete().eq("id", id);
   if (error) return dbFailure(error);
@@ -153,7 +153,7 @@ export type SendResult = { ok: true; sent: number; failed: number; skipped: numb
  * "Contacted"), and keeps a copy of the subject and HTML on the campaign.
  */
 export async function sendCampaign(campaignId: unknown, templateId: unknown): Promise<SendResult> {
-  const { supabase, userId } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin("campaigns", "edit");
   if (typeof campaignId !== "string" || !UUID_PATTERN.test(campaignId)) return failure({ [FORM_ERROR]: BAD_CAMPAIGN_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
   if (!campaignSendingReady()) return failure({ [FORM_ERROR]: NOT_CONFIGURED_MESSAGE });
@@ -299,7 +299,7 @@ export async function sendTemplateToBuyer(
   recipientKey: unknown = "company",
   attachmentsValue?: unknown,
 ): Promise<ActionResult> {
-  const { supabase, userId } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin("campaigns", "edit");
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
   if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
@@ -387,7 +387,7 @@ export async function sendOwnEmailToBuyer(
   bodyValue: unknown,
   attachmentsValue?: unknown,
 ): Promise<ActionResult> {
-  const { supabase, userId } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin("campaigns", "edit");
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
     return failure({ [FORM_ERROR]: "Choose who gets the email." });

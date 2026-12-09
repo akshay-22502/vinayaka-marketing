@@ -158,7 +158,7 @@ function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly
 }
 
 export default async function BuyerPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "view");
   const { id } = await params;
   const typesResult = await supabase.from("buyer_types").select("id, name, sort_order").order("sort_order").order("name");
   if (typesResult.error) throw new Error(`Could not load the buyer types: ${typesResult.error.message}`);

@@ -100,7 +100,7 @@ async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyer
 }
 
 export default async function QuotationPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "view");
   const { id } = await params;
   const query = await searchParams;
   const today = todayInIndia();

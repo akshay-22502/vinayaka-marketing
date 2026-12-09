@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Supplier quotes" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function SupplierQuotesPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "view");
   const filters = parseComparisonFilters(await searchParams);
 
   let countQuery = supabase.from("quote_comparisons").select("id", { count: "exact", head: true });

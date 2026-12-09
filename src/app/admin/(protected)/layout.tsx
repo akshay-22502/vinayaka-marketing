@@ -1,5 +1,6 @@
 import { AdminNav } from "@/components/admin/AdminNav";
 import { IdleSignOut } from "@/components/admin/IdleSignOut";
+import { allowedPaths } from "@/lib/admin/access";
 import { requireAdmin } from "@/lib/admin/require-admin";
 
 /**
@@ -9,7 +10,7 @@ import { requireAdmin } from "@/lib/admin/require-admin";
  * move between its pages.
  */
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const { access } = await requireAdmin();
 
   return (
     <div className="admin-shell min-h-screen lg:flex">
@@ -17,7 +18,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         Skip to main content
       </a>
       <IdleSignOut />
-      <AdminNav />
+      <AdminNav allowed={allowedPaths(access)} name={access.isSuper ? undefined : access.name} />
       <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-5 pb-10 focus:outline-none sm:px-6 lg:px-10 lg:pt-9">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>

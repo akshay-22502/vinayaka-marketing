@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomInt } from "node:crypto";
 import { createMailer } from "@/lib/quote/mailer";
 import { getServiceClient } from "@/lib/supabase/service";
+import { findTeamMember, requestOrigin } from "./login-log";
 
 // The emailed sign-in code: the second step after the password. The code goes to one fixed
 // address (admin_security.login_code_email in the database), whoever is signing in. It is bound
@@ -81,32 +82,80 @@ export async function sendLoginCode(userId: string, sessionId: string, accountEm
 
   const minutes = CODE_TTL_SECONDS / 60;
   const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+  // Every code comes to the one address, so say whose sign-in it is: a team member's code is for
+  // Akshay to pass on, only if he expects them to be signing in now.
+  const [member, origin] = await Promise.all([findTeamMember({ userId }), requestOrigin()]);
+  const content = loginCodeEmail({
+    code,
+    minutes,
+    when,
+    accountEmail,
+    name: member?.name ?? "",
+    roleName: member?.roleName ?? null,
+    teamMember: member !== null && !(await isSuperAdminAccount(userId)),
+    ip: origin.ip,
+    device: origin.device,
+  });
   try {
-    await createMailer().send({
-      to,
-      subject: `${code} is your TerraTechBharat admin sign-in code`,
-      text: [
-        `Your sign-in code is ${code}`,
-        "",
-        `It works for ${minutes} minutes, only in the browser where the password was just entered.`,
-        `Account: ${accountEmail}`,
-        `Time: ${when} (India time)`,
-        "",
-        "If this was not you, someone knows the admin password: change it in Supabase (Authentication > Users) now.",
-      ].join("\n"),
-      html: `<div style="font-family:Arial,sans-serif;color:#1e293b;font-size:15px;line-height:1.5">
-<p>Your TerraTechBharat admin sign-in code is</p>
-<p style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#253F70;margin:8px 0 16px">${code}</p>
-<p>It works for ${minutes} minutes, only in the browser where the password was just entered.</p>
-<p style="color:#475569">Account: ${escapeHtml(accountEmail)}<br>Time: ${when} (India time)</p>
-<p style="color:#b91c1c">If this was not you, someone knows the admin password: change it in Supabase (Authentication &gt; Users) now.</p>
-</div>`,
-    });
+    await createMailer().send({ to, ...content });
   } catch (error) {
     console.error("Could not email the sign-in code", error);
     return { ok: false, error: "We could not email the sign-in code. Please try again in a minute." };
   }
   return { ok: true, maskedTo: maskEmail(to) };
+}
+
+async function isSuperAdminAccount(userId: string): Promise<boolean> {
+  const { data } = await getServiceClient().from("admins").select("is_super").eq("user_id", userId).maybeSingle();
+  return (data as { is_super?: boolean } | null)?.is_super === true;
+}
+
+/** The sign-in code email: whose sign-in it is, when, from which device. */
+export function loginCodeEmail(input: {
+  code: string;
+  minutes: number;
+  when: string;
+  accountEmail: string;
+  name: string;
+  roleName: string | null;
+  teamMember: boolean;
+  ip: string;
+  device: string;
+}): { subject: string; text: string; html: string } {
+  const who = input.name || input.accountEmail;
+  const subject = input.teamMember
+    ? `${input.code}: ${who} is signing in to the TerraTechBharat admin`
+    : `${input.code} is your TerraTechBharat admin sign-in code`;
+  const details = [
+    input.teamMember ? `Team member: ${who}${input.roleName ? ` (${input.roleName})` : ""}` : null,
+    `Account: ${input.accountEmail}`,
+    `Time: ${input.when} (India time)`,
+    input.device ? `Device: ${input.device}` : null,
+    input.ip ? `IP address: ${input.ip}` : null,
+  ].filter((line): line is string => line !== null);
+  const intro = input.teamMember
+    ? `${who} has entered their password. If you expect them to be signing in now, send them this code:`
+    : "Your TerraTechBharat admin sign-in code is";
+  const warning = input.teamMember
+    ? `If you do not expect ${who} to sign in now, do not send the code. You can turn them off in Admin > Team members.`
+    : "If this was not you, someone knows the admin password: change it in Supabase (Authentication > Users) now.";
+  const text = [
+    input.teamMember ? intro : `Your sign-in code is ${input.code}`,
+    ...(input.teamMember ? ["", input.code] : []),
+    "",
+    `It works for ${input.minutes} minutes, only in the browser where the password was just entered.`,
+    ...details,
+    "",
+    warning,
+  ].join("\n");
+  const html = `<div style="font-family:Arial,sans-serif;color:#1e293b;font-size:15px;line-height:1.5">
+<p>${escapeHtml(intro)}</p>
+<p style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#253F70;margin:8px 0 16px">${input.code}</p>
+<p>It works for ${input.minutes} minutes, only in the browser where the password was just entered.</p>
+<p style="color:#475569">${details.map(escapeHtml).join("<br>")}</p>
+<p style="color:#b91c1c">${escapeHtml(warning)}</p>
+</div>`;
+  return { subject, text, html };
 }
 
 function escapeHtml(text: string): string {

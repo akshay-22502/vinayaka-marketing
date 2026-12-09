@@ -66,7 +66,7 @@ async function namesFrom(
 }
 
 export default async function QuotesPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotes", "view");
   const filters: QuoteFilters = parseQuoteFilters(await searchParams);
 
   // Counted first, so a page past the end can be pulled back to the last page.

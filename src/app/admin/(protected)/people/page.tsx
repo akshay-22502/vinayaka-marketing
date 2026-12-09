@@ -44,7 +44,7 @@ const KIND_OPTIONS = [
 ] as const;
 
 export default async function PeoplePage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("people", "view");
   const filters = parsePeopleFilters(await searchParams);
 
   // The search looks in the person's own fields and in the company name: companies whose name

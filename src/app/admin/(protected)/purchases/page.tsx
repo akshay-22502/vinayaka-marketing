@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Purchases" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function PurchasesPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "view");
   const filters = parsePurchaseFilters(await searchParams);
 
   // Counted first, so a page past the end can be pulled back to the last page.

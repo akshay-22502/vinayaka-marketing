@@ -59,7 +59,7 @@ function ProblemNotice({ problem }: { problem: GaProblem }) {
 }
 
 export default async function AnalyticsPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin("analytics", "view");
   const days = parseRange((await searchParams).range);
   const result = await getGaReport(days);
 

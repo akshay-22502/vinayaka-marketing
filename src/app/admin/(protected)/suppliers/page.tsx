@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SearchIcon } from "@/components/admin/BuyerListControls";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ExportLinks } from "@/components/admin/ExportLinks";
+import { canView } from "@/lib/admin/access";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import { SCAM_FILTERS, SCAM_FILTER_LABELS, SCAM_FILTER_SUMMARY, buyerPlace, distinctCities, type ScamFilter } from "@/lib/admin/buyers";
@@ -24,7 +25,7 @@ const searchInput =
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 export default async function SuppliersPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase, access } = await requireAdmin("suppliers", "view");
   const filters = parseSupplierFilters(await searchParams);
 
   // The Country and City filters offer the values written on suppliers; cities are narrowed to the
@@ -174,7 +175,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
         </p>
       ) : (
         <>
-          <ListSummary actions={<ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />}>
+          <ListSummary actions={canView(access, "exports") && <ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />}>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "supplier" : "suppliers"}
           </ListSummary>
           <div className="admin-table-wrap">

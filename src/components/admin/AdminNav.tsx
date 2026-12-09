@@ -50,10 +50,18 @@ const GROUPS: readonly { title: string | null; sections: readonly Section[] }[] 
       { label: "Settings", href: "/admin/settings" },
     ],
   },
+  {
+    title: "Team",
+    sections: [
+      { label: "Team members", href: "/admin/team" },
+      { label: "Roles", href: "/admin/team/roles" },
+      { label: "Sign-in log", href: "/admin/team/log" },
+    ],
+  },
 ];
 
 function isActive(pathname: string, href: string): boolean {
-  if (href === "/admin") return pathname === "/admin";
+  if (href === "/admin" || href === "/admin/team") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -64,7 +72,7 @@ const linkClass = "relative flex min-h-11 items-center rounded-md px-3 text-[15p
  * a bar with a Menu button that shows or hides the list (a disclosure: Tab reaches every
  * link in order, Escape closes it). The list closes by itself when the page changes.
  */
-export function AdminNav() {
+export function AdminNav({ allowed, name }: { allowed: readonly string[]; name?: string }) {
   // Never null in the App Router; the fallback only satisfies the types.
   const pathname = usePathname() ?? "";
   // Remember which page the menu was opened on: navigating elsewhere closes it.
@@ -114,7 +122,9 @@ export function AdminNav() {
         aria-label="Admin"
         className={`${open ? "block" : "hidden"} max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-white/10 px-3 pb-6 lg:block lg:max-h-none lg:overflow-visible lg:border-0`}
       >
-        {GROUPS.map((group) => (
+        {GROUPS.map((group) => ({ ...group, sections: group.sections.filter(({ href }) => allowed.includes(href)) }))
+          .filter((group) => group.sections.length > 0)
+          .map((group) => (
           <div key={group.title ?? "main"} className="mt-4 first:mt-3 lg:first:mt-0">
             {group.title ? <p className="px-3 pb-1 text-[13px] font-semibold text-navy-outline">{group.title}</p> : null}
             <ul className="grid grid-cols-2 gap-x-1 gap-y-0.5 lg:grid-cols-1">
@@ -141,6 +151,7 @@ export function AdminNav() {
         ))}
 
         <form action={signOut} className="mt-5 border-t border-white/10 pt-3">
+          {name ? <p className="px-3 pb-1 text-[13px] text-navy-outline">Signed in as {name}</p> : null}
           <button type="submit" className={`${linkClass} w-full text-left text-white/80 hover:bg-white/8 hover:text-white`}>
             Sign out
           </button>

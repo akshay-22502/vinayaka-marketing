@@ -48,7 +48,7 @@ const card = "block rounded-lg border px-4 py-3";
  * quotation's page) starts a written email with that quotation attached.
  */
 export default async function EmailBuyerPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "view");
   const { id } = await params;
   const query = await searchParams;
   if (!UUID_PATTERN.test(id)) notFound();

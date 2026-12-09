@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BuyerListControls } from "@/components/admin/BuyerListControls";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { ExportLinks } from "@/components/admin/ExportLinks";
+import { canView } from "@/lib/admin/access";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -61,7 +62,7 @@ function campaignSummary(campaign: string, options: readonly { id: string; name:
 }
 
 export default async function BuyersPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase, access } = await requireAdmin("buyers", "view");
   const filters = parseBuyerFilters(await searchParams);
 
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
@@ -250,7 +251,7 @@ export default async function BuyersPage({ searchParams }: Props) {
         </p>
       ) : (
         <>
-          <ListSummary actions={<ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />}>
+          <ListSummary actions={canView(access, "exports") && <ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />}>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "buyer" : "buyers"}
           </ListSummary>
           <div className="admin-table-wrap">

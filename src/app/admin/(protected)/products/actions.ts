@@ -22,7 +22,7 @@ const BAD_ID_MESSAGE = "This product could not be found. Reload the page and try
  * against the datasheet" reminder is not saved until the admin confirms (see productSchema).
  */
 export async function saveProduct(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("products", "edit");
   return saveEntity({
     supabase,
     table: "products",
@@ -52,7 +52,7 @@ export async function saveProduct(_previous: ActionResult | null, form: FormData
 
 /** Deletes a product. Its spec table, application links and project links go with it (the database cascades). */
 export async function deleteProduct(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("products", "edit");
   return deleteEntity({ supabase, table: "products", id });
 }
 
@@ -64,7 +64,7 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
  * `rows.0.name`, ...) for the editor to mark. Database errors never reach the admin as text.
  */
 export async function saveSpecGrid(productId: string, grid: SpecGrid): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("products", "edit");
 
   if (typeof productId !== "string" || !UUID_PATTERN.test(productId)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 

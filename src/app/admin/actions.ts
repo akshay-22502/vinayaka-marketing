@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ACTIVITY_COOKIE, activityCookieOptions } from "@/lib/admin/idle";
 import { checkLoginCode, cleanCode, forgetVerifiedSession, sendLoginCode, sessionIdFromToken } from "@/lib/admin/login-code";
+import { findTeamMember, logSignIn } from "@/lib/admin/login-log";
 import { CHECK_FAILED_MESSAGE } from "@/lib/admin/login-state";
 import { hitRateLimits, LIMITS, RATE_LIMITED_MESSAGE } from "@/lib/admin/rate-limit";
 import { isAdmin, isAdminAccount, LOGIN_PATH, NOT_ADMIN_PATH, requireAdmin, VERIFY_PATH } from "@/lib/admin/require-admin";
@@ -46,6 +47,9 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
     // Only outcomes that say nothing about the account get their own text.
     if (error?.status === 429) return { error: TOO_MANY_ATTEMPTS };
     if (error?.name === "AuthRetryableFetchError") return { error: UNAVAILABLE };
+    // Wrong passwords for team members' accounts go in the sign-in log (other emails do not).
+    const member = await findTeamMember({ email: email.trim() });
+    if (member) await logSignIn("password_wrong", { userId: member.userId, email: member.email, name: member.name });
     return { error: WRONG_CREDENTIALS };
   }
 
@@ -63,13 +67,19 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
   }
 
   if (!account) {
+    const member = await findTeamMember({ userId: data.user.id });
+    if (member && !member.active) await logSignIn("turned_off", { userId: member.userId, email: member.email, name: member.name });
     await supabase.auth.signOut();
     redirect(NOT_ADMIN_PATH);
   }
   // Start the idle clock now. An old time left over from an earlier session would otherwise
   // sign this new one straight out again.
   (await cookies()).set(ACTIVITY_COOKIE, String(Date.now()), activityCookieOptions(supabaseCookieOptions().secure));
-  if (admin) redirect("/admin");
+  if (admin) {
+    await logSignIn("code_ok", { userId: data.user.id, email: data.user.email });
+    redirect("/admin");
+  }
+  await logSignIn("password_ok", { userId: data.user.id, email: data.user.email });
 
   // The password was right; now the emailed code. (When codes are off, is_admin() was already true.)
   const sessionId = sessionIdFromToken(data.session?.access_token);
@@ -103,6 +113,7 @@ async function sendCodeLimited(
   ]);
   if (!allowed) return { ok: false, reason: "limit", message: RATE_LIMITED_MESSAGE };
   const sent = await sendLoginCode(userId, sessionId, accountEmail);
+  if (sent.ok) await logSignIn("code_sent", { userId, email: accountEmail });
   return sent.ok ? sent : { ok: false, reason: "send", message: sent.error };
 }
 
@@ -134,11 +145,15 @@ export async function verifyLoginCode(_previous: CodeState, formData: FormData):
   if (!(await hitRateLimits([[`code-check:${user.id}`, LIMITS.codeChecksPerUser]]))) return { error: RATE_LIMITED_MESSAGE };
 
   const outcome = await checkLoginCode(user.id, sessionId, code);
+  if (outcome === "wrong" || outcome === "too_many") {
+    await logSignIn(outcome === "wrong" ? "code_wrong" : "code_locked", { userId: user.id, email: user.email });
+  }
   if (outcome === "wrong") return { error: CODE_MESSAGES.wrong };
   if (outcome === "too_many") return { error: CODE_MESSAGES.tooMany };
   if (outcome === "expired") return { error: CODE_MESSAGES.expired };
   if (outcome !== "ok") return { error: CODE_MESSAGES.failed };
 
+  await logSignIn("code_ok", { userId: user.id, email: user.email });
   (await cookies()).set(ACTIVITY_COOKIE, String(Date.now()), activityCookieOptions(supabaseCookieOptions().secure));
   redirect("/admin");
 }
@@ -153,7 +168,8 @@ export async function resendLoginCode(): Promise<CodeState> {
 /** Ends the session (on the server too) and returns to the login page. */
 export async function signOut(): Promise<void> {
   const supabase = await getServerClient();
-  const { data } = await supabase.auth.getSession();
+  const [{ data }, { data: who }] = await Promise.all([supabase.auth.getSession(), supabase.auth.getUser()]);
+  if (who.user) await logSignIn("signed_out", { userId: who.user.id, email: who.user.email });
   await forgetVerifiedSession(sessionIdFromToken(data.session?.access_token));
   await supabase.auth.signOut();
   redirect(LOGIN_PATH);
