@@ -161,6 +161,70 @@ describe("sign-in codes", () => {
   });
 });
 
+describe("data export codes", () => {
+  const exportHash = (sessionId: string, code: string) => createHash("sha256").update(`export:${sessionId}:${code}`).digest("hex");
+  const unlocked = async (sessionId: string) =>
+    (await service.rpc("admin_export_unlocked", { p_user_id: adminId, p_session_id: sessionId })).data;
+
+  it("are not needed while sign-in codes are off", async () => {
+    await setCodesRequired(false);
+    expect(await unlocked(randomUUID())).toBe(true);
+  });
+
+  it("unlock exports for the one session that typed the right code, and only once per code", async () => {
+    await setCodesRequired(true);
+    const sessionId = randomUUID();
+    expect(await unlocked(sessionId)).toBe(false);
+    const create = (code: string, ttl = 600) =>
+      service.rpc("create_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: exportHash(sessionId, code), p_ttl_seconds: ttl });
+    const verify = async (code: string, session = sessionId) =>
+      (await service.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: session, p_code_hash: exportHash(session, code), p_unlock_minutes: 10 })).data;
+
+    expect((await create("123456")).error).toBeNull();
+    expect(await verify("000000")).toBe("wrong");
+    expect(await verify("123456", randomUUID())).toBe("expired");
+    // A sign-in code hash for the same digits does not count as an export code.
+    const loginHash = await service.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: hash(sessionId, "123456"), p_unlock_minutes: 10 });
+    expect(loginHash.data).toBe("wrong");
+    expect(await verify("123456")).toBe("ok");
+    expect(await unlocked(sessionId)).toBe(true);
+    expect(await unlocked(randomUUID())).toBe(false);
+    expect(await verify("123456")).toBe("expired");
+
+    // 5 wrong tries end a code.
+    await create("222222");
+    for (let attempt = 1; attempt <= 4; attempt += 1) expect(await verify("999999")).toBe("wrong");
+    expect(await verify("999999")).toBe("too_many");
+    expect(await verify("222222")).toBe("too_many");
+
+    // Codes expire.
+    await create("333333", 0);
+    expect(await verify("333333")).toBe("expired");
+  });
+
+  it("stop working when the unlock time is over", async () => {
+    await setCodesRequired(true);
+    const sessionId = randomUUID();
+    await service.rpc("create_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: exportHash(sessionId, "444444"), p_ttl_seconds: 600 });
+    await service.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: exportHash(sessionId, "444444"), p_unlock_minutes: 0 });
+    expect(await unlocked(sessionId)).toBe(false);
+  });
+
+  it("cannot be read, made, checked or skipped by a signed-in user or a visitor", async () => {
+    await setCodesRequired(true);
+    const admin = await signedInClient(adminEmail, password);
+    const sessionId = await sessionIdOf(admin);
+    for (const client of [admin, anonClient()]) {
+      expect((await client.from("admin_export_codes").select("*")).data ?? []).toHaveLength(0);
+      expect((await client.from("admin_export_unlocks").insert({ session_id: sessionId, user_id: adminId, expires_at: "2100-01-01" })).error).not.toBeNull();
+      expect((await client.rpc("create_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: "x", p_ttl_seconds: 600 })).error).not.toBeNull();
+      expect((await client.rpc("verify_admin_export_code", { p_user_id: adminId, p_session_id: sessionId, p_code_hash: "x", p_unlock_minutes: 10 })).error).not.toBeNull();
+      expect((await client.rpc("admin_export_unlocked", { p_user_id: adminId, p_session_id: sessionId })).error).not.toBeNull();
+    }
+    expect(await unlocked(sessionId)).toBe(false);
+  });
+});
+
 describe("one email a day per buyer", () => {
   const claim = async (items: { buyer_id: string; email: string }[]) => {
     const { data, error } = await service.rpc("claim_buyer_emails", { p_items: items, p_what: `test ${run}` });
