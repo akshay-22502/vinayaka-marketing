@@ -52,24 +52,31 @@ describe("applyContactFilters", () => {
     expect(calls).toEqual([]);
   });
 
-  it("asks for filled-in or blank columns", () => {
+  it("asks for a filled-in column for one Has filter", () => {
+    const { query, calls } = recorder();
+    applyContactFilters(query, ["email"]);
+    expect(calls).toEqual([["neq", "email", ""]]);
+  });
+
+  it("matches any of several filters in one or=(...)", () => {
     const { query, calls } = recorder();
     applyContactFilters(query, ["email", "website", "person", "no-phone"]);
-    expect(calls).toEqual([
-      ["neq", "email", ""],
-      ["neq", "website", ""],
-      ["neq", "contact_person", ""],
-      ["eq", "phone", ""],
-      ["eq", "mobile", ""],
-    ]);
+    expect(calls).toEqual([["or", 'email.neq."",website.neq."",contact_person.neq."",and(phone.eq."",mobile.eq."")']]);
+  });
+
+  it("lists rows missing an email or missing a phone for No email + No phone", () => {
+    const { query, calls } = recorder();
+    applyContactFilters(query, ["no-email", "no-phone"]);
+    expect(calls).toEqual([["or", 'email.eq."",and(phone.eq."",mobile.eq."")']]);
   });
 
   it("treats Phone or Mobile as a phone, and email or any phone as a way to reach them", () => {
     const { query, calls } = recorder();
+    applyContactFilters(query, ["phone"]);
     applyContactFilters(query, ["contact", "phone"]);
     expect(calls).toEqual([
-      ["or", 'email.neq."",phone.neq."",mobile.neq.""'],
       ["or", 'phone.neq."",mobile.neq.""'],
+      ["or", 'email.neq."",phone.neq."",mobile.neq."",phone.neq."",mobile.neq.""'],
     ]);
   });
 
@@ -104,6 +111,6 @@ describe("contactSummary", () => {
   it("says Any, the one filter, or the first filter and how many more", () => {
     expect(contactSummary([])).toBe("Any");
     expect(contactSummary(["email"])).toBe("Has email");
-    expect(contactSummary(["email", "phone", "website"])).toBe("Has email +2");
+    expect(contactSummary(["email", "phone", "website"])).toBe("Has email or 2 more");
   });
 });

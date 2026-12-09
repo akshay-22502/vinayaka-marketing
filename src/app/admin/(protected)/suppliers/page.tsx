@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import { SCAM_FILTERS, SCAM_FILTER_LABELS, SCAM_FILTER_SUMMARY, buyerPlace, distinctCities, type ScamFilter } from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
-import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactFiltersParam, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactFiltersParam, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { applySupplierFilters, parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
 
@@ -141,6 +141,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
               label="Contact"
               groupLabel="Filter by contact"
               multi
+              hint={CONTACT_FILTER_HINT}
               value={contactSummary(filters.has)}
               narrowed={filters.has.length > 0}
               options={[

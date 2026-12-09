@@ -23,9 +23,11 @@ type Props = {
   options: readonly FilterOption[];
   /** Several choices can be on at once (Contact): the menu stays open after a choice. */
   multi?: boolean;
+  /** A short note above the choices, such as how several picks combine. */
+  hint?: string;
 };
 
-export function FilterMenu({ label, value, groupLabel, narrowed, options, multi = false }: Props) {
+export function FilterMenu({ label, value, groupLabel, narrowed, options, multi = false, hint }: Props) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -94,6 +96,7 @@ export function FilterMenu({ label, value, groupLabel, narrowed, options, multi 
                 Done
               </button>
             </div>
+            {hint ? <p className="px-4 pt-3 pb-1 text-sm text-slate-600">{hint}</p> : null}
             <ul className="max-h-[60vh] overflow-y-auto overscroll-contain p-1.5 sm:max-h-80">
               {options.map((option) => (
                 <li key={option.href + option.label}>

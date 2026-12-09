@@ -1,8 +1,9 @@
 // The "Contact" filter on the buyers and suppliers lists: which contact details a row has. Plain
 // module (no server or browser APIs), so pages and unit tests share it.
 //
-// In the address it is ?has=email,no-phone,... Several can be picked at once and all must hold,
-// so "Has email" + "Has phone" lists rows with both. "Phone" counts the Phone field or the
+// In the address it is ?has=email,no-phone,... Several can be picked at once and a row matches
+// when ANY of them holds, so "No email" + "No phone" lists rows missing an email, a phone, or both.
+// The Contact filter still narrows together with the other filters (country, status, ...). "Phone" counts the Phone field or the
 // Mobile / WhatsApp field. "contact" (the first pill) is a way to reach them: email or any phone.
 
 export const CONTACT_FIELDS = ["contact", "email", "phone", "website", "person"] as const;
@@ -69,26 +70,42 @@ type FilterableQuery<Q> = {
   or: (filters: string) => Q;
 };
 
-/** Narrows a Supabase query on wholesale_buyers or suppliers to rows matching every contact filter. */
+/** The PostgREST condition for one filter, for use inside or=(...). */
+function condition(filter: ContactFilter): string {
+  const missing = filter.startsWith("no-");
+  const columns = COLUMNS[(missing ? filter.slice(3) : filter) as ContactField];
+  const parts = columns.map((column) => `${column}.${missing ? "eq" : "neq"}.""`);
+  if (parts.length === 1) return parts[0];
+  // Missing means every column is blank; having means any one is filled in.
+  return `${missing ? "and" : "or"}(${parts.join(",")})`;
+}
+
+/** Narrows a Supabase query on wholesale_buyers or suppliers to rows matching any of the contact filters. */
 export function applyContactFilters<Q extends FilterableQuery<Q>>(query: Q, filters: readonly ContactFilter[]): Q {
-  let next = query;
-  for (const filter of filters) {
+  if (filters.length === 0) return query;
+  if (filters.length === 1) {
+    const filter = filters[0];
     const missing = filter.startsWith("no-");
     const columns = COLUMNS[(missing ? filter.slice(3) : filter) as ContactField];
     if (missing) {
+      let next = query;
       for (const column of columns) next = next.eq(column, "");
-    } else if (columns.length === 1) {
-      next = next.neq(columns[0], "");
-    } else {
-      next = next.or(columns.map((column) => `${column}.neq.""`).join(","));
+      return next;
     }
+    if (columns.length === 1) return query.neq(columns[0], "");
   }
-  return next;
+  // One or=(...) holds them all, so the Contact filter widens within itself but still ANDs with
+  // the other filters on the list.
+  const parts = filters.map(condition).map((part) => (part.startsWith("or(") ? part.slice(3, -1) : part));
+  return query.or(parts.join(","));
 }
 
-/** What the Contact filter button says: "Any", the one filter that is on, or "Has email +1". */
+/** What the Contact filter button says: "Any", the one filter that is on, or "No email or 1 more". */
 export function contactSummary(filters: readonly ContactFilter[]): string {
   if (filters.length === 0) return "Any";
   const first = CONTACT_FILTER_LABELS[filters[0]];
-  return filters.length === 1 ? first : `${first} +${filters.length - 1}`;
+  return filters.length === 1 ? first : `${first} or ${filters.length - 1} more`;
 }
+
+/** The line shown above the Contact choices. */
+export const CONTACT_FILTER_HINT = "Shows companies matching any ticked choice.";

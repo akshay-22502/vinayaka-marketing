@@ -23,7 +23,7 @@ import {
   type BuyerPriority,
   type ScamFilter,
 } from "@/lib/admin/buyers";
-import { CONTACT_FILTERS, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
+import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
@@ -168,6 +168,7 @@ export default async function BuyersPage({ searchParams }: Props) {
               label="Contact"
               groupLabel="Filter by contact"
               multi
+              hint={CONTACT_FILTER_HINT}
               value={contactSummary(filters.has)}
               narrowed={filters.has.length > 0}
               options={[
