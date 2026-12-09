@@ -149,8 +149,8 @@ export type SendResult = { ok: true; sent: number; failed: number; skipped: numb
  * has not opted out, has not had this campaign yet and has not had any email from us in the last
  * 24 hours (claimed in the database first, so a second send cannot reach them twice in a day).
  * Each email is filled in for its buyer, and carries an open image and tracked links.
- * Then it records who got it, adds a dated note to each buyer (moving "Not contacted" buyers to
- * "Contacted"), and keeps a copy of the subject and HTML on the campaign.
+ * Then it records who got it (the buyers' Campaign log) and keeps a copy of the subject and HTML on
+ * the campaign. The company status of a buyer is never changed by a campaign.
  */
 export async function sendCampaign(campaignId: unknown, templateId: unknown): Promise<SendResult> {
   const { supabase, userId } = await requireAdmin();
@@ -252,16 +252,8 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
     if (saved.error) console.error("Could not record campaign recipients", saved.error);
 
     const sentBuyers = ready.filter((_, index) => outcomes[index]?.ok);
-    // Buyers get a dated note (suppliers have no notes log; the campaign keeps who got it).
-    if (sentBuyers.length > 0 && !forSuppliers) {
-      const notes = sentBuyers.map((buyer) => ({
-        buyer_id: buyer.id,
-        body: `Emailed campaign "${campaign.name}" (template: ${template.name}).`,
-        status: buyer.status === "not_contacted" ? "contacted" : null,
-      }));
-      const noted = await supabase.from("wholesale_buyer_notes").insert(notes);
-      if (noted.error) console.error("Could not add campaign notes to buyers", noted.error);
-    }
+    // Nothing more to write for buyers: each sent row above is their Campaign log entry (a database
+    // trigger updates their campaign status). The company status and notes are not touched.
 
     const anySent = sentBuyers.length > 0;
     await supabase
@@ -288,8 +280,8 @@ export async function sendCampaign(campaignId: unknown, templateId: unknown): Pr
 const BAD_BUYER_MESSAGE = "This buyer could not be found. Reload the page and try again.";
 
 /**
- * Sends a template to one buyer, filled in for them, from the buyer's page. Adds a dated note to the
- * buyer (moving "Not contacted" to "Contacted"). Refuses buyers who unsubscribed, have no email, or
+ * Sends a template to one buyer, filled in for them, from the buyer's page. Adds it to the buyer's
+ * Email log as Sent. Refuses buyers who unsubscribed, have no email, or
  * had an email from us in the last 24 hours.
  */
 /** Sends one template to a buyer: to the company email ("company") or to one of its people (their id). */
@@ -360,12 +352,13 @@ export async function sendTemplateToBuyer(
   await finishDailyEmails(outcome?.ok ? [claimId] : [], outcome?.ok ? [] : [claimId]);
   if (!outcome?.ok) return failure({ [FORM_ERROR]: `The email was not sent. ${outcome?.error ?? ""}`.trim() });
 
-  const noted = await supabase.from("wholesale_buyer_notes").insert({
+  const logged = await supabase.from("wholesale_buyer_logs").insert({
     buyer_id: buyer.id,
-    body: `Emailed template "${template.name}" to ${recipient.key === "company" ? to : `${recipient.contactPerson} (${to})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
-    status: buyer.status === "not_contacted" ? "contacted" : null,
+    kind: "email",
+    status: "sent",
+    body: `Template "${template.name}" to ${recipient.key === "company" ? to : `${recipient.contactPerson} (${to})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
   });
-  if (noted.error) console.error("Could not add the email note to the buyer", noted.error);
+  if (logged.error) console.error("Could not add the email to the buyer's email log", logged.error);
   await removeUploads(supabase, parsedAttachments.refs);
   revalidatePath("/admin/buyers", "layout");
   return { ok: true };
@@ -434,12 +427,13 @@ export async function sendOwnEmailToBuyer(
     return failure({ [FORM_ERROR]: "The email was not sent. The mail server refused it or could not be reached. Please try again." });
   }
 
-  const noted = await supabase.from("wholesale_buyer_notes").insert({
+  const logged = await supabase.from("wholesale_buyer_logs").insert({
     buyer_id: buyer.id,
-    body: `Emailed "${subject}" to ${recipient.key === "company" ? recipient.email : `${recipient.contactPerson} (${recipient.email})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
-    status: buyer.status === "not_contacted" ? "contacted" : null,
+    kind: "email",
+    status: "sent",
+    body: `"${subject}" to ${recipient.key === "company" ? recipient.email : `${recipient.contactPerson} (${recipient.email})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`.slice(0, 5000),
   });
-  if (noted.error) console.error("Could not add the email note to the buyer", noted.error);
+  if (logged.error) console.error("Could not add the email to the buyer's email log", logged.error);
   await removeUploads(supabase, parsedAttachments.refs);
   revalidatePath("/admin/buyers", "layout");
   revalidatePath("/admin/inbox", "layout");

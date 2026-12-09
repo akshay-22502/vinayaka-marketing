@@ -155,7 +155,20 @@ describe("schemas", () => {
     form.append("buyer_statuses", "not_contacted");
     form.append("buyer_statuses", "contacted");
     const parsed = parseInput(campaignSchema, campaignFormInput(form));
-    expect(parsed).toEqual({ ok: true, data: { name: "UAE intro", audience: "buyers", supplier_country: null, country: null, buyer_statuses: ["not_contacted", "contacted"], notes: "" } });
+    expect(parsed).toEqual({ ok: true, data: { name: "UAE intro", audience: "buyers", supplier_country: null, country: null, buyer_statuses: ["not_contacted", "contacted"], follows_campaign_id: null, only_new: false, skip_replied: false, notes: "" } });
+  });
+
+  it("a campaign can follow another, go only to new buyers and skip replied ones", () => {
+    const form = new FormData();
+    form.set("name", "2. Grade guide");
+    form.append("buyer_statuses", "not_contacted");
+    form.set("follows_campaign_id", "11111111-1111-4111-8111-11111111111A");
+    form.set("only_new", "on");
+    form.set("skip_replied", "on");
+    const parsed = parseInput(campaignSchema, campaignFormInput(form));
+    expect(parsed.ok && parsed.data).toMatchObject({ follows_campaign_id: "11111111-1111-4111-8111-11111111111a", only_new: true, skip_replied: true });
+    form.set("follows_campaign_id", "not-an-id");
+    expect(parseInput(campaignSchema, campaignFormInput(form)).ok).toBe(false);
   });
 
   it("a campaign needs at least one known status", () => {
@@ -191,7 +204,7 @@ describe("supplier campaigns", () => {
     const parsed = parseInput(campaignSchema, campaignFormInput(form));
     expect(parsed).toEqual({
       ok: true,
-      data: { name: "China sourcing", audience: "suppliers", supplier_country: "China", country: null, buyer_statuses: ["not_contacted"], notes: "" },
+      data: { name: "China sourcing", audience: "suppliers", supplier_country: "China", country: null, buyer_statuses: ["not_contacted"], follows_campaign_id: null, only_new: false, skip_replied: true, notes: "" },
     });
   });
 

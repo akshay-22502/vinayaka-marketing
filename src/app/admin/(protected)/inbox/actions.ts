@@ -145,8 +145,8 @@ export async function trashInboxMessage(folderKey: unknown, uidValue: unknown): 
 }
 
 /**
- * "This buyer replied": a note that moves the buyer to In discussion, which also takes them out
- * of the follow-up emails (those go only to buyers who are Contacted). Checks on the server that
+ * "This buyer replied": a note that moves the buyer to In discussion, a Replied entry in their Email
+ * log, and their newest campaign email marked replied, which takes them out of follow-up campaigns. Checks on the server that
  * the email really is from one of the buyer's addresses.
  */
 export async function markBuyerReplied(buyerId: unknown, folderKey: unknown, uidValue: unknown): Promise<ActionResult> {
@@ -180,6 +180,29 @@ export async function markBuyerReplied(buyerId: unknown, folderKey: unknown, uid
     status: "in_discussion",
   });
   if (noted.error) return dbFailure(noted.error);
+
+  // The reply also goes in the Email log, and marks their newest campaign email as replied, so
+  // follow-up campaigns leave them out.
+  const logged = await supabase.from("wholesale_buyer_logs").insert({
+    buyer_id: buyerId,
+    kind: "email",
+    status: "replied",
+    body: `From ${sender}: "${original.subject}".`.slice(0, 5000),
+  });
+  if (logged.error) console.error("Could not add the reply to the email log", logged.error);
+  const latest = await supabase
+    .from("email_campaign_recipients")
+    .select("id")
+    .eq("buyer_id", buyerId)
+    .eq("status", "sent")
+    .is("replied_at", null)
+    .order("sent_at", { ascending: false })
+    .limit(1);
+  const latestId = (latest.data?.[0] as { id?: string } | undefined)?.id;
+  if (latestId) {
+    const marked = await supabase.from("email_campaign_recipients").update({ replied_at: new Date().toISOString() }).eq("id", latestId);
+    if (marked.error) console.error("Could not mark the campaign email as replied", marked.error);
+  }
 
   revalidatePath("/admin/buyers", "layout");
   refresh();

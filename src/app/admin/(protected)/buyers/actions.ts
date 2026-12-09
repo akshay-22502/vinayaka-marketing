@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib/admin/action-result";
+import { buyerLogSchema } from "@/lib/admin/buyer-logs";
 import { buyerNoteEditSchema, buyerNoteSchema, buyerSchema, newBuyerSchema } from "@/lib/admin/buyers";
 import { dbFailure } from "@/lib/admin/crud";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -138,6 +139,78 @@ export async function deleteBuyerNote(id: string): Promise<ActionResult> {
   if (deleted.error) return dbFailure(deleted.error);
 
   const buyerId = (deleted.data?.[0] as { buyer_id?: string } | undefined)?.buyer_id;
+  refresh(buyerId);
+  return { ok: true };
+}
+
+// Email and call logs -----------------------------------------------------------------------------
+
+const LOG_GONE_MESSAGE = "This entry could not be found. Reload the page.";
+
+/**
+ * Adds an email or call entry to a buyer's log. A database trigger copies the newest entry's
+ * status onto the buyer (email_status / call_status), which the buyers list shows and filters by.
+ * The company status is not touched.
+ */
+export async function addBuyerLog(buyerId: unknown, input: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
+  const parsed = parseInput(buyerLogSchema, input);
+  if (!parsed.ok) return failure(parsed.errors);
+
+  const { error } = await supabase.from("wholesale_buyer_logs").insert({ buyer_id: buyerId, ...parsed.data });
+  if (error) {
+    if ((error as { code?: unknown }).code === "23503") return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
+    return dbFailure(error);
+  }
+  refresh(buyerId);
+  return { ok: true };
+}
+
+/** Changes an email or call entry (what happened, the note, the dates). Its kind stays. */
+export async function updateBuyerLog(logId: unknown, input: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (typeof logId !== "string" || !UUID_PATTERN.test(logId)) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
+  const parsed = parseInput(buyerLogSchema, input);
+  if (!parsed.ok) return failure(parsed.errors);
+
+  const { kind, ...changes } = parsed.data;
+  const updated = await supabase.from("wholesale_buyer_logs").update(changes).eq("id", logId).eq("kind", kind).select("buyer_id");
+  if (updated.error) return dbFailure(updated.error);
+  const buyerId = (updated.data?.[0] as { buyer_id?: string } | undefined)?.buyer_id;
+  if (!buyerId) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
+  refresh(buyerId);
+  return { ok: true };
+}
+
+/** Deletes one email or call entry; the buyer takes the status of the newest one left. */
+export async function deleteBuyerLog(id: string): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
+  const deleted = await supabase.from("wholesale_buyer_logs").delete().eq("id", id).select("buyer_id");
+  if (deleted.error) return dbFailure(deleted.error);
+  refresh((deleted.data?.[0] as { buyer_id?: string } | undefined)?.buyer_id);
+  return { ok: true };
+}
+
+// Campaign log --------------------------------------------------------------------------------------
+
+/**
+ * Marks one campaign email as replied to (or takes the mark off). Follow-up campaigns that skip
+ * replied buyers then leave this buyer out. The company status is not touched.
+ */
+export async function setCampaignReplied(recipientId: unknown, replied: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (typeof recipientId !== "string" || !UUID_PATTERN.test(recipientId)) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
+  const updated = await supabase
+    .from("email_campaign_recipients")
+    .update({ replied_at: replied === true ? new Date().toISOString() : null })
+    .eq("id", recipientId)
+    .not("buyer_id", "is", null)
+    .select("buyer_id");
+  if (updated.error) return dbFailure(updated.error);
+  const buyerId = (updated.data?.[0] as { buyer_id?: string } | undefined)?.buyer_id;
+  if (!buyerId) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
   refresh(buyerId);
   return { ok: true };
 }

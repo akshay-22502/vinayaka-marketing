@@ -8,18 +8,12 @@ import { applyContactFilters } from "./contact-filters";
 
 const NO_BUYER = "00000000-0000-0000-0000-000000000000";
 
-/** The buyer ids the Emails and Calls filters need, looked up once per request. */
-export type BuyerFilterIds = { emailed: string[]; called: string[] };
+/** The buyer ids the Campaign filter needs, looked up once per request. */
+export type BuyerFilterIds = { emailed: string[] };
 
 export async function loadBuyerFilterIds(supabase: SupabaseClient, filters: BuyerFilters): Promise<BuyerFilterIds> {
   const emailed = filters.campaign ? await emailedBuyerIds(supabase, filters.campaign === "none" || filters.campaign === "any" ? null : filters.campaign) : [];
-  let called: string[] = [];
-  if (filters.called) {
-    const calls = await supabase.from("wholesale_buyer_notes").select("buyer_id").eq("method", "call");
-    if (calls.error) throw new Error(`Could not load the logged calls: ${calls.error.message}`);
-    called = [...new Set((calls.data ?? []).map((note) => note.buyer_id as string))];
-  }
-  return { emailed, called };
+  return { emailed };
 }
 
 /** The filter methods used here, each returning the same kind of query. */
@@ -53,9 +47,17 @@ export function applyBuyerFilters<Q>(query: Q, filters: BuyerFilters, ids: Buyer
     next = next.in("id", ids.emailed.length > 0 ? ids.emailed : [NO_BUYER]);
   }
 
-  // Calls: buyers with a logged phone call, or never called.
-  if (filters.called === "yes") next = next.in("id", ids.called.length > 0 ? ids.called : [NO_BUYER]);
-  else if (filters.called === "no" && ids.called.length > 0) next = next.not("id", "in", `(${ids.called.join(",")})`);
+  // The email, call and campaign logs: the latest status each one has, kept on the buyer row.
+  next = applyLogFilter(next, "email_status", filters.emailLog);
+  next = applyLogFilter(next, "call_status", filters.callLog);
+  next = applyLogFilter(next, "campaign_status", filters.campaignLog);
 
   return applyContactFilters(next, filters.has) as unknown as Q;
+}
+
+function applyLogFilter(query: Chain, column: string, filter: string): Chain {
+  if (filter === "") return query;
+  if (filter === "none") return query.is(column, null);
+  if (filter === "any") return query.not(column, "is", "null");
+  return query.eq(column, filter);
 }
