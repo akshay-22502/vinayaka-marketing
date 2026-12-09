@@ -26,6 +26,8 @@ import {
 } from "@/lib/admin/buyers";
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
+import { requireListsUnlocked } from "@/lib/admin/data-code";
+import { pageHref } from "@/lib/admin/data-code-paths";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { sentCampaignOptions, sentCampaignsFor } from "@/lib/campaigns/buyer-campaigns";
 import { applyBuyerFilters, loadBuyerFilterIds } from "@/lib/admin/buyer-list-query";
@@ -61,8 +63,11 @@ function campaignSummary(campaign: string, options: readonly { id: string; name:
 }
 
 export default async function BuyersPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
-  const filters = parseBuyerFilters(await searchParams);
+  const { userId, supabase } = await requireAdmin();
+  const params = await searchParams;
+  // The list itself needs a fresh emailed code first (kept open while the lists are in use).
+  await requireListsUnlocked(userId, supabase, pageHref("/admin/buyers", params));
+  const filters = parseBuyerFilters(params);
 
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
   // only leaves the filter with "All cities".
