@@ -30,6 +30,7 @@ type Chain = {
   in: (column: string, values: string[]) => Chain;
   not: (column: string, operator: string, value: string) => Chain;
   ilike: (column: string, pattern: string) => Chain;
+  is: (column: string, value: null) => Chain;
 };
 
 /** Narrows a query on wholesale_buyers to the buyers matching every filter of the list. */
@@ -42,6 +43,8 @@ export function applyBuyerFilters<Q>(query: Q, filters: BuyerFilters, ids: Buyer
   if (filters.status) next = next.eq("status", filters.status);
   if (filters.q) next = next.ilike("company", containsPattern(filters.q));
   if (filters.scam) next = next.eq("is_scam", filters.scam === "only");
+  if (filters.type === "none") next = next.is("buyer_type_id", null);
+  else if (filters.type) next = next.eq("buyer_type_id", filters.type);
 
   // Emails: buyers sent a given campaign (or any), or never emailed by one.
   if (filters.campaign === "none") {

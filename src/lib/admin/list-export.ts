@@ -41,6 +41,7 @@ export type BuyerExportRow = {
   company: string;
   country: string;
   buyer_type: string;
+  buyer_types: { name: string } | null;
   interested_in: string;
   location: string;
   city: string;
@@ -81,6 +82,7 @@ export const BUYER_EXPORT_COLUMNS = [
   "company",
   "country",
   "buyer_type",
+  "buyer_types(name)",
   "interested_in",
   "location",
   "city",
@@ -155,20 +157,21 @@ function companyName(name: string, isScam: boolean): string {
 }
 
 const BUYER_COLUMNS: ExportColumn[] = [
-  { header: "Company", width: 34, pdf: 17 },
-  { header: "Address", width: 40, pdf: 21 },
+  { header: "Company", width: 34, pdf: 16 },
+  { header: "Type", width: 14, pdf: 9 },
+  { header: "Address", width: 40, pdf: 18 },
   { header: "City", width: 16 },
   { header: "State", width: 16 },
   { header: "Country", width: 13 },
-  { header: "Contact person", width: 28, pdf: 14 },
+  { header: "Contact person", width: 28, pdf: 13 },
   { header: "Phone", width: 20 },
   { header: "Mobile", width: 20 },
   { header: "WhatsApp", width: 20 },
   { header: "Phone / mobile", width: 0, pdf: 12 },
-  { header: "Email", width: 32, pdf: 21 },
-  { header: "Website", width: 28, pdf: 15 },
+  { header: "Email", width: 32, pdf: 19 },
+  { header: "Website", width: 28, pdf: 13 },
   { header: "All people", width: 50 },
-  { header: "Type", width: 20 },
+  { header: "Description", width: 30 },
   { header: "Interested in", width: 30 },
   { header: "Priority", width: 10 },
   { header: "Status", width: 15 },
@@ -206,16 +209,23 @@ export function tableFor(table: ExportTable, format: ExportFormat): ExportTable 
   };
 }
 
-export function buyerExportTable(rows: readonly BuyerExportRow[], people: ReadonlyMap<string, ExportPerson[]>, filters: BuyerFilters, campaignName: string | null): ExportTable {
+export function buyerExportTable(
+  rows: readonly BuyerExportRow[],
+  people: ReadonlyMap<string, ExportPerson[]>,
+  filters: BuyerFilters,
+  campaignName: string | null,
+  typeName: string | null = null,
+): ExportTable {
   return {
     title: "Wholesale buyers",
-    filterSummary: buyerFilterSummary(filters, campaignName),
+    filterSummary: buyerFilterSummary(filters, campaignName, typeName),
     columns: BUYER_COLUMNS,
     rows: rows.map((row) => {
       const atCompany = people.get(row.id) ?? [];
       const country = countryName(row.country);
       return [
         companyName(row.company, row.is_scam),
+        row.buyer_types?.name ?? "",
         exportAddress([row.location, row.city, row.state, country]),
         row.city,
         row.state,
@@ -273,9 +283,10 @@ function contactSummary(has: BuyerFilters["has"]): string {
   return has.length > 0 ? `Contact: ${has.map((filter) => CONTACT_FILTER_LABELS[filter]).join(" or ")}` : "";
 }
 
-export function buyerFilterSummary(filters: BuyerFilters, campaignName: string | null): string {
+export function buyerFilterSummary(filters: BuyerFilters, campaignName: string | null, typeName: string | null = null): string {
   const parts = [
     filters.country ? `Country: ${countryName(filters.country)}` : "",
+    filters.type === "none" ? "Type: No type set" : filters.type ? `Type: ${typeName ?? "One type"}` : "",
     filters.city ? `City: ${filters.city}` : "",
     filters.status ? `Status: ${BUYER_STATUS_LABELS[filters.status]}` : "",
     filters.q ? `Search: "${filters.q}"` : "",

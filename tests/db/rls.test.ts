@@ -829,7 +829,7 @@ describe("database guards", () => {
     const { rows } = await db.query<{ tablename: string; rowsecurity: boolean }>(publicTables);
     expect(rows.map((row) => row.tablename).sort()).toEqual(
       [
-        "admin_login_codes", "admin_security", "admin_verified_sessions", "admins", "applications", "buyer_email_log",
+        "admin_login_codes", "admin_security", "admin_verified_sessions", "admins", "applications", "buyer_email_log", "buyer_types",
         "categories", "certifications", "document_categories", "email_campaign_recipients",
         "email_campaigns", "email_templates", "people", "portal_login_codes", "portal_members", "ports", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
@@ -1257,5 +1257,31 @@ describe("email campaigns", () => {
 
   afterAll(async () => {
     await service.from("wholesale_buyers").delete().eq("id", buyerId);
+  });
+});
+
+describe("buyer types", () => {
+  it("starts with Trader and Contractor, and deleting a type keeps its buyers without one", async () => {
+    const { data: types } = await service.from("buyer_types").select("id, name").in("name", ["Trader", "Contractor"]);
+    expect(types?.map((type) => type.name).sort()).toEqual(["Contractor", "Trader"]);
+    const typeId = await insert("buyer_types", { name: `Type ${run}`, sort_order: 5 });
+    const buyerId = await insert("wholesale_buyers", { company: `Typed buyer ${run}`, country: "IN", buyer_type_id: typeId });
+    expect((await service.from("buyer_types").delete().eq("id", typeId)).error).toBeNull();
+    const { data } = await service.from("wholesale_buyers").select("buyer_type_id").eq("id", buyerId).single();
+    expect(data?.buyer_type_id).toBeNull();
+  });
+
+  it("are hidden from visitors and signed-in non-admins, who cannot write them either", async () => {
+    for (const client of [anon, member]) {
+      const { data } = await client.from("buyer_types").select("*");
+      expect(data ?? []).toHaveLength(0);
+      expect((await client.from("buyer_types").insert({ name: `x-${run}` })).error).not.toBeNull();
+    }
+  });
+
+  it("an admin can add types, and names are unique whatever the capitals", async () => {
+    expect((await admin.from("buyer_types").insert({ name: `Admin type ${run}` })).error).toBeNull();
+    const same = await admin.from("buyer_types").insert({ name: `ADMIN TYPE ${run}` });
+    expect(same.error?.code).toBe("23505");
   });
 });

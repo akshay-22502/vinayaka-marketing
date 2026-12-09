@@ -22,6 +22,7 @@ const GROUPS: readonly { title: string | null; sections: readonly Section[] }[] 
     title: "Selling",
     sections: [
       { label: "Buyers", href: "/admin/buyers" },
+      { label: "Buyer types", href: "/admin/buyer-types" },
       { label: "People", href: "/admin/people" },
       { label: "Campaigns", href: "/admin/campaigns" },
       { label: "Quotes", href: "/admin/quotes" },

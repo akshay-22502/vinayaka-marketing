@@ -5,6 +5,7 @@ import {
   buyerNoteSchema,
   buyerPlace,
   buyerSchema,
+  buyerTypeSchema,
   companyWhatsapp,
   buyersHref,
   containsPattern,
@@ -87,6 +88,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       has: [],
       called: "",
       scam: "",
+      type: "",
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -98,6 +100,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       has: [],
       called: "",
       scam: "",
+      type: "",
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);
@@ -105,6 +108,10 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ scam: "only" }).scam).toBe("only");
     expect(parseBuyerFilters({ scam: "yes" }).scam).toBe("");
     expect(buyersHref({ scam: "only", page: 1 })).toBe("/admin/buyers?scam=only");
+    expect(parseBuyerFilters({ type: "none" }).type).toBe("none");
+    expect(parseBuyerFilters({ type: "11111111-1111-4111-8111-11111111111A" }).type).toBe("11111111-1111-4111-8111-11111111111a");
+    expect(parseBuyerFilters({ type: "trader" }).type).toBe("");
+    expect(buyersHref({ type: "none", page: 1 })).toBe("/admin/buyers?type=none");
     expect(parseBuyerFilters({ campaign: "none" }).campaign).toBe("none");
     expect(parseBuyerFilters({ campaign: "any" }).campaign).toBe("any");
     expect(parseBuyerFilters({ campaign: "11111111-1111-4111-8111-11111111111A" }).campaign).toBe("11111111-1111-4111-8111-11111111111a");
@@ -197,6 +204,27 @@ describe("buyer schemas", () => {
     expect(parseForm(buyerSchema, form({ company: "x", country: "IN", priority: "urgent" }))).toEqual({
       ok: false,
       errors: { priority: "Choose a priority" },
+    });
+  });
+
+  it("reads the Type as a buyer type id, blank as none", () => {
+    expect(parseForm(buyerSchema, form({ company: "Dutco", country: "AE" }))).toMatchObject({ ok: true, data: { buyer_type_id: null } });
+    const id = "11111111-1111-4111-8111-11111111111A";
+    expect(parseForm(buyerSchema, form({ company: "Dutco", country: "AE", buyer_type_id: id, buyer_type: " Road contractor " }))).toMatchObject({
+      ok: true,
+      data: { buyer_type_id: id.toLowerCase(), buyer_type: "Road contractor" },
+    });
+    expect(parseForm(buyerSchema, form({ company: "Dutco", country: "AE", buyer_type_id: "trader" }))).toEqual({
+      ok: false,
+      errors: { buyer_type_id: "Choose a type from the list" },
+    });
+  });
+
+  it("a buyer type needs a name, and the order is a whole number", () => {
+    expect(parseForm(buyerTypeSchema, form({ name: " Distributor ", sort_order: "" }))).toEqual({ ok: true, data: { name: "Distributor", sort_order: 0 } });
+    expect(parseForm(buyerTypeSchema, form({ name: "", sort_order: "1.5" }))).toEqual({
+      ok: false,
+      errors: { name: "Enter a name", sort_order: "Enter a whole number, for example 10" },
     });
   });
 

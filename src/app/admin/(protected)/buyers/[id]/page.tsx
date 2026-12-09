@@ -25,6 +25,7 @@ import {
   companyWhatsapp,
   isContactMethod,
   websiteHref,
+  type BuyerTypeRow,
 } from "@/lib/admin/buyers";
 import { firstEmail } from "@/lib/admin/campaigns";
 import { personName } from "@/lib/admin/people";
@@ -46,6 +47,8 @@ type BuyerRow = {
   company: string;
   country: BuyerCountry;
   buyer_type: string;
+  buyer_type_id: string | null;
+  buyer_types: { name: string } | null;
   interested_in: string;
   location: string;
   city: string;
@@ -69,7 +72,7 @@ type BuyerRow = {
 type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, created_at, updated_at";
+  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -86,8 +89,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: id === "new" ? "New buyer" : "Buyer" };
 }
 
+/** The Type choices: "Not set" and each type from Admin > Buyer types. */
+function typeOptions(types: readonly BuyerTypeRow[]) {
+  return [{ value: "", label: "Not set" }, ...types.map((type) => ({ value: type.id, label: type.name }))];
+}
+
 /** The details form, shared by "New buyer" and an existing buyer. */
-function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
+function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly BuyerTypeRow[] }) {
   return (
     <div key={buyer?.updated_at ?? "new"} className="space-y-6">
       <Field label="Company" name="company" required maxLength={200} defaultValue={buyer?.company} />
@@ -96,7 +104,21 @@ function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
         <Field label="Status" name="status" type="select" options={STATUS_OPTIONS} defaultValue="not_contacted" />
       )}
       <Field label="Priority" name="priority" type="select" options={PRIORITY_OPTIONS} defaultValue={buyer?.priority ?? ""} />
-      <Field label="Type" name="buyer_type" maxLength={120} defaultValue={buyer?.buyer_type} hint="For example Trader, Distributor or EPC contractor." />
+      <Field
+        label="Type"
+        name="buyer_type_id"
+        type="select"
+        options={typeOptions(types)}
+        defaultValue={buyer?.buyer_type_id ?? ""}
+        hint="Add more types under Buyer types in the menu."
+      />
+      <Field
+        label="Description"
+        name="buyer_type"
+        maxLength={120}
+        defaultValue={buyer?.buyer_type}
+        hint="What they do, in a few words. For example Road / civil contractor or Building materials trader."
+      />
       <Field
         label="What they would buy"
         name="interested_in"
@@ -138,6 +160,9 @@ function BuyerFields({ buyer }: { buyer: BuyerRow | null }) {
 export default async function BuyerPage({ params, searchParams }: Props) {
   const { supabase } = await requireAdmin();
   const { id } = await params;
+  const typesResult = await supabase.from("buyer_types").select("id, name, sort_order").order("sort_order").order("name");
+  if (typesResult.error) throw new Error(`Could not load the buyer types: ${typesResult.error.message}`);
+  const types = (typesResult.data ?? []) as BuyerTypeRow[];
 
   if (id === "new") {
     return (
@@ -150,7 +175,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </div>
         <div className="mt-8 max-w-2xl">
           <EntityForm action={saveBuyer} listHref="/admin/buyers">
-            <BuyerFields buyer={null} />
+            <BuyerFields buyer={null} types={types} />
           </EntityForm>
         </div>
       </>
@@ -170,7 +195,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   if (portalResult.error) throw new Error(`Could not load the buyer's portal access: ${portalResult.error.message}`);
   if (!buyerResult.data) notFound();
   const people = (peopleResult.data ?? []) as PersonCard[];
-  const buyer = buyerResult.data as BuyerRow;
+  const buyer = buyerResult.data as unknown as BuyerRow;
   const notes = (notesResult.data ?? []) as NoteRow[];
   const sentCampaigns = (await sentCampaignsFor(supabase, [buyer.id])).get(buyer.id) ?? [];
 
@@ -194,7 +219,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         All buyers
       </Link>
       <div className="mt-3">
-        <PageHeader title={buyer.company} intro={place} action={<BuyerStatusBadge status={buyer.status} />} />
+        <PageHeader title={buyer.company} intro={[buyer.buyer_types?.name, place].filter(Boolean).join(" · ")} action={<BuyerStatusBadge status={buyer.status} />} />
       </div>
 
       {buyer.is_scam ? <ScamWarning reason={buyer.scam_reason} noun="buyer" /> : null}
@@ -340,7 +365,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </h2>
         <div className="mt-4">
           <EntityForm action={saveBuyer} id={buyer.id} listHref="/admin/buyers">
-            <BuyerFields buyer={buyer} />
+            <BuyerFields buyer={buyer} types={types} />
           </EntityForm>
         </div>
         <DeleteButton id={buyer.id} name={buyer.company} noun="buyer" action={deleteBuyer} listHref="/admin/buyers" />
