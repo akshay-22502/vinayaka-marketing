@@ -92,7 +92,10 @@ describe("Africa buyers and campaigns", () => {
   it("maps a campaign country to the buyer countries it reaches", () => {
     expect(campaignBuyerCountries(null)).toBeNull();
     expect(campaignBuyerCountries("AE")).toEqual(["AE"]);
-    expect(campaignBuyerCountries("AF")).toEqual(["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"]);
+    expect(campaignBuyerCountries("AF")).toEqual([
+      "KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG",
+      "ZM", "ZW", "MZ", "NA", "BW", "AO", "CD", "RW", "MA", "DZ", "CI", "SN", "CM",
+    ]);
     expect(campaignCountryLabel(null)).toBe("All countries");
     expect(campaignCountryLabel("AF")).toBe("Africa (all countries)");
     expect(campaignCountryLabel("NG")).toBe("Nigeria");

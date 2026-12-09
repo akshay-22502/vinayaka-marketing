@@ -24,10 +24,13 @@ export type BuyerPriority = (typeof BUYER_PRIORITIES)[number];
 export const BUYER_PRIORITY_LABELS: Record<BuyerPriority, string> = { high: "High", medium: "Medium", low: "Low" };
 
 /**
- * The countries a buyer can be in: India, the UAE and the African road markets we sell into.
+ * The countries a buyer can be in: India, the UAE and the African markets we sell into.
  * The website itself (quote form, projects) still only knows India and the UAE.
  */
-export const AFRICA_COUNTRIES = ["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"] as const;
+export const AFRICA_COUNTRIES = [
+  "KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG",
+  "ZM", "ZW", "MZ", "NA", "BW", "AO", "CD", "RW", "MA", "DZ", "CI", "SN", "CM",
+] as const;
 export const BUYER_COUNTRIES = ["IN", "AE", ...AFRICA_COUNTRIES] as const;
 export type BuyerCountry = (typeof BUYER_COUNTRIES)[number];
 
