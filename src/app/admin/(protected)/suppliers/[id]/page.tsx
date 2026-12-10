@@ -117,7 +117,7 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
 }
 
 export default async function SupplierPage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("suppliers", "view");
   const { id } = await params;
 
   if (id === "new") {

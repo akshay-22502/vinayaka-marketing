@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Quote maker" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function QuotationsPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "view");
   const filters = parseQuotationFilters(await searchParams);
 
   let countQuery = supabase.from("sales_quotations").select("id", { count: "exact", head: true });

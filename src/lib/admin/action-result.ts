@@ -19,7 +19,7 @@ export const CATEGORY_GONE_MESSAGE = "This category no longer exists. Choose ano
 export const SUPPLIER_HAS_PURCHASES_MESSAGE = "This supplier has purchases. Delete those purchases first.";
 export const SUPPLIER_GONE_MESSAGE = "This supplier no longer exists. Choose another one.";
 export const SUPPLIER_HAS_QUOTES_MESSAGE = "This supplier has quotes in Supplier quotes. Delete those quotes first.";
-const NOT_ALLOWED_MESSAGE = "You do not have permission to do that. Sign in again with an admin account.";
+const NOT_ALLOWED_MESSAGE = "You do not have permission to do that. Your sections or countries do not allow it: ask Akshay if you need it.";
 const INVALID_VALUES_MESSAGE =
   "Some values are not valid. Check the model codes, property names and values, then save again.";
 const VALUE_TAKEN_MESSAGE = "Another item already uses one of these values. Change it and try again.";

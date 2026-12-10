@@ -26,7 +26,7 @@ function refresh(id?: string): void {
  * through a note, so the log shows when.
  */
 export async function saveBuyer(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
 
   const rawId = form.get("id");
   if (rawId === null || rawId === "") {
@@ -54,7 +54,7 @@ export async function saveBuyer(_previous: ActionResult | null, form: FormData):
 
 /** Deletes a buyer and all of its notes. */
 export async function deleteBuyer(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 
   const { error } = await supabase.from("wholesale_buyers").delete().eq("id", id);
@@ -69,7 +69,7 @@ export async function deleteBuyer(id: string): Promise<ActionResult> {
  * note also records that status and a database trigger moves the buyer to it in the same insert.
  */
 export async function addBuyerNote(buyerId: unknown, input: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
 
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const parsed = parseInput(buyerNoteSchema, input);
@@ -94,7 +94,7 @@ const NOTE_GONE_MESSAGE = "This note could not be found. Reload the page.";
  * an old note "Contacted" moves a "Not contacted" buyer, and does not undo a later "Quote sent").
  */
 export async function updateBuyerNote(noteId: unknown, input: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
 
   if (typeof noteId !== "string" || !UUID_PATTERN.test(noteId)) return failure({ [FORM_ERROR]: NOTE_GONE_MESSAGE });
   const parsed = parseInput(buyerNoteEditSchema, input);
@@ -132,7 +132,7 @@ export async function updateBuyerNote(noteId: unknown, input: unknown): Promise<
 
 /** Deletes one note. The buyer's status stays as it is. */
 export async function deleteBuyerNote(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: "This note could not be found. Reload the page." });
 
   const deleted = await supabase.from("wholesale_buyer_notes").delete().eq("id", id).select("buyer_id");
@@ -153,7 +153,7 @@ const LOG_GONE_MESSAGE = "This entry could not be found. Reload the page.";
  * The company status is not touched.
  */
 export async function addBuyerLog(buyerId: unknown, input: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const parsed = parseInput(buyerLogSchema, input);
   if (!parsed.ok) return failure(parsed.errors);
@@ -169,7 +169,7 @@ export async function addBuyerLog(buyerId: unknown, input: unknown): Promise<Act
 
 /** Changes an email or call entry (what happened, the note, the dates). Its kind stays. */
 export async function updateBuyerLog(logId: unknown, input: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (typeof logId !== "string" || !UUID_PATTERN.test(logId)) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
   const parsed = parseInput(buyerLogSchema, input);
   if (!parsed.ok) return failure(parsed.errors);
@@ -185,7 +185,7 @@ export async function updateBuyerLog(logId: unknown, input: unknown): Promise<Ac
 
 /** Deletes one email or call entry; the buyer takes the status of the newest one left. */
 export async function deleteBuyerLog(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
   const deleted = await supabase.from("wholesale_buyer_logs").delete().eq("id", id).select("buyer_id");
   if (deleted.error) return dbFailure(deleted.error);
@@ -200,7 +200,7 @@ export async function deleteBuyerLog(id: string): Promise<ActionResult> {
  * replied buyers then leave this buyer out. The company status is not touched.
  */
 export async function setCampaignReplied(recipientId: unknown, replied: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (typeof recipientId !== "string" || !UUID_PATTERN.test(recipientId)) return failure({ [FORM_ERROR]: LOG_GONE_MESSAGE });
   const updated = await supabase
     .from("email_campaign_recipients")

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { allows, canView, seesAllCountries, type AdminSection, type NeededLevel } from "@/lib/admin/access";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { inboxReady, unreadCount } from "@/lib/email/imap";
 import { loadEmailStats } from "@/lib/campaigns/email-stats";
@@ -11,11 +12,11 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 // The jobs done most often from a phone, one tap from the dashboard.
 const SHORTCUTS = [
-  { label: "New buyer", href: "/admin/buyers/new" },
-  { label: "Buyers to call", href: "/admin/buyers?has=phone&called=no" },
-  { label: "New quotation", href: "/admin/quotations/new" },
-  { label: "New campaign", href: "/admin/campaigns/new" },
-] as const;
+  { label: "New buyer", href: "/admin/buyers/new", section: "buyers", needs: "edit" },
+  { label: "Buyers to call", href: "/admin/buyers?has=phone&called=no", section: "buyers", needs: "view" },
+  { label: "New quotation", href: "/admin/quotations/new", section: "quotations", needs: "edit" },
+  { label: "New campaign", href: "/admin/campaigns/new", section: "campaigns", needs: "edit" },
+] as const satisfies readonly { label: string; href: string; section: AdminSection; needs: NeededLevel }[];
 
 function StatCard({
   href,
@@ -70,14 +71,24 @@ async function UnreadEmailsCard() {
   return <StatCard href="/admin/inbox" label="Unread emails" value={value} hint={hint} testId="count-unread-emails" />;
 }
 
-export default async function DashboardPage() {
-  const { supabase } = await requireAdmin();
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-  // Counted with the admin's own session: row level security lets admins see every row.
+export default async function DashboardPage({ searchParams }: Props) {
+  const { supabase, access } = await requireAdmin();
+  const denied = (await searchParams).denied !== undefined;
+  const showQuotes = canView(access, "quotes");
+  const showProducts = canView(access, "products");
+  const showCampaigns = canView(access, "campaigns");
+  // The unread count is of the whole mailbox, so only for those who see every country's emails.
+  const showUnread = canView(access, "inbox") && seesAllCountries(access);
+  const shortcuts = SHORTCUTS.filter((shortcut) => allows(access, shortcut.section, shortcut.needs));
+
+  // Counted with the admin's own session: row level security counts only the rows they may see.
+  const none = { count: 0, error: null };
   const [newQuotes, publishedProducts, emails] = await Promise.all([
-    supabase.from("quote_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("published", true),
-    campaignEmailStats(supabase),
+    showQuotes ? supabase.from("quote_requests").select("id", { count: "exact", head: true }).eq("status", "new") : none,
+    showProducts ? supabase.from("products").select("id", { count: "exact", head: true }).eq("published", true) : none,
+    showCampaigns ? campaignEmailStats(supabase) : null,
   ]);
   const untracked = emails ? emails.sent - emails.tracked : 0;
   if (newQuotes.error) throw new Error(`Could not count new quote requests: ${newQuotes.error.message}`);
@@ -85,10 +96,16 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard" intro="What needs attention, and what is live on the site." />
+      <PageHeader title="Dashboard" intro={access.isSuper ? "What needs attention, and what is live on the site." : `Welcome${access.name ? `, ${access.name}` : ""}.`} />
+
+      {denied ? (
+        <p role="alert" className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          You do not have access to that page or action. Ask Akshay if you need it.
+        </p>
+      ) : null}
 
       <nav aria-label="Shortcuts" className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-        {SHORTCUTS.map((shortcut) => (
+        {shortcuts.map((shortcut) => (
           <Link key={shortcut.href} href={shortcut.href} prefetch={false} className="btn-sm shrink-0 whitespace-nowrap">
             {shortcut.label}
           </Link>
@@ -96,25 +113,32 @@ export default async function DashboardPage() {
       </nav>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        <StatCard
-          href="/admin/quotes?status=new"
-          label="New quote requests"
-          value={newQuotes.count ?? 0}
-          hint="Waiting for a first reply"
-          testId="count-new-quotes"
-        />
-        <Suspense fallback={<StatCard href="/admin/inbox" label="Unread emails" value="…" hint="Opening the mailbox" testId="count-unread-emails" />}>
-          <UnreadEmailsCard />
-        </Suspense>
-        <StatCard
-          href="/admin/products"
-          label="Published products"
-          value={publishedProducts.count ?? 0}
-          hint="Visible to visitors on the site"
-          testId="count-published-products"
-        />
+        {showQuotes ? (
+          <StatCard
+            href="/admin/quotes?status=new"
+            label="New quote requests"
+            value={newQuotes.count ?? 0}
+            hint="Waiting for a first reply"
+            testId="count-new-quotes"
+          />
+        ) : null}
+        {showUnread ? (
+          <Suspense fallback={<StatCard href="/admin/inbox" label="Unread emails" value="…" hint="Opening the mailbox" testId="count-unread-emails" />}>
+            <UnreadEmailsCard />
+          </Suspense>
+        ) : null}
+        {showProducts ? (
+          <StatCard
+            href="/admin/products"
+            label="Published products"
+            value={publishedProducts.count ?? 0}
+            hint="Visible to visitors on the site"
+            testId="count-published-products"
+          />
+        ) : null}
       </div>
 
+      {showCampaigns ? (
       <section aria-labelledby="emails-heading" className="mt-8">
         <h2 id="emails-heading" className="text-lg font-semibold text-navy">
           Campaign emails
@@ -151,6 +175,7 @@ export default async function DashboardPage() {
           </>
         )}
       </section>
+      ) : null}
     </>
   );
 }

@@ -173,7 +173,7 @@ function BuyerList({ buyers, basePath = "/admin/buyers" }: { buyers: AudienceBuy
 }
 
 export default async function CampaignPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "view");
   const { id } = await params;
   const query = await searchParams;
 

@@ -18,7 +18,7 @@ type Props = { params: Promise<{ id: string }> };
 
 /** Email a quotation to any address, with its PDF attached and a short message filled in. */
 export default async function EmailQuotationPage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "view");
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) notFound();
 

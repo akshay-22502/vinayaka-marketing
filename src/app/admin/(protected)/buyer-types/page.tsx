@@ -31,7 +31,7 @@ function TypeFields({ type }: { type: BuyerTypeRow | null }) {
 }
 
 export default async function BuyerTypesPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyer_types", "view");
   const [typesResult, countsResult] = await Promise.all([
     supabase.from("buyer_types").select("id, name, sort_order").order("sort_order").order("name"),
     supabase.from("wholesale_buyers").select("buyer_type_id").not("buyer_type_id", "is", null),

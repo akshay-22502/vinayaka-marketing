@@ -4,7 +4,8 @@ const PER_PAGE = 200;
 
 /**
  * Creates the auth user (email confirmed) or reuses the existing one, then
- * grants or revokes admin rights, and returns the user id.
+ * grants or revokes admin rights, and returns the user id. An admin made here is a super admin
+ * (full access, like Akshay); team members with roles are added in Admin > Team members.
  *
  * Needs a service-role client. This is the only place that creates users: the
  * DB tests, the E2E preparation script and the create-admin script all call it.
@@ -22,7 +23,7 @@ export async function ensureUser(
   if (opts.admin) {
     const { error } = await service
       .from("admins")
-      .upsert({ user_id: id }, { onConflict: "user_id" });
+      .upsert({ user_id: id, email: normalised, is_super: true, active: true }, { onConflict: "user_id" });
     if (error) throw new Error(`Could not grant admin to ${normalised}: ${error.message}`);
   } else {
     const { error } = await service.from("admins").delete().eq("user_id", id);

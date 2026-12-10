@@ -29,7 +29,7 @@ const stepHeading = "text-lg font-semibold text-navy";
 const card = "block rounded-lg border px-4 py-3";
 
 export default async function SendCampaignPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "view");
   const { id } = await params;
   const query = await searchParams;
   if (!UUID_PATTERN.test(id)) notFound();

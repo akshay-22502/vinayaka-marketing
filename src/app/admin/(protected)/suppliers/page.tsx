@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SearchIcon } from "@/components/admin/BuyerListControls";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ExportLinks } from "@/components/admin/ExportLinks";
+import { canView } from "@/lib/admin/access";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import { SCAM_FILTERS, SCAM_FILTER_LABELS, SCAM_FILTER_SUMMARY, buyerPlace, distinctCities, type ScamFilter } from "@/lib/admin/buyers";
@@ -26,10 +27,11 @@ const searchInput =
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 export default async function SuppliersPage({ searchParams }: Props) {
-  const { userId, supabase } = await requireAdmin();
+  const { userId, supabase, access } = await requireAdmin("suppliers", "view");
   const params = await searchParams;
   // The list itself needs a fresh emailed code first (kept open while the lists are in use).
-  await requireListsUnlocked(userId, supabase, pageHref("/admin/suppliers", params));
+  // Super admins (Akshay) skip it: their sign-in code is enough.
+  if (!access.isSuper) await requireListsUnlocked(userId, supabase, pageHref("/admin/suppliers", params));
   const filters = parseSupplierFilters(params);
 
   // The Country and City filters offer the values written on suppliers; cities are narrowed to the
@@ -179,7 +181,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
         </p>
       ) : (
         <>
-          <ListSummary actions={<ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />}>
+          <ListSummary actions={canView(access, "exports") && <ExportLinks listHref={suppliersHref({ ...filters, page: 1 })} total={total} noun="suppliers" />}>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "supplier" : "suppliers"}
           </ListSummary>
           <div className="admin-table-wrap">

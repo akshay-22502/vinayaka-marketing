@@ -8,7 +8,7 @@ import { countryName } from "@/lib/format";
 export const metadata: Metadata = { title: "Projects" };
 
 export default async function ProjectsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("projects", "view");
 
   const { data, error } = await supabase
     .from("projects")

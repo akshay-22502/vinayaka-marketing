@@ -18,7 +18,7 @@ const BAD_ID_MESSAGE = "This quote request could not be found. Reload the page a
  * only the admin quote pages: the public site shows nothing from a quote request.
  */
 export async function updateQuote(id: unknown, input: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotes", "edit");
 
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const parsed = parseInput(quoteUpdateSchema, input);

@@ -322,7 +322,7 @@ function SideBySide({ ranked, comparison }: { ranked: RankedQuote<QuoteRow>[]; c
 }
 
 export default async function ComparisonPage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "view");
   const { id } = await params;
 
   if (id === "new") {

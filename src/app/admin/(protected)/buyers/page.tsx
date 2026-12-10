@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BuyerListControls } from "@/components/admin/BuyerListControls";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { ExportLinks } from "@/components/admin/ExportLinks";
+import { canView } from "@/lib/admin/access";
 import { FilterMenu } from "@/components/admin/FilterMenu";
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { LogStatusBadge } from "@/components/admin/LogStatusBadge";
@@ -82,10 +83,11 @@ function campaignSummary(campaign: string, options: readonly { id: string; name:
 }
 
 export default async function BuyersPage({ searchParams }: Props) {
-  const { userId, supabase } = await requireAdmin();
+  const { userId, supabase, access } = await requireAdmin("buyers", "view");
   const params = await searchParams;
   // The list itself needs a fresh emailed code first (kept open while the lists are in use).
-  await requireListsUnlocked(userId, supabase, pageHref("/admin/buyers", params));
+  // Super admins (Akshay) skip it: their sign-in code is enough.
+  if (!access.isSuper) await requireListsUnlocked(userId, supabase, pageHref("/admin/buyers", params));
   const filters = parseBuyerFilters(params);
 
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
@@ -259,7 +261,7 @@ export default async function BuyersPage({ searchParams }: Props) {
         </p>
       ) : (
         <>
-          <ListSummary actions={<ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />}>
+          <ListSummary actions={canView(access, "exports") && <ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />}>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "buyer" : "buyers"}
           </ListSummary>
           <div className="admin-table-wrap">

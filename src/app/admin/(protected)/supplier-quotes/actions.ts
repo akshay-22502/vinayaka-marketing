@@ -38,7 +38,7 @@ function postedId(form: FormData): string | null | undefined {
 
 /** Creates a comparison (then opens it) or saves the one named by `id`. */
 export async function saveComparison(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "edit");
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const parsed = parseForm(comparisonSchema, form);
@@ -61,7 +61,7 @@ export async function saveComparison(_previous: ActionResult | null, form: FormD
 
 /** Deletes a comparison with its quotes. Purchases started from them stay. */
 export async function deleteComparison(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const { error } = await supabase.from("quote_comparisons").delete().eq("id", id);
   if (error) return dbFailure(error);
@@ -74,7 +74,7 @@ export async function deleteComparison(id: string): Promise<ActionResult> {
  * A quote stays in the comparison it was added to.
  */
 export async function saveSupplierQuote(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "edit");
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const parsed = parseForm(supplierQuoteSchema, form);
@@ -96,7 +96,7 @@ export async function saveSupplierQuote(_previous: ActionResult | null, form: Fo
 }
 
 export async function deleteSupplierQuote(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const deleted = await supabase.from("supplier_quotes").delete().eq("id", id).select("comparison_id");
   if (deleted.error) return dbFailure(deleted.error);
@@ -130,7 +130,7 @@ const QUOTE_FOR_PURCHASE_COLUMNS =
  * purchase, and the purchase page opens to fill in the rest.
  */
 export async function startPurchaseFromQuote(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "edit");
   const parsed = parseForm(startPurchaseSchema, form);
   if (!parsed.ok) return failure(parsed.errors);
   const { quote_id: quoteId, destination, exchange_rate: exchangeRate, rolls } = parsed.data;

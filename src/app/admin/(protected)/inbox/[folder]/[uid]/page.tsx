@@ -9,6 +9,7 @@ import { loadAttachQuotation, loadQuotationOptions } from "@/lib/admin/quotation
 import { InboxReplyForm } from "@/components/admin/inbox/InboxReplyForm";
 import { MarkRepliedButton } from "@/components/admin/inbox/MarkRepliedButton";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { mayOpen } from "@/lib/email/inbox-access";
 import { loadContactIndex } from "@/lib/email/contacts";
 import { INBOX_NOT_CONFIGURED_MESSAGE, INBOX_UNREACHABLE_MESSAGE, inboxReady, readMessage, type Address, type FullMessage } from "@/lib/email/imap";
 import {
@@ -45,7 +46,7 @@ const WAITING_STATUSES = new Set(["not_contacted", "contacted"]);
 
 /** One email from the info@ mailbox: who it is from, the buyer or supplier, the email, and a reply box. */
 export default async function InboxMessagePage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase, access } = await requireAdmin("inbox", "view");
   const { folder: folderParam, uid: uidParam } = await params;
   const { attach } = await searchParams;
   if (!(INBOX_FOLDERS as readonly string[]).includes(folderParam)) notFound();
@@ -91,6 +92,8 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
     );
   }
   if (!message) notFound();
+  // Someone limited to some countries cannot open emails with other countries' contacts.
+  if (!mayOpen(access, folder, message, contacts)) notFound();
 
   // The other side of the conversation: the sender, or for our own sent emails the recipients.
   const others = folder === "sent" ? [...message.to, ...message.cc] : message.from ? [message.from] : [];

@@ -36,7 +36,7 @@ function refresh(...companies: (CompanyRef | null)[]): void {
  * hidden `id`.
  */
 export async function savePerson(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("people", "edit");
 
   const parsed = parseForm(personSchema, form);
   if (!parsed.ok) return failure(parsed.errors);
@@ -75,7 +75,7 @@ export async function savePerson(_previous: ActionResult | null, form: FormData)
 
 /** Deletes a person. If they were the main contact, the next person at the company takes over. */
 export async function deletePerson(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("people", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 
   const deleted = await supabase.from("people").delete().eq("id", id).select("buyer_id, supplier_id");

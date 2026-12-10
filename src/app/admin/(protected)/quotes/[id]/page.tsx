@@ -92,7 +92,7 @@ const linkClass = "font-medium text-navy underline underline-offset-2 hover:text
 const notGiven = <span className="text-slate-600">Not given</span>;
 
 export default async function QuotePage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotes", "view");
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) notFound();
 

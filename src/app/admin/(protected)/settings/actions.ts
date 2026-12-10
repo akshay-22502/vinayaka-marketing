@@ -52,7 +52,7 @@ async function saveRecipients(
  * already saved, the public site is refreshed, and the form says which part failed.
  */
 export async function saveSettings(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("settings", "edit");
 
   const parsed = parseForm(settingsSchema, form);
   if (!parsed.ok) return failure(parsed.errors);

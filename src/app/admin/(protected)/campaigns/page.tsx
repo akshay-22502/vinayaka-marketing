@@ -16,7 +16,7 @@ const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 
 export default async function CampaignsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "view");
   const listed = await supabase.from("email_campaigns").select(CAMPAIGN_COLUMNS).order("created_at", { ascending: false });
   if (listed.error) throw new Error(`Could not load campaigns: ${listed.error.message}`);
   const rows = (listed.data ?? []) as CampaignRow[];

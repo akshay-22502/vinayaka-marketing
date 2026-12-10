@@ -38,7 +38,7 @@ function PortFields({ port }: { port: PortRow | null }) {
 }
 
 export default async function PortsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("ports", "view");
   const result = await supabase.from("ports").select(PORT_COLUMNS).order("sort_order").order("country").order("name");
   if (result.error) throw new Error(`Could not load the ports: ${result.error.message}`);
   const ports = (result.data ?? []) as PortRow[];

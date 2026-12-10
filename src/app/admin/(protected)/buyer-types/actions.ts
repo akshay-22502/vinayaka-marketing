@@ -18,7 +18,7 @@ function refresh(): void {
 
 /** Adds a type, or renames / reorders the one named by the form's hidden `id`. */
 export async function saveBuyerType(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyer_types", "edit");
 
   const raw = form.get("id");
   const id = raw === null || raw === "" ? null : typeof raw === "string" && UUID_PATTERN.test(raw) ? raw : undefined;
@@ -42,7 +42,7 @@ export async function saveBuyerType(_previous: ActionResult | null, form: FormDa
 
 /** Deletes a type. Its buyers stay, without a type. */
 export async function deleteBuyerType(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyer_types", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 
   const { error } = await supabase.from("buyer_types").delete().eq("id", id);

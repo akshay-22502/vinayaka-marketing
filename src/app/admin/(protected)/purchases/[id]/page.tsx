@@ -432,7 +432,7 @@ function StepSection({ number, step, done, children }: { number: number; step: P
 }
 
 export default async function PurchasePage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "view");
   const { id } = await params;
 
   const suppliersResult = await supabase.from("suppliers").select("id, name").order("name");
