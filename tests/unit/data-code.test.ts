@@ -7,7 +7,7 @@ import { hashCode } from "@/lib/admin/login-code";
 
 describe("safeDataTarget", () => {
   it("knows the lists and their downloads, with their filters", () => {
-    expect(safeDataTarget("/admin/buyers?country=IN")).toEqual({ next: "/admin/buyers?country=IN", purpose: "lists", what: "buyers list" });
+    expect(safeDataTarget("/admin/buyers?country=IN")).toBeNull();
     expect(safeDataTarget("/admin/suppliers")).toEqual({ next: "/admin/suppliers", purpose: "lists", what: "suppliers list" });
     expect(safeDataTarget("/admin/buyers/export?country=IN&format=xlsx")).toEqual({
       next: "/admin/buyers/export?country=IN&format=xlsx",

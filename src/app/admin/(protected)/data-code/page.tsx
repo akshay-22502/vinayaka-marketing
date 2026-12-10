@@ -34,7 +34,7 @@ export default async function DataCodePage({ searchParams }: { searchParams: Pro
   const intro =
     target.purpose === "export"
       ? `To download the ${target.what}, type a code that we email to the admin inbox. After the code, downloads stay open in this browser for ${UNLOCK_MINUTES.export} minutes.`
-      : `To open the ${target.what}, type a code that we email to the admin inbox. After the code, the buyers and suppliers lists stay open in this browser until ${UNLOCK_MINUTES.lists} minutes after you last open one.`;
+      : `To open the ${target.what}, type a code that we email to the admin inbox. After the code, the suppliers list stays open in this browser until ${UNLOCK_MINUTES.lists} minutes after you last open it.`;
 
   return (
     <>

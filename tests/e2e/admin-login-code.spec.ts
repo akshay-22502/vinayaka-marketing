@@ -169,7 +169,7 @@ test("a super admin opens the lists and downloads with only the sign-in code", a
   }
 });
 
-test("for team members, the buyers and suppliers lists, and their downloads, each need a fresh emailed code", async ({ page }) => {
+test("for team members, the suppliers list and the downloads need a fresh emailed code; the buyers list does not", async ({ page }) => {
   const member = await teamMemberWithDownloads();
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill(member.email);
@@ -182,7 +182,7 @@ test("for team members, the buyers and suppliers lists, and their downloads, eac
   await expect(page).toHaveURL(`${BASE_URL}/admin`);
 
   // The server refuses the lists and the files themselves, not only the buttons.
-  for (const path of ["/admin/buyers?country=IN", "/admin/suppliers"]) {
+  for (const path of ["/admin/suppliers"]) {
     const refused = await page.request.get(path, { maxRedirects: 0 });
     expect(refused.status()).toBeGreaterThanOrEqual(300);
     expect(refused.status()).toBeLessThan(400);
@@ -192,11 +192,15 @@ test("for team members, the buyers and suppliers lists, and their downloads, eac
   expect(refusedFile.status()).toBe(303);
   expect(refusedFile.headers()["location"]).toBe("/admin/data-code?next=%2Fadmin%2Fbuyers%2Fexport%3Fformat%3Dxlsx");
 
-  // Opening the list asks for a list code.
+  // The buyers list opens without a code.
   const company = `Export code test ${Date.now()}`;
   const inserted = await service().from("wholesale_buyers").insert({ company, country: "IN" });
   if (inserted.error) throw new Error(inserted.error.message);
   await page.goto(`/admin/buyers?q=${encodeURIComponent(company)}`);
+  await expect(page.getByText("Download 1 buyer:")).toBeVisible();
+
+  // Opening the suppliers list asks for a list code.
+  await page.goto("/admin/suppliers");
   await expect(page).toHaveURL(/\/admin\/data-code\?next=/);
   await expect(page.getByRole("heading", { level: 1, name: "Enter the list code" })).toBeVisible();
   await page.getByRole("button", { name: "Email me a code" }).click();
@@ -207,12 +211,10 @@ test("for team members, the buyers and suppliers lists, and their downloads, eac
   await knownDataCode(page, "lists", "717171");
   await page.getByLabel("Code").fill("717171");
   await page.getByRole("button", { name: "Check code and open" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/admin/buyers?q=${encodeURIComponent(company).replace(/%20/g, "+")}`);
-  await expect(page.getByText("Download 1 buyer:")).toBeVisible();
-  // The suppliers list is open now too.
-  expect((await page.request.get("/admin/suppliers", { maxRedirects: 0 })).status()).toBe(200);
+  await expect(page).toHaveURL(`${BASE_URL}/admin/suppliers`);
 
-  // A download still needs its own code.
+  // A buyers download still needs its own code.
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(company)}`);
   await page.getByRole("link", { name: "Excel", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/data-code\?next=/);
   await expect(page.getByText("To download the buyers list as Excel")).toBeVisible();

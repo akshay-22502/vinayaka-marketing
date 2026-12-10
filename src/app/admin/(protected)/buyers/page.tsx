@@ -29,8 +29,6 @@ import {
 } from "@/lib/admin/buyers";
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
-import { requireListsUnlocked } from "@/lib/admin/data-code";
-import { pageHref } from "@/lib/admin/data-code-paths";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { sentCampaignOptions } from "@/lib/campaigns/buyer-campaigns";
 import { CALL_LOG_STATUSES, CAMPAIGN_LOG_STATUSES, EMAIL_LOG_STATUSES, logFilterSummary } from "@/lib/admin/buyer-logs";
@@ -83,11 +81,9 @@ function campaignSummary(campaign: string, options: readonly { id: string; name:
 }
 
 export default async function BuyersPage({ searchParams }: Props) {
-  const { userId, supabase, access } = await requireAdmin("buyers", "view");
+  const { supabase, access } = await requireAdmin("buyers", "view");
   const params = await searchParams;
-  // The list itself needs a fresh emailed code first (kept open while the lists are in use).
-  // Super admins (Akshay) skip it: their sign-in code is enough.
-  if (!access.isSuper) await requireListsUnlocked(userId, supabase, pageHref("/admin/buyers", params));
+  // No list code here (Akshay, 2026-12-10): only the Excel/PDF downloads need an emailed code.
   const filters = parseBuyerFilters(params);
 
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
