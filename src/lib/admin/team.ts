@@ -65,8 +65,8 @@ export function parseCountries(form: FormData): CountryChoice {
   return { ok: true, countries: ticked };
 }
 
-const PASSWORD_MIN = 10;
-export const PASSWORD_HINT = `At least ${PASSWORD_MIN} characters. Give it to them on WhatsApp or a call, not in this chat.`;
+export const PASSWORD_MIN = 10;
+export const PASSWORD_HINT = `At least ${PASSWORD_MIN} characters. Give it to them on WhatsApp or a call, not in this chat. They can change it themselves later under Change password in the menu.`;
 
 const password = z
   .string({ error: "Set a password" })
