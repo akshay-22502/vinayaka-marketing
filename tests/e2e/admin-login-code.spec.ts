@@ -138,9 +138,41 @@ async function knownDataCode(page: Page, purpose: "lists" | "export", code: stri
   if (error) throw new Error(error.message);
 }
 
-test("the buyers and suppliers lists, and their downloads, each need a fresh emailed code", async ({ page }) => {
+/** A team member (not a super admin) who may view Buyers and Suppliers and download them. */
+async function teamMemberWithDownloads(): Promise<{ email: string; remove: () => Promise<void> }> {
+  const email = `codes-member-${Date.now()}@e2e.test`;
+  const created = await service().auth.admin.createUser({ email, password: E2E_PASSWORD, email_confirm: true });
+  if (created.error) throw new Error(created.error.message);
+  const id = created.data.user!.id;
+  const row = await service().from("admins").insert({ user_id: id, email, name: "Code tester", is_super: false, countries: null });
+  if (row.error) throw new Error(row.error.message);
+  const levels = await service()
+    .from("admin_user_sections")
+    .insert(["buyers", "suppliers", "exports"].map((section) => ({ user_id: id, section, level: 1 })));
+  if (levels.error) throw new Error(levels.error.message);
+  return { email, remove: async () => void (await service().auth.admin.deleteUser(id)) };
+}
+
+test("a super admin opens the lists and downloads with only the sign-in code", async ({ page }) => {
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill(E2E_ADMIN_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
+  await knownCode(page, "424242");
+  await page.getByLabel("Code").fill("424242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin`);
+
+  for (const path of ["/admin/buyers", "/admin/suppliers", "/admin/buyers/export?format=xlsx", "/admin/suppliers/export?format=pdf"]) {
+    expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  }
+});
+
+test("for team members, the buyers and suppliers lists, and their downloads, each need a fresh emailed code", async ({ page }) => {
+  const member = await teamMemberWithDownloads();
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(member.email);
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
@@ -199,4 +231,5 @@ test("the buyers and suppliers lists, and their downloads, each need a fresh ema
   // The code page cannot be used to send the admin anywhere else.
   await page.goto("/admin/data-code?next=https%3A%2F%2Fevil.example%2F");
   await expect(page.getByText("This link is not valid.")).toBeVisible();
+  await member.remove();
 });

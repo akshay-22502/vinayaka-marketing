@@ -30,7 +30,8 @@ export default async function SuppliersPage({ searchParams }: Props) {
   const { userId, supabase, access } = await requireAdmin("suppliers", "view");
   const params = await searchParams;
   // The list itself needs a fresh emailed code first (kept open while the lists are in use).
-  await requireListsUnlocked(userId, supabase, pageHref("/admin/suppliers", params));
+  // Super admins (Akshay) skip it: their sign-in code is enough.
+  if (!access.isSuper) await requireListsUnlocked(userId, supabase, pageHref("/admin/suppliers", params));
   const filters = parseSupplierFilters(params);
 
   // The Country and City filters offer the values written on suppliers; cities are narrowed to the

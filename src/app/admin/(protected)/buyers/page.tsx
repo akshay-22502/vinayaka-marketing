@@ -86,7 +86,8 @@ export default async function BuyersPage({ searchParams }: Props) {
   const { userId, supabase, access } = await requireAdmin("buyers", "view");
   const params = await searchParams;
   // The list itself needs a fresh emailed code first (kept open while the lists are in use).
-  await requireListsUnlocked(userId, supabase, pageHref("/admin/buyers", params));
+  // Super admins (Akshay) skip it: their sign-in code is enough.
+  if (!access.isSuper) await requireListsUnlocked(userId, supabase, pageHref("/admin/buyers", params));
   const filters = parseBuyerFilters(params);
 
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
