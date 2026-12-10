@@ -65,6 +65,9 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Every admin can change their own password, whatever their sections. */
+const PASSWORD_PATH = "/admin/account/password";
+
 const linkClass = "relative flex min-h-11 items-center rounded-md px-3 text-[15px] font-medium lg:min-h-9 lg:text-sm";
 
 /**
@@ -152,6 +155,17 @@ export function AdminNav({ allowed, name }: { allowed: readonly string[]; name?:
 
         <form action={signOut} className="mt-5 border-t border-white/10 pt-3">
           {name ? <p className="px-3 pb-1 text-[13px] text-navy-outline">Signed in as {name}</p> : null}
+          <Link
+            href={PASSWORD_PATH}
+            aria-current={pathname === PASSWORD_PATH ? "page" : undefined}
+            className={`${linkClass} ${
+              pathname === PASSWORD_PATH
+                ? "bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-orange"
+                : "text-white/80 hover:bg-white/8 hover:text-white"
+            }`}
+          >
+            Change password
+          </Link>
           <button type="submit" className={`${linkClass} w-full text-left text-white/80 hover:bg-white/8 hover:text-white`}>
             Sign out
           </button>
