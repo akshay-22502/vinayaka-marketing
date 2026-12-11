@@ -22,8 +22,8 @@ import {
 import { PORT_COLUMNS, type PortRow } from "@/lib/admin/ports";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
-import { countryName } from "@/lib/format";
-import { deleteQuotation, duplicateQuotation, saveQuotation } from "../actions";
+import { countryName, formatDateTimeIst } from "@/lib/format";
+import { deleteQuotation, duplicateQuotation, saveQuotation, sendQuotationToPortal } from "../actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -134,11 +134,13 @@ export default async function QuotationPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [found, itemsResult, options] = await Promise.all([
+  const [found, itemsResult, options, portalResult] = await Promise.all([
     supabase.from("sales_quotations").select(QUOTATION_COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("sales_quotation_items").select(QUOTATION_ITEM_COLUMNS).eq("quotation_id", id).order("sort_order"),
     loadOptions(supabase),
+    supabase.from("sales_quotations").select("sent_at, buyer_response, buyer_response_at, buyer_response_by, buyer_comment").eq("id", id).maybeSingle(),
   ]);
+  if (portalResult.error) throw new Error(`Could not load the quotation's portal state: ${portalResult.error.message}`);
   if (found.error) throw new Error(`Could not load the quotation: ${found.error.message}`);
   if (itemsResult.error) throw new Error(`Could not load the quotation's products: ${itemsResult.error.message}`);
   if (!found.data) notFound();
@@ -148,6 +150,14 @@ export default async function QuotationPage({ params, searchParams }: Props) {
   const productsLine = items.map(itemTitle).join(" · ");
   const justSaved = query.saved === "1";
   const pdfHref = `/admin/quotations/${quote.id}/pdf`;
+  const portal = portalResult.data as { sent_at: string | null; buyer_response: string | null; buyer_response_at: string | null; buyer_response_by: string; buyer_comment: string } | null;
+  let portalMembers = 0;
+  if (quote.buyer_id) {
+    const { count } = await supabase.from("portal_members").select("id", { count: "exact", head: true }).eq("buyer_id", quote.buyer_id).neq("status", "removed");
+    portalMembers = count ?? 0;
+  }
+  const inPortal = quote.buyer_id !== null && (quote.status === "sent" || quote.status === "accepted");
+  const portalNote = query.portal === "sent" ? `Shown in the buyer's portal. ${Number(query.emailed) || 0} people were emailed a link.` : query.portal === "no-buyer" ? "Link this quotation to a buyer first." : null;
 
   return (
     <>
@@ -197,6 +207,44 @@ export default async function QuotationPage({ params, searchParams }: Props) {
           </form>
         </div>
         <p className="mt-3 text-sm text-slate-600">Change anything below and save; the PDF always shows the saved quotation.</p>
+      </section>
+
+      <section aria-labelledby="portal-heading" className="mt-6 max-w-2xl rounded-lg border border-slate-200 p-4">
+        <h2 id="portal-heading" className="font-semibold text-navy">
+          Buyer portal
+        </h2>
+        {portalNote ? (
+          <p role="status" className="mt-2 text-sm font-semibold text-green-800">
+            {portalNote}
+          </p>
+        ) : null}
+        {portal?.buyer_response ? (
+          <div className={`mt-2 rounded-md border px-3 py-2 text-sm ${portal.buyer_response === "accepted" ? "border-green-300 bg-green-50 text-green-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+            <p className="font-semibold [overflow-wrap:anywhere]">
+              {portal.buyer_response === "accepted" ? "Accepted" : "Changes asked"} by {portal.buyer_response_by}
+              {portal.buyer_response_at ? `, ${formatDateTimeIst(portal.buyer_response_at)}` : ""}
+            </p>
+            {portal.buyer_comment ? <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{portal.buyer_comment}</p> : null}
+          </div>
+        ) : null}
+        <p className="mt-2 text-sm text-slate-700">
+          {!quote.buyer_id
+            ? "Not linked to a buyer, so it is not in any portal. Pick the company from your buyers below to link it."
+            : inPortal
+              ? `The buyer can see this quotation in their portal${portal?.sent_at ? ` (sent ${formatDateTimeIst(portal.sent_at)})` : ""}.`
+              : "The buyer cannot see this quotation: only Sent and Accepted quotations show in the portal."}
+          {quote.buyer_id && portalMembers === 0 ? " Nobody at this buyer has portal access yet: invite them from the buyer's page." : ""}
+        </p>
+        {quote.buyer_id && portalMembers > 0 && quote.status !== "accepted" ? (
+          <form action={sendQuotationToPortal.bind(null, quote.id)} className="mt-3">
+            <button type="submit" className="btn btn-primary">
+              {inPortal ? "Send again to the buyer's portal" : "Send to the buyer's portal"}
+            </button>
+            <p className="mt-1 text-sm text-slate-600">
+              Marks it Sent and emails a link to the {portalMembers} {portalMembers === 1 ? "person" : "people"} with portal access. Save your changes first.
+            </p>
+          </form>
+        ) : null}
       </section>
 
       <div className="mt-8 max-w-2xl">

@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
     "/admin/buyers/[id]/email": PDF_FONTS,
     "/admin/quotations/[id]/email": PDF_FONTS,
     "/admin/inbox/[folder]/[uid]": PDF_FONTS,
+    "/portal/quotes/[id]/pdf": PDF_FONTS,
   },
   async headers() {
     return [

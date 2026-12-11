@@ -147,3 +147,15 @@ describe("buyer_delivery_locations", () => {
     expect(noPort.error?.code).toBe("23514");
   });
 });
+
+describe("sales_quotations", () => {
+  it("stay closed to portal members (the portal reads them through the server)", async () => {
+    const quote = await service.from("sales_quotations").insert({ buyer_id: buyerIds[0], company: "Portal test", payment_terms: "100% advance", status: "sent" }).select("id").single();
+    expect(quote.error).toBeNull();
+    const client = await signedInClient(memberEmail, password);
+    expect((await client.from("sales_quotations").select("id").eq("buyer_id", buyerIds[0])).data ?? []).toEqual([]);
+    const changed = await client.from("sales_quotations").update({ status: "accepted" }).eq("id", quote.data!.id).select("id");
+    expect(changed.data ?? []).toEqual([]);
+    await service.from("sales_quotations").delete().eq("id", quote.data!.id);
+  });
+});
