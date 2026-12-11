@@ -19,6 +19,8 @@ function supabaseImagePatterns(): NonNullable<NextConfig["images"]>["remotePatte
   ];
 }
 
+const PDF_FONTS = ["./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"];
+
 const nextConfig: NextConfig = {
   images: { remotePatterns: supabaseImagePatterns() },
   // The quotation PDF renderer (Admin > Quote maker) runs as plain Node code; bundling it breaks
@@ -26,9 +28,14 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@react-pdf/renderer"],
   // pdfkit loads the PDF standard fonts (Helvetica) with a require() the file tracer cannot follow,
   // so on Vercel they were missing and the PDF never rendered. Ship them with the PDF route.
+  // Emails from a buyer's page and Inbox replies can attach a quotation PDF, made in the page's own
+  // function, so those pages need the fonts too.
   outputFileTracingIncludes: {
-    "/admin/quotations/[id]/pdf": ["./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
-    "/portal/quotes/[id]/pdf": ["./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
+    "/admin/quotations/[id]/pdf": PDF_FONTS,
+    "/admin/buyers/[id]/email": PDF_FONTS,
+    "/admin/quotations/[id]/email": PDF_FONTS,
+    "/admin/inbox/[folder]/[uid]": PDF_FONTS,
+    "/portal/quotes/[id]/pdf": PDF_FONTS,
   },
   async headers() {
     return [

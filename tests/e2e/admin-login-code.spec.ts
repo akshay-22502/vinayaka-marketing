@@ -122,3 +122,116 @@ test("too many passwords from one place are refused before Supabase is asked", a
   await expect(page.locator('form [role="alert"]')).toHaveText("Too many sign-in attempts. Please wait a few minutes and try again.");
   await service().from("rate_limits").delete().neq("key", "");
 });
+
+/** Replaces the session's emailed list or export code with one the test knows. */
+async function knownDataCode(page: Page, purpose: "lists" | "export", code: string): Promise<void> {
+  const session = await readSession((await page.context().cookies()) as SessionCookie[]);
+  const sessionId = sessionIdOf(session.access_token);
+  const { data } = await service().auth.getUser(session.access_token);
+  const { error } = await service().rpc("create_admin_data_code", {
+    p_user_id: data.user!.id,
+    p_session_id: sessionId,
+    p_purpose: purpose,
+    p_code_hash: createHash("sha256").update(`${purpose}:${sessionId}:${code}`).digest("hex"),
+    p_ttl_seconds: 600,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** A team member (not a super admin) who may view Buyers and Suppliers and download them. */
+async function teamMemberWithDownloads(): Promise<{ email: string; remove: () => Promise<void> }> {
+  const email = `codes-member-${Date.now()}@e2e.test`;
+  const created = await service().auth.admin.createUser({ email, password: E2E_PASSWORD, email_confirm: true });
+  if (created.error) throw new Error(created.error.message);
+  const id = created.data.user!.id;
+  const row = await service().from("admins").insert({ user_id: id, email, name: "Code tester", is_super: false, countries: null });
+  if (row.error) throw new Error(row.error.message);
+  const levels = await service()
+    .from("admin_user_sections")
+    .insert(["buyers", "suppliers", "exports"].map((section) => ({ user_id: id, section, level: 1 })));
+  if (levels.error) throw new Error(levels.error.message);
+  return { email, remove: async () => void (await service().auth.admin.deleteUser(id)) };
+}
+
+test("a super admin opens the lists and downloads with only the sign-in code", async ({ page }) => {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(E2E_ADMIN_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
+  await knownCode(page, "424242");
+  await page.getByLabel("Code").fill("424242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin`);
+
+  for (const path of ["/admin/buyers", "/admin/suppliers", "/admin/buyers/export?format=xlsx", "/admin/suppliers/export?format=pdf"]) {
+    expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  }
+});
+
+test("for team members, the suppliers list and the downloads need a fresh emailed code; the buyers list does not", async ({ page }) => {
+  const member = await teamMemberWithDownloads();
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(member.email);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
+  await knownCode(page, "515151");
+  await page.getByLabel("Code").fill("515151");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin`);
+
+  // The server refuses the lists and the files themselves, not only the buttons.
+  for (const path of ["/admin/suppliers"]) {
+    const refused = await page.request.get(path, { maxRedirects: 0 });
+    expect(refused.status()).toBeGreaterThanOrEqual(300);
+    expect(refused.status()).toBeLessThan(400);
+    expect(refused.headers()["location"]).toContain(`/admin/data-code?next=${encodeURIComponent(path)}`);
+  }
+  const refusedFile = await page.request.get("/admin/buyers/export?format=xlsx", { maxRedirects: 0 });
+  expect(refusedFile.status()).toBe(303);
+  expect(refusedFile.headers()["location"]).toBe("/admin/data-code?next=%2Fadmin%2Fbuyers%2Fexport%3Fformat%3Dxlsx");
+
+  // The buyers list opens without a code.
+  const company = `Export code test ${Date.now()}`;
+  const inserted = await service().from("wholesale_buyers").insert({ company, country: "IN" });
+  if (inserted.error) throw new Error(inserted.error.message);
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(company)}`);
+  await expect(page.getByText("Download 1 buyer:")).toBeVisible();
+
+  // Opening the suppliers list asks for a list code.
+  await page.goto("/admin/suppliers");
+  await expect(page).toHaveURL(/\/admin\/data-code\?next=/);
+  await expect(page.getByRole("heading", { level: 1, name: "Enter the list code" })).toBeVisible();
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "We emailed a 6-digit code to co•••@e2e.test." })).toBeVisible();
+  await page.getByLabel("Code").fill("000000");
+  await page.getByRole("button", { name: "Check code and open" }).click();
+  await expect(page.locator('main [role="alert"]')).toContainText("That code is not right");
+  await knownDataCode(page, "lists", "717171");
+  await page.getByLabel("Code").fill("717171");
+  await page.getByRole("button", { name: "Check code and open" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/suppliers`);
+
+  // A buyers download still needs its own code.
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(company)}`);
+  await page.getByRole("link", { name: "Excel", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/data-code\?next=/);
+  await expect(page.getByText("To download the buyers list as Excel")).toBeVisible();
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByLabel("Code")).toBeVisible();
+  await knownDataCode(page, "export", "626262");
+  await page.getByLabel("Code").fill("626262");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Check code and download" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^terratech-buyers-\d{4}-\d{2}-\d{2}\.xlsx$/);
+
+  // Unlocked for this session for a few minutes: other downloads go straight through.
+  const pdf = await page.request.get("/admin/suppliers/export?format=pdf", { maxRedirects: 0 });
+  expect(pdf.status()).toBe(200);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  // The code page cannot be used to send the admin anywhere else.
+  await page.goto("/admin/data-code?next=https%3A%2F%2Fevil.example%2F");
+  await expect(page.getByText("This link is not valid.")).toBeVisible();
+  await member.remove();
+});

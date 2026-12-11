@@ -107,7 +107,7 @@ function OfficeFields({ office, values, recipient }: { office: Office; values: S
 }
 
 export default async function SettingsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("settings", "view");
 
   const [settings, recipients] = await Promise.all([
     supabase.from("site_settings").select(COLUMNS).eq("id", 1).maybeSingle(),

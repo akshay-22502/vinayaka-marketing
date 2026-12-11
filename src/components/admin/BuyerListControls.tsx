@@ -12,7 +12,7 @@ import { contactFiltersParam } from "@/lib/admin/contact-filters";
 const SEARCH_DELAY_MS = 300;
 
 const control =
-  "mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm";
+  "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
 
 type Props = {
   filters: BuyerFilters;
@@ -56,7 +56,7 @@ export function BuyerListControls({ filters, cities }: Props) {
       method="get"
       role="search"
       aria-busy={pending}
-      className="mt-6 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]"
+      className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]"
       onSubmit={(event) => {
         event.preventDefault();
         if (timer.current) clearTimeout(timer.current);
@@ -67,10 +67,16 @@ export function BuyerListControls({ filters, cities }: Props) {
       {filters.status ? <input type="hidden" name="status" value={filters.status} /> : null}
       {filters.campaign ? <input type="hidden" name="campaign" value={filters.campaign} /> : null}
       {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
-      <div className="min-w-0">
-        <label htmlFor="buyer-search" className="text-sm font-semibold text-slate-800">
+      {filters.emailLog ? <input type="hidden" name="email_log" value={filters.emailLog} /> : null}
+      {filters.callLog ? <input type="hidden" name="call_log" value={filters.callLog} /> : null}
+      {filters.campaignLog ? <input type="hidden" name="campaign_log" value={filters.campaignLog} /> : null}
+      {filters.scam ? <input type="hidden" name="scam" value={filters.scam} /> : null}
+      {filters.type ? <input type="hidden" name="type" value={filters.type} /> : null}
+      <div className="relative min-w-0">
+        <label htmlFor="buyer-search" className="sr-only">
           Search by company
         </label>
+        <SearchIcon />
         <input
           ref={input}
           id="buyer-search"
@@ -80,11 +86,12 @@ export function BuyerListControls({ filters, cities }: Props) {
           onChange={(event) => onType(event.target.value)}
           maxLength={100}
           autoComplete="off"
-          className={control}
+          placeholder="Search by company"
+          className={`${control} pr-3 pl-10`}
         />
       </div>
       <div className="min-w-0">
-        <label htmlFor="buyer-city" className="text-sm font-semibold text-slate-800">
+        <label htmlFor="buyer-city" className="sr-only">
           City
         </label>
         <select
@@ -92,7 +99,7 @@ export function BuyerListControls({ filters, cities }: Props) {
           name="city"
           value={filters.city}
           onChange={(event) => go({ city: event.target.value })}
-          className={control}
+          className={`${control} px-3`}
         >
           <option value="">All cities</option>
           {cities.map((city) => (
@@ -109,5 +116,15 @@ export function BuyerListControls({ filters, cities }: Props) {
         </button>
       </noscript>
     </form>
+  );
+}
+
+/** A magnifier inside the left edge of a search box. */
+export function SearchIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-slate-500">
+      <circle cx="8.5" cy="8.5" r="5.5" />
+      <path d="m13 13 4 4" strokeLinecap="round" />
+    </svg>
   );
 }

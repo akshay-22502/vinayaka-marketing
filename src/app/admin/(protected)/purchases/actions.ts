@@ -45,7 +45,7 @@ function postedStep(form: FormData): PurchaseStep | undefined {
  * step's columns.
  */
 export async function savePurchase(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "edit");
 
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
@@ -73,7 +73,7 @@ export async function savePurchase(_previous: ActionResult | null, form: FormDat
 
 /** Deletes a purchase with its products, costs and documents (their files too). */
 export async function deletePurchase(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 
   // The document rows go with the purchase (on delete cascade); their files are removed after.
@@ -104,7 +104,7 @@ async function saveLine(
   form: FormData,
   schema: typeof purchaseItemSchema | typeof purchaseCostSchema,
 ): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "edit");
 
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_LINE_MESSAGE });
@@ -142,7 +142,7 @@ export async function savePurchaseCost(_previous: ActionResult | null, form: For
 }
 
 async function deleteLine(table: "purchase_items" | "purchase_costs", id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_LINE_MESSAGE });
 
   const deleted = await supabase.from(table).delete().eq("id", id).select("purchase_id");

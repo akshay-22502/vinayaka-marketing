@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Email templates" };
 type Row = { id: string; name: string; subject: string; updated_at: string };
 
 export default async function TemplatesPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "view");
   const listed = await supabase.from("email_templates").select("id, name, subject, updated_at").order("name").order("id");
   if (listed.error) throw new Error(`Could not load templates: ${listed.error.message}`);
   const rows = (listed.data ?? []) as Row[];
@@ -32,7 +32,7 @@ export default async function TemplatesPage() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">There are no templates yet. Add the first one.</p>
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">There are no templates yet. Add the first one.</p>
       ) : (
         <ul className="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {rows.map((row) => (

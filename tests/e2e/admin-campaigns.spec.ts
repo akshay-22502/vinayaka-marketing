@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "../../scripts/lib/e2e-users";
 import { signInWithCookie } from "../support/admin-session";
+import { openFilter } from "../support/filters";
 import { expectNoHorizontalScroll, service, withTimeout } from "../support/admin-e2e";
 
 // Email campaigns (/admin/campaigns), as the signed-in admin: create a campaign for India buyers,
 // choose a template, preview it for a buyer, send it (the e2e build has no Resend key and
-// ALLOW_DEV_FALLBACKS, so emails are logged, not sent), and see the buyer move to Contacted. Then
+// ALLOW_DEV_FALLBACKS, so emails are logged, not sent), and see it in the buyer's Campaign log. Then
 // the buyer unsubscribes from the link in the email.
 
 const RUN = Date.now().toString(36);
@@ -67,10 +68,11 @@ test("a campaign is previewed with a chosen template, sent, and the buyer can un
   await page.getByRole("button", { name: "Yes, send now" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Sent to \d+ buyers?/ })).toBeVisible();
 
-  const buyer = await db.from("wholesale_buyers").select("status").eq("id", emailed.id).single();
-  expect(buyer.data?.status).toBe("contacted");
+  // A campaign fills the Campaign log only: the company status and notes stay as they were.
+  const buyer = await db.from("wholesale_buyers").select("status, campaign_status").eq("id", emailed.id).single();
+  expect(buyer.data).toEqual({ status: "not_contacted", campaign_status: "sent" });
   const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", emailed.id);
-  expect(notes.data?.[0]?.body).toContain(company("intro"));
+  expect(notes.data).toEqual([]);
 
   // The email carries a tracking token: opening the image counts an open, a link counts a click and
   // redirects to our own site, and the campaign page and dashboard show it.
@@ -147,7 +149,7 @@ test("the suppliers list filters by country and city", async ({ page }) => {
   expect(inserted.error).toBeNull();
 
   await page.goto(`/admin/suppliers?q=${encodeURIComponent(RUN)}`);
-  await page.getByRole("group", { name: "Filter by country" }).getByRole("link", { name: "China" }).click();
+  await (await openFilter(page, "Country")).getByRole("link", { name: "China" }).click();
   await expect(page.getByRole("link", { name: company("taian") })).toBeVisible();
   await expect(page.getByRole("link", { name: company("ahmedabad") })).toHaveCount(0);
 
@@ -186,8 +188,8 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   const id = inserted.data!.id as string;
 
   await page.goto(`/admin/buyers/${id}`);
-  await page.getByRole("link", { name: "Send a template email" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Send a template email" })).toBeVisible();
+  await page.getByRole("link", { name: "Send an email" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Send an email" })).toBeVisible();
   await page.getByRole("link", { name: /Personal letter/ }).click();
   await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Sara,")).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -196,18 +198,107 @@ test("a template is sent to one buyer from the buyer's page", async ({ page }) =
   await page.getByRole("button", { name: "Yes, send now" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
 
-  const buyer = await db.from("wholesale_buyers").select("status").eq("id", id).single();
-  expect(buyer.data?.status).toBe("contacted");
-  const notes = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
-  expect(notes.data?.[0]?.body).toContain('Emailed template "Personal letter"');
+  const buyer = await db.from("wholesale_buyers").select("status, email_status").eq("id", id).single();
+  expect(buyer.data).toEqual({ status: "not_contacted", email_status: "sent" });
+  const notes = await db.from("wholesale_buyer_logs").select("body").eq("buyer_id", id).eq("kind", "email");
+  expect(notes.data?.[0]?.body).toContain('Template "Personal letter"');
 
   // One email a day: a second send to the same buyer is refused.
   await page.goto(`/admin/buyers/${id}`);
-  await page.getByRole("link", { name: "Send a template email" }).click();
+  await page.getByRole("link", { name: "Send an email" }).click();
   await page.getByRole("link", { name: /Personal letter/ }).click();
   await page.getByRole("button", { name: `Send to single-${RUN}@example.com` }).click();
   await page.getByRole("button", { name: "Yes, send now" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "already had an email from us in the last 24 hours" })).toBeVisible();
-  const after = await db.from("wholesale_buyer_notes").select("body").eq("buyer_id", id);
+  const after = await db.from("wholesale_buyer_logs").select("body").eq("buyer_id", id);
   expect(after.data).toHaveLength(notes.data!.length);
+});
+
+test("a template can go to one person at a buyer, greeted by their name", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("wholesale_buyers")
+    .insert({ company: company("person"), country: "IN", email: `office-${RUN}@example.com` })
+    .select("id")
+    .single();
+  expect(inserted.error).toBeNull();
+  const id = inserted.data!.id as string;
+  const ravi = { buyer_id: id, title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: `ravi-${RUN}@example.com` };
+  expect((await db.from("people").insert(ravi)).error).toBeNull();
+  expect((await db.from("people").insert({ buyer_id: id, name: "No Email Person" })).error).toBeNull();
+
+  await page.goto(`/admin/buyers/${id}/email`);
+  await expect(page.getByRole("link", { name: /Company email/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("link", { name: /No Email Person/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /Mr\. Ravi Shah, Purchase Manager/ }).click();
+  await expect(page).toHaveURL(/\?to=/);
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await expect(page).toHaveURL(/template=.*&to=/);
+  await expect(page.getByRole("link", { name: /Mr\. Ravi Shah/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.frameLocator(`iframe[title^="Preview of Personal letter"]`).getByText("Hi Ravi,")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await page.getByRole("button", { name: `Send to ravi-${RUN}@example.com` }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+  const notes = await db.from("wholesale_buyer_logs").select("body, status").eq("buyer_id", id);
+  expect(notes.data?.[0]).toEqual({ body: `Template "Personal letter" to Mr. Ravi Shah (ravi-${RUN}@example.com).`, status: "sent" });
+});
+
+test("a template goes to a buyer with an uploaded file and a quotation PDF attached", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("wholesale_buyers")
+    .insert({ company: company("attach"), country: "IN", email: `attach-${RUN}@example.com`, contact_person: "Neha Rao" })
+    .select("id")
+    .single();
+  expect(inserted.error).toBeNull();
+  const id = inserted.data!.id as string;
+  const quote = await db
+    .from("sales_quotations")
+    .insert({ company: company("attach"), buyer_id: id, payment_terms: "100% advance" })
+    .select("id, quote_number")
+    .single();
+  expect(quote.error).toBeNull();
+  const items = await db
+    .from("sales_quotation_items")
+    .insert({ quotation_id: quote.data!.id, product_name: "PP biaxial geogrid", quantity_sqm: 5000, price_per_sqm: 40 });
+  expect(items.error).toBeNull();
+
+  // ?quotation= starts a written email to the buyer with the quotation attached.
+  await page.goto(`/admin/buyers/${id}/email?quotation=${quote.data!.id}`);
+  await expect(page.getByLabel("Subject")).toHaveValue(`Quotation ${quote.data!.quote_number} from TerraTechBharat`);
+  await expect(page.getByRole("list", { name: "Attached" })).toContainText(quote.data!.quote_number);
+  await expectNoHorizontalScroll(page);
+
+  // A template with a file from the phone and the quotation.
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await expect(page.getByRole("heading", { name: "4. Attach and send" })).toBeVisible();
+  await page.getByLabel("Attach files").setInputFiles({ name: "site photo.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+  const attached = page.getByRole("list", { name: "Attached" });
+  await expect(attached).toContainText("site photo.png");
+  await expect(attached).toContainText(quote.data!.quote_number);
+  await page.getByRole("button", { name: `Send to attach-${RUN}@example.com` }).click();
+  await expect(page.getByText("with 2 attachments")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+
+  const notes = await db.from("wholesale_buyer_logs").select("body").eq("buyer_id", id);
+  const note = notes.data?.[0]?.body ?? "";
+  expect(note).toContain('Template "Personal letter"');
+  expect(note).toContain("site photo.png");
+  expect(note).toContain(quote.data!.quote_number);
+  // The uploaded file is removed from storage once the email has gone.
+  const left = await db.storage.from("purchase-documents").list(`email-attachments/${new Date().toISOString().slice(0, 7)}`, { search: "site-photo" });
+  expect(left.data ?? []).toHaveLength(0);
+
+  // A written email with the quotation goes too: it is personal, so the one-a-day limit does not hold it back.
+  await page.goto(`/admin/buyers/${id}/email?quotation=${quote.data!.id}`);
+  await expect(page.getByLabel("Message")).toHaveValue(/Dear Neha Rao,/);
+  await page.getByRole("button", { name: `Send to attach-${RUN}@example.com` }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+  const after = await db.from("wholesale_buyer_logs").select("body").eq("buyer_id", id).order("created_at", { ascending: false });
+  expect(after.data?.[0]?.body).toContain(`"Quotation ${quote.data!.quote_number} from TerraTechBharat" to attach-${RUN}@example.com. Attached:`);
+  await db.from("sales_quotations").delete().eq("id", quote.data!.id);
 });

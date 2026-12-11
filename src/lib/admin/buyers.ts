@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { parseLogFilter, type LogFilter } from "./buyer-logs";
 import { contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
-import { line, paragraphs } from "./schemas";
+import { UUID_PATTERN, line, paragraphs } from "./schemas";
 
 // The wholesale buyers list in the admin: statuses, the list's query parameters and the form
 // schemas. Plain module (no server or browser APIs), so pages, actions and unit tests share it.
@@ -24,12 +25,38 @@ export type BuyerPriority = (typeof BUYER_PRIORITIES)[number];
 export const BUYER_PRIORITY_LABELS: Record<BuyerPriority, string> = { high: "High", medium: "Medium", low: "Low" };
 
 /**
- * The countries a buyer can be in: India, the UAE and the African road markets we sell into.
+ * The countries a buyer can be in: India, the UAE and the African markets we sell into.
  * The website itself (quote form, projects) still only knows India and the UAE.
  */
-export const AFRICA_COUNTRIES = ["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"] as const;
+export const AFRICA_COUNTRIES = [
+  "KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG",
+  "ZM", "ZW", "MZ", "NA", "BW", "AO", "CD", "RW", "MA", "DZ", "CI", "SN", "CM",
+] as const;
 export const BUYER_COUNTRIES = ["IN", "AE", ...AFRICA_COUNTRIES] as const;
 export type BuyerCountry = (typeof BUYER_COUNTRIES)[number];
+
+/** How a buyer was reached, recorded on an update. A plain note has none. */
+export const CONTACT_METHODS = ["call", "whatsapp", "email", "meeting"] as const;
+export type ContactMethod = (typeof CONTACT_METHODS)[number];
+
+export const CONTACT_METHOD_LABELS: Record<ContactMethod, string> = {
+  call: "Phone call",
+  whatsapp: "WhatsApp",
+  email: "Email",
+  meeting: "Meeting",
+};
+
+/** Past tense for the list and the notes: "Called 7 Dec 2026". */
+export const CONTACT_METHOD_DONE: Record<ContactMethod, string> = {
+  call: "Called",
+  whatsapp: "WhatsApped",
+  email: "Emailed by hand",
+  meeting: "Met",
+};
+
+export function isContactMethod(value: unknown): value is ContactMethod {
+  return typeof value === "string" && (CONTACT_METHODS as readonly string[]).includes(value);
+}
 
 /** The longest note (the form's maxlength and the schema's limit). */
 export const BUYER_NOTE_MAX = 5000;
@@ -38,6 +65,40 @@ const SEARCH_MAX = 100;
 
 /** The longest city name in a filter; longer values are not a city we have. */
 const CITY_MAX = 100;
+
+// Scam companies ---------------------------------------------------------------------------
+
+/** The Scam filter of Admin > Buyers and Suppliers (?scam=): every company, scams hidden, or only scams. */
+export const SCAM_FILTERS = ["hide", "only"] as const;
+export type ScamFilter = "" | (typeof SCAM_FILTERS)[number];
+
+export const SCAM_FILTER_LABELS: Record<ScamFilter, string> = { "": "All companies", hide: "Hide scam companies", only: "Only scam companies" };
+
+/** What the Scam filter button says: "All", "Hidden" or "Only scams". */
+export const SCAM_FILTER_SUMMARY: Record<ScamFilter, string> = { "": "All", hide: "Hidden", only: "Only scams" };
+
+export function parseScamFilter(value: string | string[] | undefined): ScamFilter {
+  const text = Array.isArray(value) ? value[0] : value;
+  return (SCAM_FILTERS as readonly string[]).includes(text ?? "") ? (text as ScamFilter) : "";
+}
+
+/** The WhatsApp number to message: the WhatsApp field, or the mobile number when it is blank. */
+export function companyWhatsapp(company: { whatsapp: string; mobile: string }): string {
+  return company.whatsapp.trim() || company.mobile.trim();
+}
+
+/** A checkbox: browsers post "on" when ticked and nothing when not. */
+const checkbox = z
+  .string()
+  .optional()
+  .transform((value) => value === "on" || value === "true");
+
+/** The WhatsApp and "Scam company" fields, shared by the buyer and supplier forms. */
+export const whatsappAndScamFields = {
+  whatsapp: line("WhatsApp", 100),
+  is_scam: checkbox,
+  scam_reason: paragraphs("Why it is a scam", 1000),
+};
 
 // List filters (?country=, ?city=, ?status=, ?q=, ?page=) ----------------------------------
 
@@ -55,10 +116,26 @@ export type BuyerFilters = {
   campaign: string;
   /** Which contact details a buyer must have (or lack); see contact-filters.ts. */
   has: ContactFilter[];
+  /** Email log: "" any buyer, "none" nothing logged, "any" something logged, or the latest entry's status. */
+  emailLog: LogFilter;
+  /** Call log, the same way. The old ?called=yes|no still works (as "any" and "none"). */
+  callLog: LogFilter;
+  /** Campaign log: how far the buyer got with campaign emails ("none": no campaign yet). */
+  campaignLog: LogFilter;
+  /** Scam companies: "" shows every buyer, "hide" leaves them out, "only" shows just them. */
+  scam: ScamFilter;
+  /** A buyer type id, "none" for buyers without a type, or "" for any type. */
+  type: string;
   page: number;
 };
 
 const CAMPAIGN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function typeFilter(value: string | undefined): string {
+  const text = (value ?? "").trim();
+  if (text === "none") return text;
+  return CAMPAIGN_ID_PATTERN.test(text) ? text.toLowerCase() : "";
+}
 
 function campaignFilter(value: string | undefined): string {
   const text = (value ?? "").trim();
@@ -78,6 +155,11 @@ function oneOf<T extends string>(allowed: readonly T[], value: string | undefine
   return allowed.find((candidate) => candidate === value) ?? null;
 }
 
+/** The Calls filter before the call log: ?called=yes (any call) and ?called=no (never called). */
+function legacyCalled(value: string | undefined): LogFilter {
+  return value === "yes" ? "any" : value === "no" ? "none" : "";
+}
+
 /** The filters in the address of the list. Unknown or malformed values fall back to "no filter" and page 1. */
 export function parseBuyerFilters(params: SearchParams): BuyerFilters {
   const rawPage = firstValue(params.page);
@@ -89,6 +171,11 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
     campaign: campaignFilter(firstValue(params.campaign)),
     has: parseContactFilters(params.has),
+    emailLog: parseLogFilter("email", params.email_log),
+    callLog: parseLogFilter("call", params.call_log) || legacyCalled(firstValue(params.called)),
+    campaignLog: parseLogFilter("campaign", params.campaign_log),
+    scam: parseScamFilter(params.scam),
+    type: typeFilter(firstValue(params.type)),
     page: page >= 1 ? page : 1,
   };
 }
@@ -102,6 +189,11 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.q) query.set("q", filters.q);
   if (filters.campaign) query.set("campaign", filters.campaign);
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
+  if (filters.emailLog) query.set("email_log", filters.emailLog);
+  if (filters.callLog) query.set("call_log", filters.callLog);
+  if (filters.campaignLog) query.set("campaign_log", filters.campaignLog);
+  if (filters.scam) query.set("scam", filters.scam);
+  if (filters.type) query.set("type", filters.type);
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";
@@ -206,16 +298,44 @@ const optionalPriority = z
 
 const statusField = z.enum(BUYER_STATUSES, { error: "Choose a status" });
 
+/** The Type picked from Admin > Buyer types, or null for none. */
+const optionalBuyerType = z
+  .string()
+  .trim()
+  .default("")
+  .refine((value) => value === "" || UUID_PATTERN.test(value), "Choose a type from the list")
+  .transform((value) => (value === "" ? null : value.toLowerCase()));
+
+// Buyer types (Admin > Buyer types) ---------------------------------------------------------
+
+/** A type a buyer can have: Trader, Contractor, or any the admin adds. */
+export type BuyerTypeRow = { id: string; name: string; sort_order: number };
+
+export const BUYER_TYPE_NAME_TAKEN_MESSAGE = "There is already a type with this name";
+
+/** A new or renamed buyer type. */
+export const buyerTypeSchema = z.object({
+  name: line("Name", 80).refine((value) => value !== "", "Enter a name"),
+  sort_order: z
+    .string()
+    .default("")
+    .transform((value) => value.replace(/[\s,]/g, ""))
+    .refine((value) => value === "" || /^-?\d{1,6}$/.test(value), "Enter a whole number, for example 10")
+    .transform((value) => (value === "" ? 0 : Number(value))),
+});
+
 const buyerFields = {
   company: z.string({ error: "Enter the company name" }).trim().min(1, "Enter the company name").max(200, "Company must be 200 characters or fewer"),
   country: z.enum(BUYER_COUNTRIES, { error: "Choose a country" }),
-  buyer_type: line("Type", 120),
+  buyer_type_id: optionalBuyerType,
+  buyer_type: line("Description", 120),
   interested_in: paragraphs("What they would buy", 1000),
   city: line("City", 100),
   state: line("State / emirate", 100),
   location: line("Area / address", 200),
   phone: line("Phone", 100),
-  mobile: line("Mobile / WhatsApp", 100),
+  mobile: line("Mobile", 100),
+  ...whatsappAndScamFields,
   email: line("Email", 200),
   website: line("Website", 300),
   priority: optionalPriority,
@@ -235,19 +355,58 @@ export const buyerSchema = z.object(buyerFields);
 export const NOTE_EMPTY_MESSAGE = "Write a note or choose a new status";
 
 /**
- * An update about a buyer: a note, a new status, or both. Called as addBuyerNote(buyerId, { status, body }),
- * where `status` is the status chosen in the form; it is stored on the note only when it differs from
- * `currentStatus` (the buyer's status when the page was loaded).
+ * An update about a buyer: a note, how they were contacted (call, WhatsApp...), a new status, or any mix.
+ * Called as addBuyerNote(buyerId, { status, currentStatus, method, body }), where `status` is the status
+ * chosen in the form; it is stored on the note only when it differs from `currentStatus` (the buyer's
+ * status when the page was loaded). The company status only changes when chosen here: calls, emails and
+ * campaigns have their own logs (see buyer-logs.ts) and never move it.
  */
 export const buyerNoteSchema = z
   .object({
     status: statusField,
     currentStatus: z.string().default(""),
+    method: z
+      .string()
+      .trim()
+      .default("")
+      .refine((value) => value === "" || isContactMethod(value), "Choose how you contacted them"),
     body: paragraphs("Note", BUYER_NOTE_MAX),
   })
-  .transform((value) => ({ body: value.body, status: value.status === value.currentStatus ? null : value.status }))
+  .transform((value) => {
+    const method = value.method === "" ? null : (value.method as ContactMethod);
+    const status: BuyerStatus | null = value.status === value.currentStatus ? null : value.status;
+    return { body: value.body, status, method };
+  })
   .superRefine((value, ctx) => {
-    if (value.body === "" && value.status === null) ctx.addIssue({ code: "custom", path: ["body"], message: NOTE_EMPTY_MESSAGE });
+    if (value.body === "" && value.status === null && value.method === null) ctx.addIssue({ code: "custom", path: ["body"], message: NOTE_EMPTY_MESSAGE });
   });
 
 export type BuyerNoteInput = z.output<typeof buyerNoteSchema>;
+
+/**
+ * A changed note (the Edit button on a note). Called as updateBuyerNote(noteId, { status, currentStatus,
+ * method, body }), where `status` is the status the note records ("" for none) and `currentStatus` is
+ * the buyer's status when the page was loaded.
+ */
+export const buyerNoteEditSchema = z
+  .object({
+    status: z
+      .string()
+      .default("")
+      .refine((value) => value === "" || (BUYER_STATUSES as readonly string[]).includes(value), "Choose a status"),
+    currentStatus: z.string().default(""),
+    method: z
+      .string()
+      .trim()
+      .default("")
+      .refine((value) => value === "" || isContactMethod(value), "Choose how you contacted them"),
+    body: paragraphs("Note", BUYER_NOTE_MAX),
+  })
+  .transform((value) => {
+    const method = value.method === "" ? null : (value.method as ContactMethod);
+    const status: BuyerStatus | null = value.status === "" ? null : (value.status as BuyerStatus);
+    return { body: value.body, status, method };
+  })
+  .superRefine((value, ctx) => {
+    if (value.body === "" && value.status === null && value.method === null) ctx.addIssue({ code: "custom", path: ["body"], message: NOTE_EMPTY_MESSAGE });
+  });

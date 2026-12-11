@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { countryName } from "@/lib/format";
 import { AFRICA_COUNTRIES, BUYER_COUNTRIES, BUYER_STATUSES, type BuyerCountry, type BuyerStatus } from "./buyers";
-import { paragraphs } from "./schemas";
+import { UUID_PATTERN, paragraphs } from "./schemas";
 
 // Email campaigns to wholesale buyers: form schemas, who a campaign goes to, and how a template's
 // merge tags are filled in for one buyer. Plain module (no server or browser APIs), so pages,
@@ -29,7 +29,7 @@ export const MERGE_TAGS = [
 /** The {{country_line}} sentence for India and the UAE. */
 export const COUNTRY_LINES: Record<"IN" | "AE", string> = {
   IN: "In India we dispatch from Ahmedabad to sites across Gujarat, Rajasthan, Haryana and beyond.",
-  AE: "For the UAE, our team delivers across Dubai, Abu Dhabi and the northern emirates.",
+  AE: "We supply in the UAE.",
 };
 
 /** The {{country_line}} sentence for a buyer in any country we sell to. */
@@ -125,6 +125,14 @@ export const campaignSchema = z.object({
     .refine((value) => value === "" || (CAMPAIGN_COUNTRIES as readonly string[]).includes(value), "Choose a country")
     .transform((value) => (value === "" ? null : (value as CampaignCountry))),
   buyer_statuses: statusList,
+  follows_campaign_id: z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value === "" || UUID_PATTERN.test(value), "Choose a campaign from the list")
+    .transform((value) => (value === "" ? null : value.toLowerCase())),
+  only_new: z.boolean().default(false),
+  skip_replied: z.boolean().default(true),
   notes: paragraphs("Notes", 2000),
 });
 
@@ -141,6 +149,10 @@ export function campaignFormInput(form: FormData): Record<string, unknown> {
     country: audience === "suppliers" ? "" : (form.get("country") ?? ""),
     supplier_country: audience === "suppliers" ? (form.get("supplier_country") ?? "") : "",
     buyer_statuses: audience === "suppliers" && statuses.length === 0 ? ["not_contacted"] : statuses,
+    // Targeting by the buyer logs; a supplier campaign keeps the defaults.
+    follows_campaign_id: audience === "suppliers" ? "" : (form.get("follows_campaign_id") ?? ""),
+    only_new: audience !== "suppliers" && form.get("only_new") === "on",
+    skip_replied: audience === "suppliers" || form.get("skip_replied") === "on",
     notes: form.get("notes") ?? "",
   };
 }
@@ -179,6 +191,42 @@ export function firstEmail(field: string): string | null {
     if (EMAIL_PATTERN.test(candidate)) return candidate;
   }
   return null;
+}
+
+/** The columns of public.people that emailRecipients needs. */
+export const RECIPIENT_PEOPLE_COLUMNS = "id, title, name, position, email, is_primary";
+
+/** A person at a company, as far as choosing who gets a one-off email needs. */
+export type RecipientPerson = { id: string; title: string; name: string; position: string; email: string; is_primary: boolean };
+
+/** Someone a one-off template email can go to: the company's own address, or one of its people. */
+export type EmailRecipient = {
+  /** "company", or the person's id. */
+  key: string;
+  /** Who it is, e.g. "Company email" or "Mr. Ravi Shah, Purchase Manager". */
+  label: string;
+  email: string;
+  /** Used for {{first_name}}: the person's "Title Name", or the company's contact person. */
+  contactPerson: string;
+};
+
+/**
+ * Everyone at a company with a usable address: the company email first, then its people (main
+ * contact first, then by name). People without a valid email are left out.
+ */
+export function emailRecipients(company: { email: string; contact_person: string }, people: RecipientPerson[]): EmailRecipient[] {
+  const recipients: EmailRecipient[] = [];
+  const companyEmail = firstEmail(company.email);
+  if (companyEmail) recipients.push({ key: "company", label: "Company email", email: companyEmail, contactPerson: company.contact_person });
+  const sorted = [...people].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.name.localeCompare(b.name));
+  for (const person of sorted) {
+    const email = firstEmail(person.email);
+    if (!email) continue;
+    const fullName = [person.title, person.name].filter(Boolean).join(" ");
+    const label = [fullName, person.position.trim()].filter(Boolean).join(", ") + (person.is_primary ? " (main contact)" : "");
+    recipients.push({ key: person.id, label, email, contactPerson: fullName });
+  }
+  return recipients;
 }
 
 export type Audience = {

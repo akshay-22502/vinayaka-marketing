@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
   amountInWords,
+  containerText,
   incotermText,
   moneyText,
   quantityText,
@@ -14,7 +15,7 @@ import {
   type QuotationRow,
 } from "@/lib/admin/quotations";
 import { formatDate } from "@/lib/format";
-import { LOGO_ASPECT, LOGO_WHITE_PNG } from "./logo";
+import { EMBLEM_ASPECT, EMBLEM_PNG } from "./emblem";
 import { pdfText } from "./text";
 
 // A quotation as an A4 portrait PDF: our letterhead, who it is for, one price line per product
@@ -64,6 +65,8 @@ export type QuotationPdfData = {
 const styles = StyleSheet.create({
   page: { paddingTop: 34, paddingBottom: 54, paddingHorizontal: 0, fontFamily: "Helvetica", fontSize: 9, color: INK, lineHeight: 1.35 },
   band: { marginTop: -34, backgroundColor: NAVY, paddingHorizontal: 36, paddingVertical: 18, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  brand: { flexDirection: "row", alignItems: "center", flexShrink: 1, marginRight: 16 },
+  brandName: { color: "#FFFFFF", fontSize: 13, letterSpacing: 1, marginLeft: 10, flexShrink: 1 },
   bandTitle: { color: "#FFFFFF", fontFamily: "Helvetica-Bold", fontSize: 22, lineHeight: 1.1, textAlign: "right" },
   bandNumber: { color: "#FFFFFF", fontSize: 10, lineHeight: 1.1, textAlign: "right", marginTop: 4 },
   accent: { height: 4, backgroundColor: ORANGE },
@@ -291,8 +294,11 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
           render={({ pageNumber, totalPages }) => `${t(quote.quote_number)}  |  Page ${pageNumber} of ${totalPages}`}
         />
         <View style={styles.band}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF image, not an HTML img */}
-          <Image src={LOGO_WHITE_PNG} style={{ height: 46, width: 46 * LOGO_ASPECT }} />
+          <View style={styles.brand}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF image, not an HTML img */}
+            <Image src={EMBLEM_PNG} style={{ height: 46, width: 46 * EMBLEM_ASPECT }} />
+            <Text style={styles.brandName}>{t(company.name)}</Text>
+          </View>
           <View>
             <Text style={styles.bandTitle}>QUOTATION</Text>
             <Text style={styles.bandNumber}>{t(quote.quote_number)}</Text>
@@ -353,6 +359,7 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
                   <Text style={styles.bold}>{t(itemTitle(item))}</Text>
                   {item.product_id && categoryOf.get(item.product_id) ? <Text style={styles.muted}>{t(categoryOf.get(item.product_id))}</Text> : null}
                   {item.specification ? <Text style={{ marginTop: 2 }}>{t(item.specification)}</Text> : null}
+                  {containerText(item, currency) ? <Text style={{ marginTop: 2 }}>{t(containerText(item, currency))}</Text> : null}
                 </View>
                 <Text style={[styles.cell, styles.colQty]}>{quantityText(Number(item.quantity_sqm), currency)}</Text>
                 <Text style={[styles.cell, styles.colRate]}>{unitPriceText(Number(item.price_per_sqm), currency)}</Text>

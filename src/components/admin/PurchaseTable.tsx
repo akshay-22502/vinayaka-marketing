@@ -5,15 +5,15 @@ import { countryName, formatDate } from "@/lib/format";
 import { PurchaseStatusBadge } from "./PurchaseStatusBadge";
 
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 
 /** A table of purchases: date, supplier and order number, quantity, landed cost and status. */
 export function PurchaseTable({ rows, caption }: { rows: PurchaseListEntry[]; caption: string }) {
   return (
-    <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+    <div className="admin-table-wrap">
       <table className="w-full min-w-0 border-collapse text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-slate-100">
+        <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
             <th scope="col" className={headCell}>
               Purchase
