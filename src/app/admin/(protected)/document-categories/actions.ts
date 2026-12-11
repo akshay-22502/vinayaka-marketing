@@ -18,7 +18,7 @@ function refresh(): void {
 
 /** Adds a category, or renames / reorders the one named by the form's hidden `id`. */
 export async function saveDocumentCategory(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("document_categories", "edit");
 
   const raw = form.get("id");
   const id = raw === null || raw === "" ? null : typeof raw === "string" && UUID_PATTERN.test(raw) ? raw : undefined;
@@ -42,7 +42,7 @@ export async function saveDocumentCategory(_previous: ActionResult | null, form:
 
 /** Deletes a category. Its documents stay, without a category. */
 export async function deleteDocumentCategory(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("document_categories", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 
   const { error } = await supabase.from("document_categories").delete().eq("id", id);

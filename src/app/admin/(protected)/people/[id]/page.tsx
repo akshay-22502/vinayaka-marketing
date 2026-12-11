@@ -118,7 +118,7 @@ function PersonFields({ person, company, companies }: { person: PersonRow | null
 }
 
 export default async function PersonPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("people", "view");
   const { id } = await params;
 
   if (id === "new") {

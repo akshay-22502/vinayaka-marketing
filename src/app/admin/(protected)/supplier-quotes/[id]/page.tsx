@@ -277,7 +277,7 @@ function SideBySide({ ranked, comparison }: { ranked: RankedQuote<QuoteRow>[]; c
   const valueCell = "min-w-40 px-3 py-2.5 align-top text-sm text-slate-800 [overflow-wrap:anywhere]";
 
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200" tabIndex={0} role="region" aria-label="Quotes side by side, scrolls sideways">
+    <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Quotes side by side, scrolls sideways">
       <table className="border-collapse text-left">
         <caption className="sr-only">Quotes side by side, cheapest first</caption>
         <thead>
@@ -322,7 +322,7 @@ function SideBySide({ ranked, comparison }: { ranked: RankedQuote<QuoteRow>[]; c
 }
 
 export default async function ComparisonPage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "view");
   const { id } = await params;
 
   if (id === "new") {
@@ -401,7 +401,7 @@ export default async function ComparisonPage({ params }: Props) {
           Ranked by the total price per m²: the supplier&rsquo;s price plus any extra cost per container you added to bring it to the same point (for example sea freight on an FOB quote).
         </p>
         {ranked.length === 0 ? (
-          <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+          <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
             No quotes yet.{" "}
             <Link href={`/admin/supplier-quotes/${comparison.id}/quotes/new`} className="font-semibold text-navy underline underline-offset-4">
               Add the first quote

@@ -12,7 +12,9 @@ type Props = {
   label: string;
   /** The form field name; also where the message of a failed save is looked up. */
   name: string;
-  type?: "text" | "textarea" | "select" | "date" | "email" | "tel";
+  type?: "text" | "textarea" | "select" | "date" | "email" | "tel" | "password";
+  /** The browser autofill hint; "off" when left out. */
+  autoComplete?: string;
   defaultValue?: string | number | null;
   hint?: string;
   required?: boolean;
@@ -45,6 +47,7 @@ export function Field({
   inputMode,
   placeholder,
   spellCheck,
+  autoComplete = "off",
 }: Props) {
   const errors = useFormErrors();
   const error = errorOverride ?? errors[name];
@@ -85,7 +88,7 @@ export function Field({
         inputMode={inputMode}
         placeholder={placeholder}
         spellCheck={spellCheck}
-        autoComplete="off"
+        autoComplete={autoComplete}
       />
     );
   }

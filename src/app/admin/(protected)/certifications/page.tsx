@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format";
 export const metadata: Metadata = { title: "Certifications" };
 
 export default async function CertificationsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("certifications", "view");
 
   const { data, error } = await supabase
     .from("certifications")

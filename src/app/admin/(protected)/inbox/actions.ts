@@ -5,6 +5,9 @@ import { FORM_ERROR, NOT_FOUND_MESSAGE, failure, type ActionResult } from "@/lib
 import { dbFailure } from "@/lib/admin/crud";
 import { hitRateLimit, LIMITS, RATE_LIMITED_MESSAGE } from "@/lib/admin/rate-limit";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AdminAccess } from "@/lib/admin/access";
+import { mayOpenMessage } from "@/lib/email/inbox-access";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { loadContactIndex } from "@/lib/email/contacts";
 import { INBOX_NOT_CONFIGURED_MESSAGE, INBOX_UNREACHABLE_MESSAGE, inboxReady, moveToTrash, readMessage, setSeen } from "@/lib/email/imap";
@@ -17,9 +20,12 @@ import {
   matchContacts,
   parseFolder,
   quoteHeader,
+  type InboxFolder,
   replyReferences,
   replySubject,
 } from "@/lib/email/inbox";
+import { attachmentsNote, parseAttachments } from "@/lib/email/attachments";
+import { loadAttachments, removeUploads } from "@/lib/email/attachments-server";
 import { sendFromMailbox } from "@/lib/email/reply";
 
 // Admin > Inbox: replying, read/unread, delete, and "this buyer replied". The mailbox itself is
@@ -33,6 +39,16 @@ function message(uid: unknown): number | null {
   return typeof uid === "number" && Number.isInteger(uid) && uid > 0 ? uid : null;
 }
 
+/** Whether this admin may act on the email (people limited to some countries: only their contacts' emails). */
+async function allowedMessage(access: AdminAccess, supabase: SupabaseClient, folder: InboxFolder, uid: number): Promise<boolean> {
+  try {
+    return await mayOpenMessage(access, supabase, folder, uid);
+  } catch (error) {
+    console.error("Could not check the email", error);
+    return false;
+  }
+}
+
 function refresh(): void {
   revalidatePath("/admin/inbox", "layout");
 }
@@ -42,16 +58,19 @@ function refresh(): void {
  * set, so it lands in the same conversation in the other person's mail program. A reply to one of
  * our own sent emails goes to the people it was sent to. Buyers the reply goes to get a note.
  */
-export async function sendInboxReply(folderKey: unknown, uidValue: unknown, bodyValue: unknown): Promise<ActionResult> {
-  const { supabase, userId } = await requireAdmin();
+export async function sendInboxReply(folderKey: unknown, uidValue: unknown, bodyValue: unknown, attachmentsValue?: unknown): Promise<ActionResult> {
+  const { supabase, userId, access } = await requireAdmin("inbox", "edit");
   const folder = parseFolder(folderKey);
   const uid = message(uidValue);
   if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
   const body = typeof bodyValue === "string" ? bodyValue.trim() : "";
   if (!body) return failure({ body: "Write your reply first." });
   if (body.length > MAX_REPLY_LENGTH) return failure({ body: `Keep the reply under ${MAX_REPLY_LENGTH.toLocaleString("en-IN")} characters.` });
+  const parsed = parseAttachments(attachmentsValue);
+  if (!parsed.ok) return failure({ attachments: parsed.error });
   if (!inboxReady()) return failure({ [FORM_ERROR]: INBOX_NOT_CONFIGURED_MESSAGE });
   if (!(await hitRateLimit(`inbox-reply:${userId}`, LIMITS.inboxRepliesPerUser))) return failure({ [FORM_ERROR]: RATE_LIMITED_MESSAGE });
+  if (!(await allowedMessage(access, supabase, folder, uid))) return failure({ [FORM_ERROR]: GONE_MESSAGE });
 
   let original;
   try {
@@ -68,6 +87,8 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
   const fromLabel = original.from ? original.from.name || original.from.address : "They";
   const header = quoteHeader(fromLabel, original.date ? new Date(original.date) : null);
   const originalText = original.text || "";
+  const loaded = await loadAttachments(supabase, parsed.refs);
+  if (!loaded.ok) return failure({ attachments: loaded.error });
   try {
     await sendFromMailbox({
       to,
@@ -76,6 +97,7 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
       html: buildReplyHtml(body, header, originalText),
       inReplyTo: original.messageId ?? undefined,
       references: replyReferences(original.messageId, original.references),
+      attachments: loaded.files,
     });
   } catch (error) {
     console.error("Could not send the inbox reply", error);
@@ -89,7 +111,12 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
     if (buyers.length) {
       const noted = await supabase
         .from("wholesale_buyer_notes")
-        .insert(buyers.map((buyer) => ({ buyer_id: buyer.id, body: `Replied by email to ${to}: "${replySubject(original.subject)}".` })));
+        .insert(
+          buyers.map((buyer) => ({
+            buyer_id: buyer.id,
+            body: `Replied by email to ${to}: "${replySubject(original.subject)}".${attachmentsNote(loaded.files.map((file) => file.filename))}`,
+          })),
+        );
       if (noted.error) console.error("Could not add the reply note", noted.error);
       revalidatePath("/admin/buyers", "layout");
     }
@@ -97,15 +124,17 @@ export async function sendInboxReply(folderKey: unknown, uidValue: unknown, body
     console.error("Could not note the reply on the buyer", error);
   }
 
+  await removeUploads(supabase, parsed.refs);
   refresh();
   return { ok: true };
 }
 
 /** Marks an email read or unread in the mailbox. */
 export async function setInboxSeen(folderKey: unknown, uidValue: unknown, seen: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const { supabase, access } = await requireAdmin("inbox", "edit");
   const uid = message(uidValue);
   if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+  if (!(await allowedMessage(access, supabase, parseFolder(folderKey), uid))) return failure({ [FORM_ERROR]: GONE_MESSAGE });
   try {
     await setSeen(parseFolder(folderKey), uid, seen === true);
   } catch (error) {
@@ -118,9 +147,10 @@ export async function setInboxSeen(folderKey: unknown, uidValue: unknown, seen: 
 
 /** Moves an email to the mailbox's Trash (it can still be restored in webmail). */
 export async function trashInboxMessage(folderKey: unknown, uidValue: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const { supabase, access } = await requireAdmin("inbox", "edit");
   const uid = message(uidValue);
   if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
+  if (!(await allowedMessage(access, supabase, parseFolder(folderKey), uid))) return failure({ [FORM_ERROR]: GONE_MESSAGE });
   try {
     if (!(await moveToTrash(parseFolder(folderKey), uid))) return failure({ [FORM_ERROR]: "The mailbox has no Trash folder, so nothing was deleted." });
   } catch (error) {
@@ -132,12 +162,12 @@ export async function trashInboxMessage(folderKey: unknown, uidValue: unknown): 
 }
 
 /**
- * "This buyer replied": a note that moves the buyer to In discussion, which also takes them out
- * of the follow-up emails (those go only to buyers who are Contacted). Checks on the server that
+ * "This buyer replied": a note that moves the buyer to In discussion, a Replied entry in their Email
+ * log, and their newest campaign email marked replied, which takes them out of follow-up campaigns. Checks on the server that
  * the email really is from one of the buyer's addresses.
  */
 export async function markBuyerReplied(buyerId: unknown, folderKey: unknown, uidValue: unknown): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("inbox", "edit");
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
   const uid = message(uidValue);
   if (!uid) return failure({ [FORM_ERROR]: GONE_MESSAGE });
@@ -167,6 +197,29 @@ export async function markBuyerReplied(buyerId: unknown, folderKey: unknown, uid
     status: "in_discussion",
   });
   if (noted.error) return dbFailure(noted.error);
+
+  // The reply also goes in the Email log, and marks their newest campaign email as replied, so
+  // follow-up campaigns leave them out.
+  const logged = await supabase.from("wholesale_buyer_logs").insert({
+    buyer_id: buyerId,
+    kind: "email",
+    status: "replied",
+    body: `From ${sender}: "${original.subject}".`.slice(0, 5000),
+  });
+  if (logged.error) console.error("Could not add the reply to the email log", logged.error);
+  const latest = await supabase
+    .from("email_campaign_recipients")
+    .select("id")
+    .eq("buyer_id", buyerId)
+    .eq("status", "sent")
+    .is("replied_at", null)
+    .order("sent_at", { ascending: false })
+    .limit(1);
+  const latestId = (latest.data?.[0] as { id?: string } | undefined)?.id;
+  if (latestId) {
+    const marked = await supabase.from("email_campaign_recipients").update({ replied_at: new Date().toISOString() }).eq("id", latestId);
+    if (marked.error) console.error("Could not mark the campaign email as replied", marked.error);
+  }
 
   revalidatePath("/admin/buyers", "layout");
   refresh();

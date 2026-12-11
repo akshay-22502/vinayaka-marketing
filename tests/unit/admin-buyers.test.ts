@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   NOTE_EMPTY_MESSAGE,
+  buyerNoteEditSchema,
   buyerNoteSchema,
   buyerPlace,
   buyerSchema,
+  buyerTypeSchema,
+  companyWhatsapp,
   buyersHref,
   containsPattern,
   distinctCities,
@@ -30,7 +33,7 @@ vi.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidat
 const requireAdmin = vi.fn();
 vi.mock("@/lib/admin/require-admin", () => ({ requireAdmin: () => requireAdmin() }));
 
-const { addBuyerNote, deleteBuyer, deleteBuyerNote, saveBuyer } = await import("@/app/admin/(protected)/buyers/actions");
+const { addBuyerLog, addBuyerNote, deleteBuyer, deleteBuyerLog, deleteBuyerNote, saveBuyer, setCampaignReplied, updateBuyerLog, updateBuyerNote } = await import("@/app/admin/(protected)/buyers/actions");
 
 const BUYER_ID = "0b5f2c1e-8d7a-4c3b-9e21-5a6f7d8c9b10";
 const NOTE_ID = "1c6f3d2e-9e8b-4d4c-8f32-6b7a8e9d0c21";
@@ -83,6 +86,11 @@ describe("parseBuyerFilters and buyersHref", () => {
       q: "dutco",
       campaign: "",
       has: [],
+      emailLog: "",
+      callLog: "",
+      campaignLog: "",
+      scam: "",
+      type: "",
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -92,13 +100,38 @@ describe("parseBuyerFilters and buyersHref", () => {
       q: "",
       campaign: "",
       has: [],
+      emailLog: "",
+      callLog: "",
+      campaignLog: "",
+      scam: "",
+      type: "",
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);
+    expect(parseBuyerFilters({ scam: "hide" }).scam).toBe("hide");
+    expect(parseBuyerFilters({ scam: "only" }).scam).toBe("only");
+    expect(parseBuyerFilters({ scam: "yes" }).scam).toBe("");
+    expect(buyersHref({ scam: "only", page: 1 })).toBe("/admin/buyers?scam=only");
+    expect(parseBuyerFilters({ type: "none" }).type).toBe("none");
+    expect(parseBuyerFilters({ type: "11111111-1111-4111-8111-11111111111A" }).type).toBe("11111111-1111-4111-8111-11111111111a");
+    expect(parseBuyerFilters({ type: "trader" }).type).toBe("");
+    expect(buyersHref({ type: "none", page: 1 })).toBe("/admin/buyers?type=none");
     expect(parseBuyerFilters({ campaign: "none" }).campaign).toBe("none");
     expect(parseBuyerFilters({ campaign: "any" }).campaign).toBe("any");
     expect(parseBuyerFilters({ campaign: "11111111-1111-4111-8111-11111111111A" }).campaign).toBe("11111111-1111-4111-8111-11111111111a");
     expect(parseBuyerFilters({ campaign: "x'); drop" }).campaign).toBe("");
+    // The old Calls filter still works, as the Call log's "any" and "none".
+    expect(parseBuyerFilters({ called: "yes" }).callLog).toBe("any");
+    expect(parseBuyerFilters({ called: "no" }).callLog).toBe("none");
+    expect(parseBuyerFilters({ called: "maybe" }).callLog).toBe("");
+    expect(parseBuyerFilters({ call_log: "call_back" }).callLog).toBe("call_back");
+    expect(parseBuyerFilters({ call_log: "replied" }).callLog).toBe("");
+    expect(parseBuyerFilters({ email_log: "replied" }).emailLog).toBe("replied");
+    expect(parseBuyerFilters({ email_log: "opened" }).emailLog).toBe("");
+    expect(parseBuyerFilters({ campaign_log: "opened" }).campaignLog).toBe("opened");
+    expect(parseBuyerFilters({ campaign_log: "none" }).campaignLog).toBe("none");
+    expect(buyersHref({ country: "IN", callLog: "none" })).toBe("/admin/buyers?country=IN&call_log=none");
+    expect(buyersHref({ emailLog: "replied", campaignLog: "any" })).toBe("/admin/buyers?email_log=replied&campaign_log=any");
   });
 
   it("writes only the filters that are set", () => {
@@ -164,6 +197,15 @@ describe("buyer schemas", () => {
     });
   });
 
+  it("reads the WhatsApp number and the scam tick box, unticked by default", () => {
+    const plain = parseForm(buyerSchema, form({ company: "Dutco", country: "AE" }));
+    expect(plain).toMatchObject({ ok: true, data: { whatsapp: "", is_scam: false, scam_reason: "" } });
+    const scam = parseForm(buyerSchema, form({ company: "Prestige", country: "ZA", whatsapp: " +27 63 000 ", is_scam: "on", scam_reason: " Lookalike domain " }));
+    expect(scam).toMatchObject({ ok: true, data: { whatsapp: "+27 63 000", is_scam: true, scam_reason: "Lookalike domain" } });
+    expect(companyWhatsapp({ whatsapp: " ", mobile: "+971 50" })).toBe("+971 50");
+    expect(companyWhatsapp({ whatsapp: "+971 55", mobile: "+971 50" })).toBe("+971 55");
+  });
+
   it("an existing buyer's details never carry a status, and a blank priority is null", () => {
     const parsed = parseForm(buyerSchema, form({ company: "Dutco", country: "AE", status: "onboarded", priority: "" }));
     expect(parsed.ok).toBe(true);
@@ -177,16 +219,80 @@ describe("buyer schemas", () => {
     });
   });
 
+  it("reads the Type as a buyer type id, blank as none", () => {
+    expect(parseForm(buyerSchema, form({ company: "Dutco", country: "AE" }))).toMatchObject({ ok: true, data: { buyer_type_id: null } });
+    const id = "11111111-1111-4111-8111-11111111111A";
+    expect(parseForm(buyerSchema, form({ company: "Dutco", country: "AE", buyer_type_id: id, buyer_type: " Road contractor " }))).toMatchObject({
+      ok: true,
+      data: { buyer_type_id: id.toLowerCase(), buyer_type: "Road contractor" },
+    });
+    expect(parseForm(buyerSchema, form({ company: "Dutco", country: "AE", buyer_type_id: "trader" }))).toEqual({
+      ok: false,
+      errors: { buyer_type_id: "Choose a type from the list" },
+    });
+  });
+
+  it("a buyer type needs a name, and the order is a whole number", () => {
+    expect(parseForm(buyerTypeSchema, form({ name: " Distributor ", sort_order: "" }))).toEqual({ ok: true, data: { name: "Distributor", sort_order: 0 } });
+    expect(parseForm(buyerTypeSchema, form({ name: "", sort_order: "1.5" }))).toEqual({
+      ok: false,
+      errors: { name: "Enter a name", sort_order: "Enter a whole number, for example 10" },
+    });
+  });
+
   it("a note keeps the status only when it changed, and needs a note or a new status", () => {
     expect(parseInput(buyerNoteSchema, { status: "contacted", currentStatus: "contacted", body: " Called\r\nagain " })).toEqual({
       ok: true,
-      data: { body: "Called\nagain", status: null },
+      data: { body: "Called\nagain", status: null, method: null },
     });
     expect(parseInput(buyerNoteSchema, { status: "onboarded", currentStatus: "quoted", body: "" })).toEqual({
       ok: true,
-      data: { body: "", status: "onboarded" },
+      data: { body: "", status: "onboarded", method: null },
     });
+    // An old contact method is kept, but never moves the company status any more.
+    expect(parseInput(buyerNoteSchema, { status: "not_contacted", currentStatus: "not_contacted", method: "call", body: "" })).toEqual({
+      ok: true,
+      data: { body: "", status: null, method: "call" },
+    });
+    expect(parseInput(buyerNoteSchema, { status: "in_discussion", currentStatus: "in_discussion", method: "whatsapp", body: "Sent photos" })).toEqual({
+      ok: true,
+      data: { body: "Sent photos", status: null, method: "whatsapp" },
+    });
+    expect(parseInput(buyerNoteSchema, { status: "quoted", currentStatus: "not_contacted", method: "call", body: "" })).toEqual({
+      ok: true,
+      data: { body: "", status: "quoted", method: "call" },
+    });
+    expect(parseInput(buyerNoteSchema, { status: "quoted", currentStatus: "quoted", method: "fax", body: "" }).ok).toBe(false);
     expect(parseInput(buyerNoteSchema, { status: "quoted", currentStatus: "quoted", body: "  " })).toEqual({
+      ok: false,
+      errors: { body: NOTE_EMPTY_MESSAGE },
+    });
+  });
+});
+
+describe("buyerNoteEditSchema", () => {
+  it("keeps the status on the note as chosen, or none", () => {
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "contacted", method: "", body: " Fixed typo " })).toEqual({
+      ok: true,
+      data: { body: "Fixed typo", status: null, method: null },
+    });
+    expect(parseInput(buyerNoteEditSchema, { status: "contacted", currentStatus: "contacted", method: "call", body: "" })).toEqual({
+      ok: true,
+      data: { body: "", status: "contacted", method: "call" },
+    });
+  });
+
+  it("a contact method no longer moves a Not contacted buyer", () => {
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "not_contacted", method: "call", body: "Spoke to purchase" })).toEqual({
+      ok: true,
+      data: { body: "Spoke to purchase", status: null, method: "call" },
+    });
+  });
+
+  it("refuses an unknown status or method, and an empty note", () => {
+    expect(parseInput(buyerNoteEditSchema, { status: "won", currentStatus: "", method: "", body: "x" }).ok).toBe(false);
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "", method: "fax", body: "x" }).ok).toBe(false);
+    expect(parseInput(buyerNoteEditSchema, { status: "", currentStatus: "contacted", method: "", body: " " })).toEqual({
       ok: false,
       errors: { body: NOTE_EMPTY_MESSAGE },
     });
@@ -199,6 +305,11 @@ describe("buyer actions", () => {
     ["deleteBuyer", () => deleteBuyer(BUYER_ID)],
     ["addBuyerNote", () => addBuyerNote(BUYER_ID, { status: "contacted", currentStatus: "", body: "x" })],
     ["deleteBuyerNote", () => deleteBuyerNote(NOTE_ID)],
+    ["updateBuyerNote", () => updateBuyerNote(NOTE_ID, { status: "", currentStatus: "", method: "call", body: "" })],
+    ["addBuyerLog", () => addBuyerLog(BUYER_ID, { kind: "call", status: "answered", channel: "phone", body: "", date: "", followUpOn: "" })],
+    ["updateBuyerLog", () => updateBuyerLog(NOTE_ID, { kind: "call", status: "answered", channel: "phone", body: "", date: "", followUpOn: "" })],
+    ["deleteBuyerLog", () => deleteBuyerLog(NOTE_ID)],
+    ["setCampaignReplied", () => setCampaignReplied(NOTE_ID, true)],
   ] as const)("%s sends a visitor to the login page and touches nothing", async (_name, run) => {
     const { queries } = createFakeSupabase({});
     requireAdmin.mockImplementation(() => {
@@ -245,7 +356,7 @@ describe("buyer actions", () => {
     const { queries } = fakeSupabase();
     await expect(addBuyerNote(BUYER_ID, { status: "quoted", currentStatus: "contacted", body: "Sent prices" })).resolves.toEqual({ ok: true });
     expect(queries[0].table).toBe("wholesale_buyer_notes");
-    expect(queries[0].ops[0].args[0]).toEqual({ buyer_id: BUYER_ID, body: "Sent prices", status: "quoted" });
+    expect(queries[0].ops[0].args[0]).toEqual({ buyer_id: BUYER_ID, body: "Sent prices", status: "quoted", method: null });
   });
 
   it("a note for a deleted buyer says the buyer is gone", async () => {
@@ -259,5 +370,44 @@ describe("buyer actions", () => {
     await expect(deleteBuyerNote(NOTE_ID)).resolves.toEqual({ ok: true });
     expect(opNames(queries[0])).toEqual(["delete", "eq", "select"]);
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/buyers/${BUYER_ID}`);
+  });
+
+  it("editing a note's text only updates the note and leaves the buyer alone", async () => {
+    const { queries } = fakeSupabase((query) =>
+      query.ops[0].name === "select" ? { data: { buyer_id: BUYER_ID, status: null } } : { data: [{ id: NOTE_ID }] },
+    );
+    await expect(updateBuyerNote(NOTE_ID, { status: "", currentStatus: "contacted", method: "", body: "New text" })).resolves.toEqual({ ok: true });
+    expect(queries).toHaveLength(2);
+    expect(opNames(queries[1])).toEqual(["update", "eq", "select"]);
+    expect(queries[1].ops[0].args[0]).toEqual({ body: "New text", status: null, method: null });
+    expect(revalidatePath).toHaveBeenCalledWith(`/admin/buyers/${BUYER_ID}`);
+  });
+
+  it("giving an old note a status moves the buyer to the newest note's status", async () => {
+    let selects = 0;
+    const { queries } = fakeSupabase((query) => {
+      if (query.ops[0].name === "select") {
+        selects += 1;
+        return selects === 1 ? { data: { buyer_id: BUYER_ID, status: null } } : { data: [{ status: "contacted" }] };
+      }
+      return { data: [{ id: NOTE_ID }] };
+    });
+    await expect(updateBuyerNote(NOTE_ID, { status: "contacted", currentStatus: "not_contacted", method: "call", body: "Called" })).resolves.toEqual({ ok: true });
+    expect(queries[1].ops[0].args[0]).toEqual({ body: "Called", status: "contacted", method: "call" });
+    expect(queries[2].table).toBe("wholesale_buyer_notes");
+    expect(opNames(queries[2])).toEqual(["select", "eq", "not", "order", "limit"]);
+    expect(queries[3].table).toBe("wholesale_buyers");
+    expect(queries[3].ops).toEqual([
+      { name: "update", args: [{ status: "contacted" }] },
+      { name: "eq", args: ["id", BUYER_ID] },
+      { name: "neq", args: ["status", "contacted"] },
+    ]);
+  });
+
+  it("editing a note that is gone says so", async () => {
+    fakeSupabase(() => ({ data: null }));
+    const result = await updateBuyerNote(NOTE_ID, { status: "", currentStatus: "", method: "", body: "x" });
+    expect(result).toMatchObject({ ok: false, errors: { form: expect.stringMatching(/could not be found/) } });
+    expect(await updateBuyerNote("nope", { status: "", currentStatus: "", method: "", body: "x" })).toMatchObject({ ok: false });
   });
 });

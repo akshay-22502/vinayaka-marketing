@@ -7,6 +7,7 @@ import {
   campaignCountryLabel,
   campaignFormInput,
   campaignSchema,
+  emailRecipients,
   fillMergeTags,
   firstEmail,
   firstName,
@@ -17,6 +18,7 @@ import {
   templateSchema,
   unknownMergeTags,
   type AudienceBuyer,
+  type RecipientPerson,
 } from "@/lib/admin/campaigns";
 import { parseInput } from "@/lib/admin/schemas";
 
@@ -90,7 +92,10 @@ describe("Africa buyers and campaigns", () => {
   it("maps a campaign country to the buyer countries it reaches", () => {
     expect(campaignBuyerCountries(null)).toBeNull();
     expect(campaignBuyerCountries("AE")).toEqual(["AE"]);
-    expect(campaignBuyerCountries("AF")).toEqual(["KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG"]);
+    expect(campaignBuyerCountries("AF")).toEqual([
+      "KE", "NG", "TZ", "ET", "GH", "ZA", "EG", "UG",
+      "ZM", "ZW", "MZ", "NA", "BW", "AO", "CD", "RW", "MA", "DZ", "CI", "SN", "CM",
+    ]);
     expect(campaignCountryLabel(null)).toBe("All countries");
     expect(campaignCountryLabel("AF")).toBe("Africa (all countries)");
     expect(campaignCountryLabel("NG")).toBe("Nigeria");
@@ -150,7 +155,20 @@ describe("schemas", () => {
     form.append("buyer_statuses", "not_contacted");
     form.append("buyer_statuses", "contacted");
     const parsed = parseInput(campaignSchema, campaignFormInput(form));
-    expect(parsed).toEqual({ ok: true, data: { name: "UAE intro", audience: "buyers", supplier_country: null, country: null, buyer_statuses: ["not_contacted", "contacted"], notes: "" } });
+    expect(parsed).toEqual({ ok: true, data: { name: "UAE intro", audience: "buyers", supplier_country: null, country: null, buyer_statuses: ["not_contacted", "contacted"], follows_campaign_id: null, only_new: false, skip_replied: false, notes: "" } });
+  });
+
+  it("a campaign can follow another, go only to new buyers and skip replied ones", () => {
+    const form = new FormData();
+    form.set("name", "2. Grade guide");
+    form.append("buyer_statuses", "not_contacted");
+    form.set("follows_campaign_id", "11111111-1111-4111-8111-11111111111A");
+    form.set("only_new", "on");
+    form.set("skip_replied", "on");
+    const parsed = parseInput(campaignSchema, campaignFormInput(form));
+    expect(parsed.ok && parsed.data).toMatchObject({ follows_campaign_id: "11111111-1111-4111-8111-11111111111a", only_new: true, skip_replied: true });
+    form.set("follows_campaign_id", "not-an-id");
+    expect(parseInput(campaignSchema, campaignFormInput(form)).ok).toBe(false);
   });
 
   it("a campaign needs at least one known status", () => {
@@ -186,7 +204,7 @@ describe("supplier campaigns", () => {
     const parsed = parseInput(campaignSchema, campaignFormInput(form));
     expect(parsed).toEqual({
       ok: true,
-      data: { name: "China sourcing", audience: "suppliers", supplier_country: "China", country: null, buyer_statuses: ["not_contacted"], notes: "" },
+      data: { name: "China sourcing", audience: "suppliers", supplier_country: "China", country: null, buyer_statuses: ["not_contacted"], follows_campaign_id: null, only_new: false, skip_replied: true, notes: "" },
     });
   });
 
@@ -223,5 +241,30 @@ describe("supplier campaigns", () => {
     expect(values.first_name).toBe("Allen");
     expect(values.unsubscribe_url).toBe("https://site.example/unsubscribe?t=22222222-2222-4222-8222-222222222222");
     expect(mergeValuesFor({ ...supplier, country: "india" }, "https://site.example", "suppliers").country_line).toBe(SUPPLIER_COUNTRY_LINES.india);
+  });
+});
+
+describe("emailRecipients", () => {
+  const person = (over: Partial<RecipientPerson>): RecipientPerson => ({
+    id: "p1", title: "", name: "Someone", position: "", email: "", is_primary: false, ...over,
+  });
+
+  it("lists the company email first, then people with an email, main contact first", () => {
+    const list = emailRecipients({ email: "info@acme.com", contact_person: "Mr. Ravi Shah" }, [
+      person({ id: "b", name: "Zara Khan", email: "zara@acme.com" }),
+      person({ id: "c", name: "No Email" }),
+      person({ id: "a", title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: "mailto:ravi@acme.com", is_primary: true }),
+    ]);
+    expect(list).toEqual([
+      { key: "company", label: "Company email", email: "info@acme.com", contactPerson: "Mr. Ravi Shah" },
+      { key: "a", label: "Mr. Ravi Shah, Purchase Manager (main contact)", email: "ravi@acme.com", contactPerson: "Mr. Ravi Shah" },
+      { key: "b", label: "Zara Khan", email: "zara@acme.com", contactPerson: "Zara Khan" },
+    ]);
+  });
+
+  it("works when the company itself has no email", () => {
+    const list = emailRecipients({ email: "", contact_person: "" }, [person({ id: "x", name: "Amit", email: "amit@x.in" })]);
+    expect(list.map((entry) => entry.key)).toEqual(["x"]);
+    expect(firstName(list[0]!.contactPerson)).toBe("Amit");
   });
 });

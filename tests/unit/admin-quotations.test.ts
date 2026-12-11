@@ -11,6 +11,8 @@ import {
   lineAmount,
   parseQuotationFilters,
   parseQuotationForm,
+  containerText,
+  containerTotalSqm,
   quotationFileName,
   quotationSchema,
   quotationSums,
@@ -122,6 +124,15 @@ describe("quotation sums", () => {
   });
 });
 
+describe("container text", () => {
+  it("says how a line counted in containers is made up", () => {
+    expect(containerText({ container_type: "40ft HC", containers: 2, sqm_per_container: "4500" }, "INR")).toBe("2 × 40 ft HC containers, 4,500 m² each");
+    expect(containerText({ container_type: null, containers: 1, sqm_per_container: 12500.5 }, "USD")).toBe("1 container, 12,500.5 m² each");
+    expect(containerText({ container_type: null, containers: null, sqm_per_container: null }, "INR")).toBe("");
+    expect(containerTotalSqm(3, 4500.5)).toBe(13501.5);
+  });
+});
+
 describe("amount in words", () => {
   it("uses lakh and crore for rupees", () => {
     expect(amountInWords(2020750, "INR")).toBe("Rupees Twenty Lakh Twenty Thousand Seven Hundred Fifty Only");
@@ -144,7 +155,7 @@ describe("quotation form", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.quote).toMatchObject({ company: "Sample Infra Pvt Ltd", address: "Plot 12\nAhmedabad", tax_percent: 18, buyer_id: BUYER_ID, valid_until: "2026-12-14" });
-    expect(parsed.items).toEqual([{ product_id: PRODUCT_ID, spec_model_id: MODEL_ID, specification: "Rolls 7 m x 100 m", quantity_sqm: 25000, price_per_sqm: 68.5 }]);
+    expect(parsed.items).toEqual([{ product_id: PRODUCT_ID, spec_model_id: MODEL_ID, specification: "Rolls 7 m x 100 m", container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 25000, price_per_sqm: 68.5 }]);
   });
 
   it("reads several product lines in order", () => {
@@ -159,9 +170,53 @@ describe("quotation form", () => {
       }),
     );
     expect(parsed.ok && parsed.items).toEqual([
-      { product_id: PRODUCT_ID, spec_model_id: MODEL_ID, specification: "", quantity_sqm: 1000, price_per_sqm: 10 },
-      { product_id: PRODUCT_2_ID, spec_model_id: null, specification: "White", quantity_sqm: 2500.5, price_per_sqm: 1.2345 },
+      { product_id: PRODUCT_ID, spec_model_id: MODEL_ID, specification: "", container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 1000, price_per_sqm: 10 },
+      { product_id: PRODUCT_2_ID, spec_model_id: null, specification: "White", container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 2500.5, price_per_sqm: 1.2345 },
     ]);
+  });
+
+  it("works out a line's m² from its containers", () => {
+    const parsed = parseQuotationForm(
+      form({
+        ...fields,
+        item_product_id: [PRODUCT_ID, PRODUCT_2_ID],
+        item_spec_model_id: ["", ""],
+        item_specification: ["", ""],
+        item_container_type: ["40ft HC", ""],
+        item_containers: ["3", ""],
+        item_sqm_per_container: ["4,500.5", ""],
+        // A posted total is ignored when the containers are filled in.
+        item_quantity_sqm: ["1", "2000"],
+        item_price_per_sqm: ["10", "5"],
+      }),
+    );
+    expect(parsed.ok && parsed.items.map(({ container_type, containers, sqm_per_container, quantity_sqm }) => ({ container_type, containers, sqm_per_container, quantity_sqm }))).toEqual([
+      { container_type: "40ft HC", containers: 3, sqm_per_container: 4500.5, quantity_sqm: 13501.5 },
+      { container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 2000 },
+    ]);
+  });
+
+  it("asks for both containers and m² per container", () => {
+    const parsed = parseQuotationForm(
+      form({
+        ...fields,
+        item_product_id: [PRODUCT_ID, PRODUCT_ID, PRODUCT_ID],
+        item_spec_model_id: ["", "", ""],
+        item_specification: ["", "", ""],
+        item_container_type: ["", "", "45ft"],
+        item_containers: ["2", "", "1.5"],
+        item_sqm_per_container: ["", "900", "0"],
+        item_quantity_sqm: ["", "", ""],
+        item_price_per_sqm: ["1", "1", "1"],
+      }),
+    );
+    expect(!parsed.ok && parsed.errors).toEqual({
+      "items.0.sqm_per_container": "Enter the m² in each container",
+      "items.1.containers": "Enter how many containers",
+      "items.2.container_type": "Choose the container size",
+      "items.2.containers": "Enter a whole number, for example 2",
+      "items.2.sqm_per_container": "Enter a number above 0",
+    });
   });
 
   it("leaves optional parts empty as null", () => {
@@ -292,8 +347,8 @@ describe("quotation actions", () => {
     expect(insert?.args[0]).not.toHaveProperty("product_id");
     const lines = fake.queries.find((query) => query.table === "sales_quotation_items")?.ops.find((op) => op.name === "insert");
     expect(lines?.args[0]).toEqual([
-      { quotation_id: QUOTE_ID, sort_order: 0, product_id: PRODUCT_ID, product_name: "HDPE Geomembrane", spec_model_id: MODEL_ID, grade: "1.5 mm", specification: "Rolls 7 m x 100 m", quantity_sqm: 25000, price_per_sqm: 68.5 },
-      { quotation_id: QUOTE_ID, sort_order: 1, product_id: PRODUCT_2_ID, product_name: "Non-woven Geotextile", spec_model_id: null, grade: "", specification: "", quantity_sqm: 4000, price_per_sqm: 22 },
+      { quotation_id: QUOTE_ID, sort_order: 0, product_id: PRODUCT_ID, product_name: "HDPE Geomembrane", spec_model_id: MODEL_ID, grade: "1.5 mm", specification: "Rolls 7 m x 100 m", container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 25000, price_per_sqm: 68.5 },
+      { quotation_id: QUOTE_ID, sort_order: 1, product_id: PRODUCT_2_ID, product_name: "Non-woven Geotextile", spec_model_id: null, grade: "", specification: "", container_type: null, containers: null, sqm_per_container: null, quantity_sqm: 4000, price_per_sqm: 22 },
     ]);
   });
 
@@ -396,6 +451,9 @@ describe("quotation PDF", () => {
     spec_model_id: modelId,
     grade,
     specification: "",
+    container_type: null,
+    containers: null,
+    sqm_per_container: null,
     quantity_sqm: "25000",
     price_per_sqm: "68.5",
   });
@@ -414,7 +472,7 @@ describe("quotation PDF", () => {
     quote,
     items: [line("l1", PRODUCT_ID, "HDPE Geomembrane", "1.5 mm", MODEL_ID), line("l2", PRODUCT_2_ID, "Non-woven Geotextile", "", null)],
     products: [geomembrane, { ...geomembrane, id: PRODUCT_2_ID, name: "Non-woven Geotextile", grades: [], specs: [], features: [] }],
-    company: { name: "TerraTechBharat", address: "Ahmedabad", indiaPhone: "+91 1", uaePhone: "+971 2", email: "info@example.com", website: "www.example.com" },
+    company: { name: "TERRA TECH BHARAT INFRA PVT LTD", address: "Ahmedabad", indiaPhone: "+91 1", uaePhone: "+971 2", email: "info@example.com", website: "www.example.com" },
   };
 
   it("renders an A4 portrait PDF", async () => {
@@ -423,5 +481,12 @@ describe("quotation PDF", () => {
     expect(head).toBe("%PDF-");
     // A4 portrait: 595.28 x 841.89 points.
     expect(pdf.toString("latin1")).toMatch(/\/MediaBox \[0 0 595\.2\d* 841\.8\d*\]/);
+  }, 30_000);
+
+  it("renders a line counted in containers", async () => {
+    const inContainers = { ...line("l1", PRODUCT_ID, "HDPE Geomembrane", "1.5 mm", MODEL_ID), container_type: "40ft HC" as const, containers: 2, sqm_per_container: "4500", quantity_sqm: "9000" };
+    const pdf = await renderToBuffer(createElement(QuotationDocument, { data: { ...data, items: [inContainers, data.items[1]] } }) as Parameters<typeof renderToBuffer>[0]);
+    if (process.env.QUOTE_PDF_OUT) (await import("node:fs")).writeFileSync(process.env.QUOTE_PDF_OUT, pdf);
+    expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   }, 30_000);
 });

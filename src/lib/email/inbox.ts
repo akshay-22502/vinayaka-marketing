@@ -178,6 +178,12 @@ export function buildReplyHtml(body: string, header: string, originalText: strin
   ].join("");
 }
 
+/** HTML of an email written in a plain text box: line breaks kept, nothing quoted. */
+export function messageHtml(body: string): string {
+  const paragraphs = escapeHtml(body.trimEnd()).replace(/\r\n/g, "\n").replace(/\n/g, "<br>");
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#0f172a">${paragraphs}</div>`;
+}
+
 /**
  * The HTML of a received email, ready for a sandboxed frame: links open in a new tab (the frame
  * itself cannot navigate) and the page has a readable default font. Scripts never run, because the

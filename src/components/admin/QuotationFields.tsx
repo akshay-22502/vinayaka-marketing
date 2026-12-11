@@ -2,6 +2,8 @@
 
 import { useId, useMemo, useState } from "react";
 import {
+  CONTAINER_TYPES,
+  CONTAINER_TYPE_LABELS,
   DEFAULT_TERMS,
   DELIVERY_TERM_SUGGESTIONS,
   INCOTERM_LABELS,
@@ -11,6 +13,7 @@ import {
   QUOTATION_STATUSES,
   QUOTATION_STATUS_LABELS,
   amountInWords,
+  containerTotalSqm,
   moneyText,
   MAX_QUOTATION_ITEMS,
   itemErrorKey,
@@ -28,7 +31,7 @@ import { useFormErrors } from "./EntityForm";
 import { Field, controlClass } from "./Field";
 
 // The quote maker's form: company (picked from the buyers or typed), one or more product lines
-// (product, grade, size, m², price per m²), payment terms and the rest. Picking a buyer fills in
+// (product, grade, size, containers, m², price per m²), payment terms and the rest. Picking a buyer fills in
 // their contact details; each line's amount and the total are worked out as you type, so they can
 // be checked on the phone before the PDF is made. Each line posts the same item_* fields, in order.
 
@@ -103,6 +106,7 @@ function Input({
   placeholder,
   autoComplete = "off",
   errorKey,
+  readOnly,
 }: {
   label: string;
   name: string;
@@ -118,6 +122,8 @@ function Input({
   maxLength?: number;
   placeholder?: string;
   autoComplete?: string;
+  /** Shown but worked out by the form (a line's total m² from its containers). */
+  readOnly?: boolean;
 }) {
   const errors = useFormErrors();
   const error = errors[errorKey ?? name];
@@ -136,10 +142,11 @@ function Input({
         maxLength={maxLength}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        readOnly={readOnly}
         aria-required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined}
-        className={controlClass}
+        className={readOnly ? `${controlClass} bg-slate-100 font-semibold` : controlClass}
       />
       {error ? (
         <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-medium text-red-700">
@@ -207,15 +214,43 @@ function portOptions(list: PortRow[], savedId: string | null, savedName: string)
   return options;
 }
 
-type Line = { key: number; productId: string; gradeId: string; specification: string; quantity: string; price: string };
+type Line = {
+  key: number;
+  productId: string;
+  gradeId: string;
+  specification: string;
+  containerType: string;
+  containers: string;
+  perContainer: string;
+  quantity: string;
+  price: string;
+};
 
 let nextLineKey = 1;
-const newLine = (from?: Partial<Line>): Line => ({ key: nextLineKey++, productId: "", gradeId: "", specification: "", quantity: "", price: "", ...from });
+const newLine = (from?: Partial<Line>): Line => ({
+  key: nextLineKey++,
+  productId: "",
+  gradeId: "",
+  specification: "",
+  containerType: "",
+  containers: "",
+  perContainer: "",
+  quantity: "",
+  price: "",
+  ...from,
+});
 
 const numberOf = (value: string) => Number(value.replace(/[\s,]/g, ""));
 const isNumber = (value: string) => value.trim() !== "" && Number.isFinite(numberOf(value));
 
-/** One product line: product, grade, size, m², price per m² and the line's amount. */
+/** A line's total m² as the form shows it: containers × m² per container when both are filled in, else what was typed. */
+function lineQuantity(line: Line): string {
+  if (isNumber(line.containers) && isNumber(line.perContainer)) return String(containerTotalSqm(numberOf(line.containers), numberOf(line.perContainer)));
+  return line.quantity;
+}
+const byContainer = (line: Line) => line.containers.trim() !== "" || line.perContainer.trim() !== "";
+
+/** One product line: product, grade, size, containers, m², price per m² and the line's amount. */
 function LineFields({
   line,
   index,
@@ -238,7 +273,9 @@ function LineFields({
   const product = products.find((entry) => entry.id === line.productId) ?? null;
   const grades = product?.grades ?? [];
   const specError = errors[itemErrorKey(index, "specification")];
-  const amount = isNumber(line.quantity) && isNumber(line.price) ? lineAmount({ quantity_sqm: numberOf(line.quantity), price_per_sqm: numberOf(line.price) }) : null;
+  const quantity = lineQuantity(line);
+  const inContainers = byContainer(line);
+  const amount = isNumber(quantity) && isNumber(line.price) ? lineAmount({ quantity_sqm: numberOf(quantity), price_per_sqm: numberOf(line.price) }) : null;
   // A grade that has since been deleted from the product: keep it so the line still saves as it was.
   const gradeOptions = [{ value: "", label: "No grade (no specification table)" }, ...grades.map((grade) => ({ value: grade.id, label: grade.code }))];
   if (line.gradeId && !grades.some((grade) => grade.id === line.gradeId)) gradeOptions.push({ value: line.gradeId, label: "Saved grade" });
@@ -299,17 +336,51 @@ function LineFields({
           </p>
         ) : null}
       </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Select
+          label="Container size"
+          name={itemFieldName("container_type")}
+          errorKey={itemErrorKey(index, "container_type")}
+          value={line.containerType}
+          onChange={(value) => onChange({ containerType: value })}
+          options={[{ value: "", label: "Not stated" }, ...CONTAINER_TYPES.map((type) => ({ value: type, label: CONTAINER_TYPE_LABELS[type] }))]}
+        />
+        <Input
+          label="Containers"
+          name={itemFieldName("containers")}
+          errorKey={itemErrorKey(index, "containers")}
+          value={line.containers}
+          onChange={(value) => onChange({ containers: value })}
+          inputMode="decimal"
+          maxLength={6}
+          placeholder="for example 2"
+        />
+        <Input
+          label="m² per container"
+          name={itemFieldName("sqm_per_container")}
+          errorKey={itemErrorKey(index, "sqm_per_container")}
+          value={line.perContainer}
+          onChange={(value) => onChange({ perContainer: value })}
+          inputMode="decimal"
+          maxLength={20}
+          placeholder="for example 9000"
+        />
+      </div>
+      <p className="-mt-2 text-sm text-slate-600">
+        {inContainers ? "Total m² below is worked out: containers × m² per container." : "Optional. Fill in containers and m² per container to work out the total m², or type the m² below."}
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
-          label="How many m²"
+          label={inContainers ? "Total m²" : "How many m²"}
           name={itemFieldName("quantity_sqm")}
           errorKey={itemErrorKey(index, "quantity_sqm")}
-          value={line.quantity}
+          value={inContainers ? quantity : line.quantity}
           onChange={(value) => onChange({ quantity: value })}
+          readOnly={inContainers}
           required
           inputMode="decimal"
           maxLength={20}
-          placeholder="for example 25000"
+          placeholder={inContainers ? "containers × m² per container" : "for example 25000"}
         />
         <Input
           label={`Price per m² (${currency})`}
@@ -353,6 +424,9 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
             productId: item.product_id ?? "",
             gradeId: item.spec_model_id ?? "",
             specification: item.specification,
+            containerType: item.container_type ?? "",
+            containers: text(item.containers),
+            perContainer: text(item.sqm_per_container),
             quantity: text(item.quantity_sqm),
             price: text(item.price_per_sqm),
           }),
@@ -396,10 +470,10 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
 
   const errors = useFormErrors();
   const taxNumber = tax.trim() === "" ? null : numberOf(tax);
-  const canTotal = lines.every((line) => isNumber(line.quantity) && isNumber(line.price)) && (taxNumber === null || Number.isFinite(taxNumber));
+  const canTotal = lines.every((line) => isNumber(lineQuantity(line)) && isNumber(line.price)) && (taxNumber === null || Number.isFinite(taxNumber));
   const sums = canTotal
     ? quotationSums(
-        lines.map((line) => ({ quantity_sqm: numberOf(line.quantity), price_per_sqm: numberOf(line.price) })),
+        lines.map((line) => ({ quantity_sqm: numberOf(lineQuantity(line)), price_per_sqm: numberOf(line.price) })),
         taxNumber,
       )
     : null;

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "../../scripts/lib/e2e-users";
 import { BASE_URL, signInWithCookie } from "../support/admin-session";
+import { openFilter } from "../support/filters";
 import { expectNoHorizontalScroll, rowLink, saveForm, service, withTimeout } from "../support/admin-e2e";
 
 // Suppliers and purchases (/admin/suppliers, /admin/purchases), as the signed-in admin
@@ -34,7 +35,7 @@ async function createSupplier(page: Page, name: string) {
   await page.goto("/admin/suppliers/new");
   await page.getByLabel("Company").fill(name);
   await page.getByLabel("City", { exact: true }).fill("Tai'an");
-  await page.getByLabel("Mobile / WhatsApp / WeChat").fill("+86 138 0000 0000");
+  await page.getByLabel("Mobile / WeChat").fill("+86 138 0000 0000");
   await saveForm(page);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
@@ -188,16 +189,28 @@ test("the Contact filter on suppliers keeps the search and lists only suppliers 
   await page.goto(`/admin/suppliers?q=${encodeURIComponent("E2E contact")}`);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
 
-  const contact = page.getByRole("group", { name: "Filter by contact" });
-  await contact.getByRole("link", { name: "Has email", exact: true }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email", exact: true }).click();
   await expect(page).toHaveURL(/has=email/);
   await expect(page).toHaveURL(/q=E2E/);
   await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
   await expect(page.getByRole("link", { name: without })).toHaveCount(0);
 
-  await contact.getByRole("link", { name: "No email", exact: true }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email", exact: true }).click();
   await expect(page).toHaveURL(/has=no-email/);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
+});
+
+test("the filtered suppliers list downloads as Excel and PDF", async ({ page }) => {
+  const name = supplierName("export");
+  await createSupplier(page, name);
+  await page.goto(`/admin/suppliers?q=${encodeURIComponent(name)}`);
+  await expect(page.getByText("Download 1 supplier:")).toBeVisible();
+  const [excel] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Excel", exact: true }).click()]);
+  expect(excel.suggestedFilename()).toMatch(/^terratech-suppliers-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF", exact: true }).click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^terratech-suppliers-\d{4}-\d{2}-\d{2}\.pdf$/);
+  const body = await page.request.get(`/admin/suppliers/export?q=${encodeURIComponent(name)}&format=pdf`);
+  expect((await body.body()).subarray(0, 5).toString()).toBe("%PDF-");
 });
