@@ -67,6 +67,11 @@ export default async function PortalQuotePage({ params }: Props) {
         <a href={`/portal/quotes/${quote.id}/pdf`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
           Open PDF
         </a>
+        {portalCan(current.role, "request_quotes") ? (
+          <Link href={`/portal/quotes/request?from=${quote.id}`} className="btn btn-secondary">
+            Request again
+          </Link>
+        ) : null}
       </div>
 
       {quote.buyer_response ? (
