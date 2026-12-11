@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "../../scripts/lib/e2e-users";
 import { BASE_URL, signInWithCookie } from "../support/admin-session";
+import { openFilter } from "../support/filters";
 import { expectNoHorizontalScroll, rowLink, rowOf, saveForm, service, withTimeout } from "../support/admin-e2e";
 
 // The wholesale buyers list (/admin/buyers), as the signed-in admin (admin@e2e.test): create a buyer,
@@ -30,7 +31,7 @@ async function createBuyer(page: Page, name: string, country: "India" | "United 
   await page.getByLabel("Company").fill(name);
   await page.getByLabel("Country").selectOption({ label: country });
   await page.getByLabel("Priority").selectOption({ label: "High" });
-  await page.getByLabel("Mobile / WhatsApp").fill("+971 50 123 4567");
+  await page.getByLabel("Mobile", { exact: true }).fill("+971 50 123 4567");
   await page.getByLabel("Email").fill("buyer@example.com");
   await saveForm(page);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
@@ -48,28 +49,28 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   const name = company("lifecycle");
   await createBuyer(page, name, "United Arab Emirates (UAE)");
 
-  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ })).toBeVisible();
+  await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/971501234567");
   await expect(page.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:buyer@example.com");
 
   // An empty update is refused.
-  await page.getByRole("button", { name: "Add update" }).click();
+  const log = page.getByRole("region", { name: "Company log" });
+  await log.getByRole("button", { name: "Add to company log" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Write a note or choose a new status" })).toBeVisible();
 
   // A note that moves the buyer on.
-  const update = page.getByRole("region", { name: "Add an update" });
-  await update.getByLabel("Status").selectOption({ label: "In discussion" });
-  await update.getByLabel("Note").fill("Spoke to the purchase manager.\nSending samples.");
-  await update.getByRole("button", { name: "Add update" }).click();
-  const notes = page.getByRole("region", { name: "Notes" });
+  await log.getByLabel("Company status").selectOption({ label: "In discussion" });
+  await log.getByLabel("Note").fill("Spoke to the purchase manager.\nSending samples.");
+  await log.getByRole("button", { name: "Add to company log" }).click();
+  const notes = log.getByRole("list");
   await expect(notes.getByText("Spoke to the purchase manager.")).toBeVisible();
   await expect(notes.getByText("Status set to")).toBeVisible();
-  await expect(update.getByLabel("Note")).toHaveValue("");
-  await expect(update.getByLabel("Status")).toHaveValue("in_discussion");
+  await expect(log.getByLabel("Note")).toHaveValue("");
+  await expect(log.getByLabel("Company status")).toHaveValue("in_discussion");
 
   // A plain note.
-  await update.getByLabel("Note").fill("Samples dispatched");
-  await update.getByRole("button", { name: "Add update" }).click();
+  await log.getByLabel("Note").fill("Samples dispatched");
+  await log.getByRole("button", { name: "Add to company log" }).click();
   await expect(notes.getByText("Samples dispatched")).toBeVisible();
   await expect(notes.getByRole("listitem")).toHaveCount(2);
 
@@ -84,11 +85,22 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   // Edit the details.
   await rowLink(page, name).click();
   const details = page.getByRole("region", { name: "Details" });
-  await details.getByLabel("Type").fill("EPC contractor");
+  await details.getByLabel("Type", { exact: true }).selectOption({ label: "Contractor" });
+  await details.getByLabel("Description").fill("EPC contractor");
   await saveForm(page);
   await expect(details.locator('[role="status"]')).toHaveText("Saved.");
   await page.reload();
-  await expect(details.getByLabel("Type")).toHaveValue("EPC contractor");
+  await expect(details.getByLabel("Description")).toHaveValue("EPC contractor");
+  await expect(details.getByLabel("Type", { exact: true }).locator("option:checked")).toHaveText("Contractor");
+  const buyerUrl = page.url();
+
+  // The list filters by type.
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(`lifecycle ${RUN}`)}`);
+  await (await openFilter(page, "Type")).getByRole("link", { name: "Contractor", exact: true }).click();
+  await expect(rowOf(page, name)).toContainText("Contractor");
+  await (await openFilter(page, "Type")).getByRole("link", { name: "Trader", exact: true }).click();
+  await expect(rowLink(page, name)).toHaveCount(0);
+  await page.goto(buyerUrl);
 
   // Delete the first note, then the buyer.
   await notes.getByRole("button", { name: "Delete note" }).first().click();
@@ -99,6 +111,79 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/admin/buyers`);
   await expect(rowLink(page, name)).toHaveCount(0);
+});
+
+test("a note can be edited, and calls go in the Call log without changing the company status", async ({ page }) => {
+  const name = company("edit-note");
+  await createBuyer(page, name, "United Arab Emirates (UAE)");
+  const buyerUrl = page.url();
+
+  const log = page.getByRole("region", { name: "Company log" });
+  await log.getByLabel("Note").fill("Got the number from a dealer");
+  await log.getByRole("button", { name: "Add to company log" }).click();
+  const notes = log.getByRole("list");
+  await expect(notes.getByText("Got the number from a dealer")).toBeVisible();
+
+  // Edit, then Cancel changes nothing.
+  await notes.getByRole("button", { name: "Edit note" }).click();
+  await notes.getByLabel("Note").fill("Should not be saved");
+  await notes.getByRole("button", { name: "Cancel" }).click();
+  await expect(notes.getByText("Got the number from a dealer")).toBeVisible();
+
+  // Fix the text.
+  await notes.getByRole("button", { name: "Edit note" }).click();
+  await expect(notes.getByLabel("Note")).toHaveValue("Got the number from a dealer");
+  await notes.getByLabel("Note").fill("Number from the Sharjah dealer");
+  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect(notes.getByText("Number from the Sharjah dealer")).toBeVisible();
+  await expect(notes.getByRole("button", { name: "Save note" })).toHaveCount(0);
+
+  // Log a call: it goes in the Call log, with its own status, and a call-back date.
+  await page.getByRole("link", { name: "Log a call" }).click();
+  const calls = page.getByRole("region", { name: "Call log" });
+  await calls.getByRole("button", { name: "Add to call log" }).click();
+  await expect(calls.getByRole("alert").filter({ hasText: "Choose what happened" })).toBeVisible();
+  await calls.getByText("WhatsApp", { exact: true }).click();
+  await calls.getByText("Call back", { exact: true }).click();
+  await calls.getByLabel("Note").fill("Busy on site, call after 4 pm");
+  await calls.getByLabel("Call back on (optional)").fill("2030-01-15");
+  await calls.getByRole("button", { name: "Add to call log" }).click();
+  const entries = calls.getByRole("list");
+  await expect(entries.getByText("Busy on site, call after 4 pm")).toBeVisible();
+  const cards = page.getByRole("navigation", { name: "Buyer logs" });
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("Call back");
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("15 January 2030");
+  await expect(cards.getByRole("link", { name: /Company/ })).toContainText("Not contacted");
+
+  // A second call takes over the call status; deleting it brings the first back.
+  await calls.getByText("No answer", { exact: true }).click();
+  await calls.getByRole("button", { name: "Add to call log" }).click();
+  await expect(entries.getByRole("listitem")).toHaveCount(2);
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("No answer");
+
+  // The list shows the call status and filters by it.
+  await page.goto(`/admin/buyers?call_log=no_answer&q=${encodeURIComponent(`edit-note ${RUN}`)}`);
+  await expect(rowOf(page, name)).toContainText("Call: No answer");
+  await expect(rowOf(page, name)).toContainText("Not contacted");
+  await page.goto(`/admin/buyers?call_log=answered&q=${encodeURIComponent(`edit-note ${RUN}`)}`);
+  await expect(rowLink(page, name)).toHaveCount(0);
+
+  await page.goto(`${buyerUrl}?tab=calls`);
+  await entries.getByRole("button", { name: "Delete entry" }).first().click();
+  await entries.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(entries.getByRole("listitem")).toHaveCount(1);
+  await expect(cards.getByRole("link", { name: /Calls/ })).toContainText("Call back");
+
+  // An email by hand goes in the Email log.
+  await cards.getByRole("link", { name: /Emails/ }).click();
+  const emails = page.getByRole("region", { name: "Email log" });
+  await emails.getByText("Replied", { exact: true }).click();
+  await emails.getByRole("button", { name: "Add to email log" }).click();
+  await expect(cards.getByRole("link", { name: /Emails/ })).toContainText("Replied");
+
+  await page.getByRole("button", { name: "Delete buyer" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/admin/buyers`);
 });
 
 test("a buyer needs a company and a country", async ({ page }) => {
@@ -149,7 +234,7 @@ test("the list searches as you type and filters by a city of the chosen country"
   await expect(rowOf(page, jaipur)).toContainText(`Jaipur ${RUN}, Rajasthan, India`);
 
   // Picking another country clears the city.
-  await page.getByRole("main").getByRole("link", { name: "UAE", exact: true }).click();
+  await (await openFilter(page, "Country")).getByRole("link", { name: "UAE", exact: true }).click();
   await expect(page).toHaveURL(/country=AE$/);
   await expect(page.getByLabel("City")).toHaveValue("");
   await expect(rowOf(page, dubai)).toContainText(`Deira, Dubai ${RUN}, Dubai`);
@@ -183,23 +268,33 @@ test("the list shows which campaigns a buyer was sent and filters by them", asyn
     expect(recipient.error).toBeNull();
 
     await page.goto("/admin/buyers?country=NG");
-    await expect(rowOf(page, got)).toContainText(`Emailed: ${campaignName}`);
-    await expect(rowOf(page, never)).not.toContainText("Emailed:");
+    await expect(rowOf(page, got)).toContainText("Campaign: Sent");
+    await expect(rowOf(page, never)).not.toContainText("Campaign:");
 
-    await page.getByRole("link", { name: `Got ${campaignName}` }).click();
+    await (await openFilter(page, "Campaign")).getByRole("link", { name: `Got ${campaignName}` }).click();
     await expect(page).toHaveURL(new RegExp(`campaign=${campaign.data!.id}`));
     await expect(rowLink(page, got)).toBeVisible();
     await expect(rowLink(page, never)).toHaveCount(0);
 
-    await page.getByRole("link", { name: "No campaign yet" }).click();
+    await (await openFilter(page, "Campaign")).getByRole("link", { name: "No campaign yet" }).click();
     await expect(rowLink(page, never)).toBeVisible();
     await expect(rowLink(page, got)).toHaveCount(0);
     await expectNoHorizontalScroll(page);
 
     await rowLink(page, never).click();
-    await expect(page.getByRole("region", { name: "Campaign emails" })).toContainText("No campaign emails sent yet.");
-    await page.goto(`/admin/buyers/${gotId}`);
-    await expect(page.getByRole("region", { name: "Campaign emails" }).getByRole("link", { name: campaignName })).toBeVisible();
+    await page.getByRole("navigation", { name: "Buyer logs" }).getByRole("link", { name: /Campaigns/ }).click();
+    await expect(page.getByRole("region", { name: "Campaign log" })).toContainText("No campaign emails sent yet.");
+    await page.goto(`/admin/buyers/${gotId}?tab=campaigns`);
+    const campaignLog = page.getByRole("region", { name: "Campaign log" });
+    await expect(campaignLog.getByRole("link", { name: campaignName })).toBeVisible();
+
+    // "They replied" marks it in the Campaign log; the list filters by it.
+    await campaignLog.getByRole("button", { name: "They replied" }).click();
+    await expect(campaignLog.getByRole("button", { name: "Undo replied" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Buyer logs" }).getByRole("link", { name: /Campaigns/ })).toContainText("Replied");
+    await page.goto("/admin/buyers?country=NG&campaign_log=replied");
+    await expect(rowLink(page, got)).toBeVisible();
+    await expect(rowLink(page, never)).toHaveCount(0);
   } finally {
     await db.from("email_campaigns").delete().eq("id", campaign.data!.id);
   }
@@ -209,11 +304,13 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   const withEmail = company("contact-email");
   const withMobile = company("contact-mobile");
   const without = company("contact-none");
+  const withBoth = company("contact-both");
   // One insert per row: a bulk insert sends NULL for keys a row leaves out.
   const rows: Record<string, string>[] = [
     { company: withEmail, country: "IN", email: "a@example.com" },
     { company: withMobile, country: "IN", mobile: "+91 98765 43210", website: "example.com" },
     { company: without, country: "IN", website: "example.org" },
+    { company: withBoth, country: "IN", email: "b@example.com", phone: "+91 79 0000 0000" },
   ];
   for (const row of rows) {
     const inserted = await service().from("wholesale_buyers").insert(row);
@@ -223,25 +320,128 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E contact")}`);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
 
-  const contact = page.getByRole("group", { name: "Filter by contact" });
-  await contact.getByRole("link", { name: "Has email or phone" }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email or phone" }).click();
   await expect(page).toHaveURL(/has=contact$/);
   await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
   await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
   await expect(page.getByRole("link", { name: without })).toHaveCount(0);
 
-  // A second pill narrows further: email or phone, and a phone.
-  await contact.getByRole("link", { name: "Has phone" }).click();
-  await expect(page).toHaveURL(/has=contact%2Cphone$/);
-  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
-  await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
-
   // Tapping a picked pill switches it off; "No email or phone" finds the buyers to research.
-  await contact.getByRole("link", { name: "Has phone" }).click();
-  await expect(page).toHaveURL(/has=contact$/);
-  await contact.getByRole("link", { name: "No email or phone" }).click();
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email or phone" }).click();
+  await expect(page).not.toHaveURL(/has=/);
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
   await expect(page).toHaveURL(/has=no-contact$/);
   await expect(page.getByRole("link", { name: without })).toBeVisible();
   await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
+  await expect(page).not.toHaveURL(/has=/);
+
+  // Several picks match any of them: No email + No phone lists buyers missing either one.
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No email", exact: true }).click();
+  await expect(page).toHaveURL(/has=no-email$/);
+  await (await openFilter(page, "Contact")).getByRole("link", { name: "No phone", exact: true }).click();
+  await expect(page).toHaveURL(/has=no-email%2Cno-phone$/);
+  await expect(page.getByRole("link", { name: without })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
+  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
+  // A buyer with both an email and a phone is not missing either.
+  await expect(page.getByRole("link", { name: withBoth })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
+});
+
+test("a buyer marked as a scam shows a red Scam mark, its own WhatsApp number, and can be hidden from the list", async ({ page }) => {
+  const scam = company("scam-flag");
+  const honest = company("scam-honest");
+  await createBuyer(page, scam, "India");
+  await page.getByLabel("WhatsApp").fill("+91 99999 00000");
+  await page.getByLabel("Mark as scam").check();
+  await page.getByLabel("Why it is a scam").fill("Lookalike email domain, wants open-account terms.");
+  await saveForm(page);
+
+  const warning = page.getByRole("alert").filter({ hasText: "Marked as a scam company" });
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("Lookalike email domain");
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/919999900000");
+  await expect(page.getByLabel("Mark as scam")).toBeChecked();
+
+  const inserted = await service().from("wholesale_buyers").insert({ company: honest, country: "IN" });
+  expect(inserted.error).toBeNull();
+
+  await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E scam")}`);
+  await expect(rowOf(page, scam)).toContainText("Scam");
+  await expect(rowOf(page, honest)).not.toContainText("Scam");
+
+  await (await openFilter(page, "Scam")).getByRole("link", { name: "Hide scam companies" }).click();
+  await expect(page).toHaveURL(/scam=hide/);
+  await expect(page.getByRole("link", { name: honest })).toBeVisible();
+  await expect(page.getByRole("link", { name: scam })).toHaveCount(0);
+
+  await (await openFilter(page, "Scam")).getByRole("link", { name: "Only scam companies" }).click();
+  await expect(page).toHaveURL(/scam=only/);
+  await expect(page.getByRole("link", { name: scam })).toBeVisible();
+  await expect(page.getByRole("link", { name: honest })).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+});
+
+test("the filtered list downloads as Excel and PDF, holding only the buyers shown", async ({ page }) => {
+  const name = company("export");
+  await createBuyer(page, name, "India");
+  await page.goto(`/admin/buyers?q=${encodeURIComponent(name)}`);
+  await expect(page.getByText("Download 1 buyer:")).toBeVisible();
+
+  const [excel] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Excel", exact: true }).click()]);
+  expect(excel.suggestedFilename()).toMatch(/^terratech-buyers-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const response = await page.request.get(`/admin/buyers/export?q=${encodeURIComponent(name)}&format=xlsx`);
+  expect(response.headers()["content-type"]).toContain("spreadsheetml");
+  const bytes = await response.body();
+  expect(bytes.subarray(0, 2).toString()).toBe("PK");
+
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF", exact: true }).click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^terratech-buyers-\d{4}-\d{2}-\d{2}\.pdf$/);
+  const pdfResponse = await page.request.get(`/admin/buyers/export?q=${encodeURIComponent(name)}&format=pdf`);
+  expect((await pdfResponse.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  expect((await page.request.get("/admin/buyers/export?format=csv")).status()).toBe(400);
+});
+
+test("a visitor without a session cannot download the buyers list", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/admin/buyers/export?format=xlsx").catch(() => undefined);
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await context.close();
+});
+
+test("buyer types can be added, renamed and deleted, and the buyer form offers them", async ({ page }) => {
+  const typeName = `E2E type ${RUN}`;
+  try {
+    await page.goto("/admin/buyer-types");
+    await expect(page.getByRole("heading", { level: 1, name: "Buyer types" })).toBeVisible();
+    await expect(page.getByText("Trader", { exact: true })).toBeVisible();
+    await expect(page.getByText("Contractor", { exact: true })).toBeVisible();
+
+    const add = page.getByRole("region", { name: "Add a type" });
+    await add.getByLabel("Name").fill(typeName);
+    await add.getByLabel("Order in the list").fill("90");
+    await add.getByRole("button", { name: "Add type" }).click();
+    const item = page.getByRole("listitem").filter({ hasText: typeName });
+    await expect(item).toBeVisible();
+
+    // The same name again, in capitals, is refused.
+    await add.getByLabel("Name").fill(typeName.toUpperCase());
+    await add.getByRole("button", { name: "Add type" }).click();
+    await expect(add.getByText("There is already a type with this name")).toBeVisible();
+
+    // A new buyer can pick it.
+    await page.goto("/admin/buyers/new");
+    await expect(page.getByLabel("Type", { exact: true }).locator("option", { hasText: typeName })).toHaveCount(1);
+
+    // Delete it.
+    await page.goto("/admin/buyer-types");
+    await item.getByRole("button", { name: "Delete type" }).click();
+    await item.getByRole("button", { name: "Yes, delete" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: typeName })).toHaveCount(0);
+  } finally {
+    await service().from("buyer_types").delete().ilike("name", `E2E type ${RUN}`);
+  }
 });

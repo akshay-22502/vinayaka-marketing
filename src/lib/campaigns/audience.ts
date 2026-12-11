@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { emailedBuyerIds } from "./buyer-campaigns";
 import {
   AUDIENCE_COLUMNS,
   SUPPLIER_AUDIENCE_COLUMNS,
@@ -20,6 +21,12 @@ export type CampaignRow = {
   country: CampaignCountry | null;
   supplier_country: string | null;
   buyer_statuses: string[];
+  /** Only buyers who were sent this other campaign (the step before in a series), or null. */
+  follows_campaign_id: string | null;
+  /** Only buyers no campaign has reached yet (for intros). */
+  only_new: boolean;
+  /** Leave out buyers who replied (Campaign log or Email log says Replied). */
+  skip_replied: boolean;
   notes: string;
   status: "draft" | "sending" | "sent";
   template_id: string | null;
@@ -30,22 +37,33 @@ export type CampaignRow = {
 };
 
 export const CAMPAIGN_COLUMNS =
-  "id, name, audience, country, supplier_country, buyer_statuses, notes, status, template_id, sent_subject, last_sent_at, created_at, updated_at";
+  "id, name, audience, country, supplier_country, buyer_statuses, follows_campaign_id, only_new, skip_replied, notes, status, template_id, sent_subject, last_sent_at, created_at, updated_at";
 
 export type TemplateRow = { id: string; name: string; subject: string; html: string; updated_at: string };
 
 /**
- * The buyers a campaign matches (country and status), split into who gets it now and why the
+ * The buyers a campaign matches (country and status, never one marked as a scam), split into who gets it now and why the
  * others don't. Runs with the admin's session, so row level security applies.
  */
 export async function loadAudience(
   supabase: SupabaseClient,
-  campaign: Pick<CampaignRow, "id" | "audience" | "country" | "supplier_country" | "buyer_statuses">,
+  campaign: Pick<CampaignRow, "id" | "audience" | "country" | "supplier_country" | "buyer_statuses"> &
+    Partial<Pick<CampaignRow, "follows_campaign_id" | "only_new" | "skip_replied">>,
 ): Promise<Audience> {
   if (campaign.audience === "suppliers") return loadSupplierAudience(supabase, campaign);
-  let query = supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).in("status", campaign.buyer_statuses).order("company").order("id");
+  let query = supabase.from("wholesale_buyers").select(AUDIENCE_COLUMNS).in("status", campaign.buyer_statuses).eq("is_scam", false).order("company").order("id");
   const countries = campaignBuyerCountries(campaign.country);
   if (countries) query = query.in("country", countries);
+  // Targeting by the logs: intros only reach buyers no campaign has reached; a follow-up only
+  // reaches buyers who got the step before; buyers who replied are left out.
+  if (campaign.only_new) query = query.is("campaign_status", null);
+  if (campaign.skip_replied ?? true) {
+    query = query.or("campaign_status.is.null,campaign_status.neq.replied").or("email_status.is.null,email_status.neq.replied");
+  }
+  if (campaign.follows_campaign_id) {
+    const followed = await emailedBuyerIds(supabase, campaign.follows_campaign_id);
+    query = query.in("id", followed.length > 0 ? followed : ["00000000-0000-0000-0000-000000000000"]);
+  }
 
   const [buyers, sent, recent] = await Promise.all([
     query,
@@ -64,7 +82,7 @@ export async function loadAudience(
  * split the same way as buyers. Suppliers have no status, so buyer statuses play no part.
  */
 async function loadSupplierAudience(supabase: SupabaseClient, campaign: Pick<CampaignRow, "id" | "supplier_country">): Promise<Audience> {
-  let query = supabase.from("suppliers").select(SUPPLIER_AUDIENCE_COLUMNS).order("name").order("id");
+  let query = supabase.from("suppliers").select(SUPPLIER_AUDIENCE_COLUMNS).eq("is_scam", false).order("name").order("id");
   if (campaign.supplier_country) query = query.ilike("country", campaign.supplier_country.replace(/[\\%_]/g, (character) => `\\${character}`));
 
   const [suppliers, sent, recent] = await Promise.all([

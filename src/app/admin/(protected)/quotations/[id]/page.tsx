@@ -106,7 +106,7 @@ async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyer
 }
 
 export default async function QuotationPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "view");
   const { id } = await params;
   const query = await searchParams;
   const today = todayInIndia();
@@ -162,6 +162,11 @@ export default async function QuotationPage({ params, searchParams }: Props) {
       </div>
 
       <section aria-labelledby="pdf-heading" className="mt-6 max-w-2xl rounded-lg border border-navy/20 bg-slate-50 p-4">
+        {query.emailed === "1" ? (
+          <p role="status" className="mb-3 text-sm font-semibold text-green-800">
+            Email sent with the quotation attached. A copy is in Inbox &gt; Sent.
+          </p>
+        ) : null}
         {justSaved ? (
           <p role="status" className="mb-3 text-sm font-semibold text-green-800">
             Saved as {quote.quote_number}. Your PDF is ready.
@@ -179,6 +184,12 @@ export default async function QuotationPage({ params, searchParams }: Props) {
           <a href={pdfHref} target="_blank" rel="noopener" className="btn btn-secondary">
             Open PDF
           </a>
+          <Link href={`/admin/quotations/${quote.id}/email`} className="btn btn-secondary">
+            Send by email
+          </Link>
+          <Link href={`/admin/inbox?attach=${quote.id}`} className="btn btn-secondary">
+            Reply to an email
+          </Link>
           <form action={duplicateQuotation.bind(null, quote.id)}>
             <button type="submit" className="btn btn-secondary">
               Copy to a new quotation

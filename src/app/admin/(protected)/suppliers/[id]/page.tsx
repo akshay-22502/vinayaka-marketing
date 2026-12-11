@@ -7,10 +7,11 @@ import { EntityForm } from "@/components/admin/EntityForm";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { ScamFields, ScamWarning } from "@/components/admin/ScamFlag";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
 import { QuoteStatusBadge } from "@/components/admin/SupplierQuoteBadges";
-import { buyerPlace, websiteHref } from "@/lib/admin/buyers";
+import { buyerPlace, companyWhatsapp, websiteHref } from "@/lib/admin/buyers";
 import { PURCHASE_LIST_COLUMNS, withSums, type PurchaseListRow } from "@/lib/admin/purchase-list";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { PRICE_BASIS_LABELS, deliveryText, formatUnitPrice, type QuotePriceBasis } from "@/lib/admin/supplier-quotes";
@@ -30,6 +31,9 @@ type SupplierRow = {
   contact_person: string;
   phone: string;
   mobile: string;
+  whatsapp: string;
+  is_scam: boolean;
+  scam_reason: string;
   email: string;
   website: string;
   makes: string;
@@ -51,7 +55,7 @@ type SupplierQuoteRow = {
   quote_comparisons: { title: string } | null;
 };
 
-const COLUMNS = "id, name, country, city, location, contact_person, phone, mobile, email, website, makes, payment_terms, notes, updated_at";
+const COLUMNS = "id, name, country, city, location, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, makes, payment_terms, notes, updated_at";
 
 const contactLink =
   "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50";
@@ -80,13 +84,22 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
       />
       <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={supplier?.phone} />
       <Field
-        label="Mobile / WhatsApp / WeChat"
+        label="Mobile / WeChat"
         name="mobile"
         type="tel"
         inputMode="tel"
         maxLength={100}
         defaultValue={supplier?.mobile}
         hint="With the country code, for example +86 138 0000 0000."
+      />
+      <Field
+        label="WhatsApp"
+        name="whatsapp"
+        type="tel"
+        inputMode="tel"
+        maxLength={100}
+        defaultValue={supplier?.whatsapp}
+        hint="With the country code. Leave blank when it is the mobile number."
       />
       <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={supplier?.email} />
       <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={supplier?.website} />
@@ -98,12 +111,13 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
         hint="For example 30% advance, 70% against copy of B/L."
       />
       <Field label="Notes" name="notes" type="textarea" rows={4} maxLength={5000} spellCheck defaultValue={supplier?.notes} />
+      <ScamFields isScam={supplier?.is_scam ?? false} reason={supplier?.scam_reason ?? ""} />
     </div>
   );
 }
 
 export default async function SupplierPage({ params }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("suppliers", "view");
   const { id } = await params;
 
   if (id === "new") {
@@ -151,7 +165,7 @@ export default async function SupplierPage({ params }: Props) {
   const purchases = await withSums(supabase, (purchasesResult.data ?? []) as unknown as PurchaseListRow[]);
 
   const call = telHref(supplier.mobile) ?? telHref(supplier.phone);
-  const whatsapp = whatsappHref(supplier.mobile);
+  const whatsapp = whatsappHref(companyWhatsapp(supplier));
   const mailto = safeMailto(supplier.email);
   const website = websiteHref(supplier.website);
   const place = buyerPlace({ location: supplier.location, city: supplier.city, state: "" }, supplier.country);
@@ -173,6 +187,8 @@ export default async function SupplierPage({ params }: Props) {
           }
         />
       </div>
+
+      {supplier.is_scam ? <ScamWarning reason={supplier.scam_reason} noun="supplier" /> : null}
 
       {call || whatsapp || mailto || website ? (
         <div className="mt-4 flex flex-wrap gap-2">

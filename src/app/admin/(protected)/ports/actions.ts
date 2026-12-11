@@ -18,7 +18,7 @@ function refresh(): void {
 
 /** Adds a port, or saves the one named by the form's hidden `id`. */
 export async function savePort(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("ports", "edit");
   const raw = form.get("id");
   const id = raw === null || raw === "" ? null : typeof raw === "string" && UUID_PATTERN.test(raw) ? raw : undefined;
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
@@ -40,7 +40,7 @@ export async function savePort(_previous: ActionResult | null, form: FormData): 
 
 /** Deletes a port. Quotations that named it keep the port's name as it was. */
 export async function deletePort(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("ports", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
   const { error } = await supabase.from("ports").delete().eq("id", id);
   if (error) return dbFailure(error);

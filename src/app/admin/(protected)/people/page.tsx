@@ -1,5 +1,7 @@
+import { ListSummary, ListToolbar, Segmented } from "@/components/admin/ListToolbar";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SearchIcon } from "@/components/admin/BuyerListControls";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { containsPattern } from "@/lib/admin/buyers";
 import { PEOPLE_SEARCH_COLUMNS, orFilterText, parsePeopleFilters, peopleHref, personName } from "@/lib/admin/people";
@@ -31,14 +33,10 @@ const SELECT =
   "id, title, name, position, phone, mobile, whatsapp, email, is_primary, buyer:wholesale_buyers(id, company, country), supplier:suppliers(id, name, country)";
 
 const searchInput =
-  "mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm";
+  "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
-const pillActive = "border-navy bg-navy text-white";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 const smallLink = "font-semibold text-navy underline underline-offset-4";
-
 const KIND_OPTIONS = [
   { value: "", label: "Everyone" },
   { value: "buyer", label: "At buyers" },
@@ -46,7 +44,7 @@ const KIND_OPTIONS = [
 ] as const;
 
 export default async function PeoplePage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("people", "view");
   const filters = parsePeopleFilters(await searchParams);
 
   // The search looks in the person's own fields and in the company name: companies whose name
@@ -102,55 +100,56 @@ export default async function PeoplePage({ searchParams }: Props) {
         }
       />
 
-      <form action="/admin/people" method="get" role="search" className="mt-6 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
-        <div className="min-w-0">
-          <label htmlFor="people-search" className="text-sm font-semibold text-slate-800">
-            Search by name, position, company, email or phone
-          </label>
-          <input id="people-search" name="q" type="search" defaultValue={filters.q} maxLength={100} className={searchInput} />
-        </div>
-        <button type="submit" className="btn btn-secondary">
-          Search
-        </button>
-      </form>
-
-      <div role="group" aria-label="Show people at" className="mt-4 flex flex-wrap items-center gap-2">
-        {KIND_OPTIONS.map((option) => {
-          const active = filters.kind === option.value;
-          return (
-            <Link
-              key={option.value || "all"}
-              href={peopleHref({ ...filters, kind: option.value, page: 1 })}
-              aria-current={active ? "true" : undefined}
-              className={`${pill} ${active ? pillActive : pillIdle}`}
-            >
-              {option.label}
-            </Link>
-          );
-        })}
-      </div>
-      {anyFilter ? (
-        <p className="mt-2">
-          <Link href="/admin/people" className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
-            Clear filters
-          </Link>
-        </p>
-      ) : null}
+      <ListToolbar
+        clearHref={anyFilter ? "/admin/people" : null}
+        search={
+          <form action="/admin/people" method="get" role="search" className="flex gap-2">
+            {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
+            <div className="relative min-w-0 flex-1">
+              <label htmlFor="people-search" className="sr-only">
+                Search by name, position, company, email or phone
+              </label>
+              <SearchIcon />
+              <input
+                id="people-search"
+                name="q"
+                type="search"
+                defaultValue={filters.q}
+                maxLength={100}
+                placeholder="Search people"
+                className={`${searchInput} pr-3 pl-10`}
+              />
+            </div>
+            <button type="submit" className="btn btn-secondary shrink-0 rounded-lg">
+              Search
+            </button>
+          </form>
+        }
+        filters={
+          <Segmented
+            label="Show people at"
+            options={KIND_OPTIONS.map((option) => ({
+              href: peopleHref({ ...filters, kind: option.value, page: 1 }),
+              label: option.label,
+              active: filters.kind === option.value,
+            }))}
+          />
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {anyFilter ? "No people match this search." : "There are no people yet. Open a buyer or supplier and tap Add a person."}
         </p>
       ) : (
         <>
-          <p className="mt-6 text-sm text-slate-600">
+          <ListSummary>
             Showing {from + 1}–{from + rows.length} of {total} {total === 1 ? "person" : "people"}
-          </p>
-          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+          </ListSummary>
+          <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">People, by name</caption>
-              <thead className="bg-slate-100">
+              <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th scope="col" className={headCell}>
                     Person

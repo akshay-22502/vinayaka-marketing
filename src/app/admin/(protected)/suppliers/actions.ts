@@ -22,7 +22,7 @@ function refresh(id?: string): void {
 
 /** Creates a supplier (then opens its page), or saves the one named by the form's hidden `id`. */
 export async function saveSupplier(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("suppliers", "edit");
 
   const rawId = form.get("id");
   const parsed = parseForm(supplierSchema, form);
@@ -50,7 +50,7 @@ export async function saveSupplier(_previous: ActionResult | null, form: FormDat
 
 /** Deletes a supplier. The database refuses while it has purchases, and the form says so. */
 export async function deleteSupplier(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("suppliers", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_ID_MESSAGE });
 
   const { error } = await supabase.from("suppliers").delete().eq("id", id);

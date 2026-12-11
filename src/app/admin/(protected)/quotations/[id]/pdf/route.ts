@@ -11,7 +11,7 @@ type Context = { params: Promise<{ id: string }> };
 
 /** A quotation as a PDF (admins only). `?download=1` saves it as a file; otherwise it opens in the browser. */
 export async function GET(request: Request, { params }: Context) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("quotations", "view");
   const { id } = await params;
   if (!UUID_PATTERN.test(id)) return new Response("Not found", { status: 404 });
 

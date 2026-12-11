@@ -80,6 +80,19 @@ const COUNTRY_NAMES: Record<string, string> = {
   ZA: "South Africa",
   EG: "Egypt",
   UG: "Uganda",
+  ZM: "Zambia",
+  ZW: "Zimbabwe",
+  MZ: "Mozambique",
+  NA: "Namibia",
+  BW: "Botswana",
+  AO: "Angola",
+  CD: "DR Congo",
+  RW: "Rwanda",
+  MA: "Morocco",
+  DZ: "Algeria",
+  CI: "Côte d'Ivoire",
+  SN: "Senegal",
+  CM: "Cameroon",
 };
 
 /** How a country code is written on the site (India, UAE, and the African buyer countries). */

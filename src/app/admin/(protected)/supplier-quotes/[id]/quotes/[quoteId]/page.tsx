@@ -163,7 +163,7 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 export default async function SupplierQuotePage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "view");
   const { id, quoteId } = await params;
   if (!UUID_PATTERN.test(id) || (quoteId !== "new" && !UUID_PATTERN.test(quoteId))) notFound();
 

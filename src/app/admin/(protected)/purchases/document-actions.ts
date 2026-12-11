@@ -29,7 +29,7 @@ function foreignKeyFailure(error: unknown): ActionResult | null {
 
 /** Files a newly uploaded document with a purchase, or saves the title, category, date and notes of the one named by `id`. */
 export async function savePurchaseDocument(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "edit");
 
   const id = postedId(form);
   if (id === undefined) return failure({ [FORM_ERROR]: BAD_DOCUMENT_MESSAGE });
@@ -57,7 +57,7 @@ export async function savePurchaseDocument(_previous: ActionResult | null, form:
 
 /** Deletes a document and its file. */
 export async function deletePurchaseDocument(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "edit");
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) return failure({ [FORM_ERROR]: BAD_DOCUMENT_MESSAGE });
 
   const deleted = await supabase.from("purchase_documents").delete().eq("id", id).select("purchase_id, file_path");

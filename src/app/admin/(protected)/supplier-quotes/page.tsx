@@ -1,3 +1,4 @@
+import { ListToolbar, Segmented } from "@/components/admin/ListToolbar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -22,12 +23,8 @@ export const metadata: Metadata = { title: "Supplier quotes" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
-const pillActive = "border-navy bg-navy text-white";
-
 export default async function SupplierQuotesPage({ searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("supplier_quotes", "view");
   const filters = parseComparisonFilters(await searchParams);
 
   let countQuery = supabase.from("quote_comparisons").select("id", { count: "exact", head: true });
@@ -80,24 +77,20 @@ export default async function SupplierQuotesPage({ searchParams }: Props) {
         }
       />
 
-      <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap items-center gap-2">
-        <Link href={comparisonsHref({ status: null })} aria-current={filters.status === null ? "true" : undefined} className={`${pill} ${filters.status === null ? pillActive : pillIdle}`}>
-          All
-        </Link>
-        {COMPARISON_STATUSES.map((status) => (
-          <Link
-            key={status}
-            href={comparisonsHref({ status })}
-            aria-current={filters.status === status ? "true" : undefined}
-            className={`${pill} ${filters.status === status ? pillActive : pillIdle}`}
-          >
-            {COMPARISON_STATUS_LABELS[status]}
-          </Link>
-        ))}
-      </div>
+      <ListToolbar
+        filters={
+          <Segmented
+            label="Filter by status"
+            options={[
+              { href: comparisonsHref({ status: null }), label: "All", active: filters.status === null },
+              ...COMPARISON_STATUSES.map((status) => ({ href: comparisonsHref({ status }), label: COMPARISON_STATUS_LABELS[status], active: filters.status === status })),
+            ]}
+          />
+        }
+      />
 
       {comparisons.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           {filters.status ? (
             <p>No comparisons with this status.</p>
           ) : (

@@ -30,7 +30,7 @@ function refresh(buyerId: string): void {
  * back with the new role.
  */
 export async function invitePortalMember(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase, userId } = await requireAdmin();
+  const { supabase, userId } = await requireAdmin("buyers", "edit");
 
   const buyerId = String(form.get("buyer_id") ?? "");
   if (!UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER });
@@ -92,7 +92,7 @@ export async function invitePortalMember(_previous: ActionResult | null, form: F
 }
 
 async function loadMember(id: string): Promise<{ supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"]; member: MemberRow | null }> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("buyers", "edit");
   if (!UUID_PATTERN.test(id)) return { supabase, member: null };
   const { data } = await supabase.from("portal_members").select("id, buyer_id, email, name, role, status").eq("id", id).maybeSingle();
   return { supabase, member: (data as MemberRow | null) ?? null };
@@ -124,7 +124,7 @@ export async function removePortalMember(form: FormData): Promise<void> {
 export async function resendPortalInvite(form: FormData): Promise<void> {
   const { supabase, member } = await loadMember(String(form.get("id") ?? ""));
   if (!member) redirect("/admin/buyers");
-  const { userId } = await requireAdmin();
+  const { userId } = await requireAdmin("buyers", "edit");
   if (!(await hitRateLimits([[`portal-invite:${userId}`, INVITES_PER_HOUR]]))) back(member.buyer_id, "limit");
   if (member.status === "removed") {
     const { error } = await supabase.from("portal_members").update({ status: "invited", invited_at: new Date().toISOString() }).eq("id", member.id);

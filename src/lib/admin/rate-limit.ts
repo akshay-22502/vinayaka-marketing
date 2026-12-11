@@ -16,6 +16,10 @@ export const LIMITS = {
   codeSendsPerUserDaily: { max: 20, windowSeconds: 24 * 60 * 60 },
   /** Codes typed in for one account (each code also allows only 5 tries). */
   codeChecksPerUser: { max: 10, windowSeconds: 15 * 60 },
+  /** Data codes (lists, exports) emailed for one account, and data codes typed in. */
+  dataCodeSendsPerUser: { max: 5, windowSeconds: 15 * 60 },
+  dataCodeSendsPerUserDaily: { max: 30, windowSeconds: 24 * 60 * 60 },
+  dataCodeChecksPerUser: { max: 10, windowSeconds: 15 * 60 },
   /** Campaign sends started by one admin. */
   campaignSendsPerUser: { max: 10, windowSeconds: 60 * 60 },
   /** Test emails of a template. */

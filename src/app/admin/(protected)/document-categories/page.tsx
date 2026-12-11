@@ -31,7 +31,7 @@ function CategoryFields({ category }: { category: CategoryRow | null }) {
 }
 
 export default async function DocumentCategoriesPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("document_categories", "view");
   const [categoriesResult, countsResult] = await Promise.all([
     supabase.from("document_categories").select("id, name, sort_order").order("sort_order").order("name"),
     supabase.from("purchase_documents").select("category_id"),

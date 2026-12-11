@@ -26,6 +26,7 @@ export const QUOTATION_CURRENCY_NAMES: Record<QuotationCurrency, string> = {
 
 /** Ready-made payment terms offered while typing (any other text can be typed too). */
 export const PAYMENT_TERM_SUGGESTIONS = [
+  "100% advance at the time of order",
   "100% advance before dispatch",
   "50% advance, 50% before dispatch",
   "30% advance, 70% before dispatch",
@@ -172,18 +173,82 @@ export type QuotationInput = z.output<typeof quotationSchema>;
 /** The most product lines one quotation can have. */
 export const MAX_QUOTATION_ITEMS = 30;
 
+/** Container sizes a line can be shipped in (optional). */
+export const CONTAINER_TYPES = ["20ft", "40ft", "40ft HC"] as const;
+export type ContainerType = (typeof CONTAINER_TYPES)[number];
+export const CONTAINER_TYPE_LABELS: Record<ContainerType, string> = {
+  "20ft": "20 ft container",
+  "40ft": "40 ft container",
+  "40ft HC": "40 ft high cube container",
+};
+
+/** An optional number field: "" is null, anything else must be a number like `decimal`. */
+function optionalDecimal(max: number, options: { positive?: boolean; places?: number; whole?: boolean } = {}) {
+  return z
+    .string()
+    .default("")
+    .transform(clean)
+    .refine((value) => value === "" || NUMBER_PATTERN.test(value), options.whole ? "Enter a whole number, for example 2" : "Enter a number, for example 12.5")
+    .refine((value) => !options.whole || !value.includes("."), "Enter a whole number, for example 2")
+    .refine((value) => options.places === undefined || !value.includes(".") || value.split(".")[1].length <= options.places, `Use at most ${options.places} decimals`)
+    .transform((value) => (value === "" ? null : Number(value)))
+    .refine((value) => value === null || value < max, `Enter a number below ${max.toLocaleString("en-IN")}`)
+    .refine((value) => value === null || !options.positive || value > 0, "Enter a number above 0");
+}
+
+/** Total m² of a line shipped in containers: containers × m² per container, rounded to 2 decimals. */
+export function containerTotalSqm(containers: number, sqmPerContainer: number): number {
+  return round2(containers * sqmPerContainer);
+}
+
+/** A line's product, grade, size and price. Its quantity is read by quotationItemQuantitySchema. */
 export const quotationItemSchema = z.object({
   product_id: z.string({ error: "Choose the product" }).trim().regex(UUID_PATTERN, "Choose the product"),
   spec_model_id: optionalId("Choose the grade again"),
   specification: paragraphs("Size and details", 1000),
-  quantity_sqm: decimal("Enter how many m²", 1_000_000_000, { positive: true, places: 2 }),
+  container_type: z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value === "" || (CONTAINER_TYPES as readonly string[]).includes(value), "Choose the container size")
+    .transform((value) => (value === "" ? null : (value as ContainerType))),
   price_per_sqm: decimal("Enter the price per m²", 10_000_000, { places: 4 }),
 });
 
-export type QuotationItemInput = z.output<typeof quotationItemSchema>;
+const typedQuantity = decimal("Enter how many m²", 1_000_000_000, { positive: true, places: 2 });
+
+/**
+ * A line's quantity: with containers and m² per container both filled in, the total m² is
+ * containers × m² per container (whatever m² was posted); with neither, the m² typed in. Checked
+ * apart from the rest of the line, so its messages show together with the others.
+ */
+export const quotationItemQuantitySchema = z
+  .object({
+    containers: optionalDecimal(10_000, { positive: true, whole: true }),
+    sqm_per_container: optionalDecimal(100_000_000, { positive: true, places: 2 }),
+    quantity_sqm: z.string().default(""),
+  })
+  .transform((value, ctx) => {
+    const { containers, sqm_per_container } = value;
+    if (containers !== null && sqm_per_container !== null) {
+      const total = containerTotalSqm(containers, sqm_per_container);
+      if (total >= 1_000_000_000) ctx.addIssue({ code: "custom", path: ["containers"], message: "The total m² must be below 1,00,00,00,000" });
+      return { containers, sqm_per_container, quantity_sqm: total };
+    }
+    if (containers !== null) ctx.addIssue({ code: "custom", path: ["sqm_per_container"], message: "Enter the m² in each container" });
+    else if (sqm_per_container !== null) ctx.addIssue({ code: "custom", path: ["containers"], message: "Enter how many containers" });
+    else {
+      const typed = typedQuantity.safeParse(value.quantity_sqm);
+      if (typed.success) return { containers, sqm_per_container, quantity_sqm: typed.data };
+      ctx.addIssue({ code: "custom", path: ["quantity_sqm"], message: typed.error.issues[0]?.message ?? "Enter how many m²" });
+    }
+    return { containers, sqm_per_container, quantity_sqm: 0 };
+  });
+
+export type QuotationItemInput = z.output<typeof quotationItemSchema> & z.output<typeof quotationItemQuantitySchema>;
 
 /** The form's field for one line's value: `item_quantity_sqm` and so on, posted once per line, in order. */
-export const ITEM_FIELDS = ["product_id", "spec_model_id", "specification", "quantity_sqm", "price_per_sqm"] as const;
+export const ITEM_FIELDS = ["product_id", "spec_model_id", "specification", "container_type", "containers", "sqm_per_container", "quantity_sqm", "price_per_sqm"] as const;
 export const itemFieldName = (field: (typeof ITEM_FIELDS)[number]) => `item_${field}`;
 /** Where a message for one line's field is returned: `items.2.quantity_sqm`. */
 export const itemErrorKey = (index: number, field: string) => `items.${index}.${field}`;
@@ -211,9 +276,12 @@ export function parseQuotationForm(
   else {
     for (let index = 0; index < count; index += 1) {
       const raw = Object.fromEntries(ITEM_FIELDS.map((field, column) => [field, columns[column][index] ?? ""]));
-      const parsed = parseInput(quotationItemSchema, raw);
-      if (parsed.ok) items.push(parsed.data);
-      else for (const [field, message] of Object.entries(parsed.errors)) errors[itemErrorKey(index, field)] = message;
+      const details = parseInput(quotationItemSchema, raw);
+      const quantity = parseInput(quotationItemQuantitySchema, raw);
+      if (details.ok && quantity.ok) items.push({ ...details.data, ...quantity.data });
+      for (const parsed of [details, quantity]) {
+        if (!parsed.ok) for (const [field, message] of Object.entries(parsed.errors)) errors[itemErrorKey(index, field)] = message;
+      }
     }
   }
   if (Object.keys(errors).length > 0 || !head.ok) return { ok: false, errors };
@@ -410,7 +478,7 @@ export type QuotationRow = {
 };
 
 export const QUOTATION_ITEM_COLUMNS =
-  "id, quotation_id, sort_order, product_id, product_name, spec_model_id, grade, specification, quantity_sqm, price_per_sqm";
+  "id, quotation_id, sort_order, product_id, product_name, spec_model_id, grade, specification, container_type, containers, sqm_per_container, quantity_sqm, price_per_sqm";
 
 export type QuotationItemRow = {
   id: string;
@@ -421,9 +489,25 @@ export type QuotationItemRow = {
   spec_model_id: string | null;
   grade: string;
   specification: string;
+  /** Set when the line is counted in containers (null on older lines and lines typed in m²). */
+  container_type: ContainerType | null;
+  containers: number | null;
+  sqm_per_container: number | string | null;
   quantity_sqm: number | string;
   price_per_sqm: number | string;
 };
+
+/** "2 × 40 ft HC containers, 4,500 m² each" ("2 containers, ..." without a size): how a line counted in containers is made up, or "". */
+export function containerText(
+  item: { container_type: string | null; containers: number | string | null; sqm_per_container: number | string | null },
+  currency: string,
+): string {
+  if (item.containers === null || item.sqm_per_container === null) return "";
+  const count = Number(item.containers);
+  const size = item.container_type ? `${item.container_type.replace("ft", " ft")} ` : "";
+  const noun = count === 1 ? "container" : "containers";
+  return `${size ? `${count} × ${size}` : `${count} `}${noun}, ${quantityText(Number(item.sqm_per_container), currency)} m² each`;
+}
 
 /** "HDPE Geomembrane 1.5 mm": a line's product with its grade. */
 export function itemTitle(item: { product_name: string; grade: string }): string {

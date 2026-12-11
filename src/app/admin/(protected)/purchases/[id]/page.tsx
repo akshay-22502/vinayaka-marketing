@@ -432,7 +432,7 @@ function StepSection({ number, step, done, children }: { number: number; step: P
 }
 
 export default async function PurchasePage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("purchases", "view");
   const { id } = await params;
 
   const suppliersResult = await supabase.from("suppliers").select("id, name").order("name");
@@ -455,7 +455,7 @@ export default async function PurchasePage({ params, searchParams }: Props) {
           />
         </div>
         {supplierRows.length === 0 ? (
-          <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+          <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
             Add the supplier first.{" "}
             <Link href="/admin/suppliers/new" className="font-semibold text-navy underline underline-offset-4">
               New supplier

@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 export const metadata: Metadata = { title: "Categories" };
 
 export default async function CategoriesPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("categories", "view");
 
   const { data, error } = await supabase
     .from("categories")

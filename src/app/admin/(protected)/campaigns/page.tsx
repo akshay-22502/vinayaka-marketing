@@ -13,10 +13,10 @@ import { formatDateIst } from "@/lib/format";
 export const metadata: Metadata = { title: "Campaigns" };
 
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 
 export default async function CampaignsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("campaigns", "view");
   const listed = await supabase.from("email_campaigns").select(CAMPAIGN_COLUMNS).order("created_at", { ascending: false });
   if (listed.error) throw new Error(`Could not load campaigns: ${listed.error.message}`);
   const rows = (listed.data ?? []) as CampaignRow[];
@@ -54,14 +54,14 @@ export default async function CampaignsPage() {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
           There are no campaigns yet. Create one, then press Send campaign to choose a template and preview it.
         </p>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-lg border border-slate-200">
+        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full min-w-0 border-collapse text-left">
             <caption className="sr-only">Campaigns, newest first</caption>
-            <thead className="bg-slate-100">
+            <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th scope="col" className={headCell}>
                   Campaign

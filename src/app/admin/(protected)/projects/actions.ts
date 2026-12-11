@@ -13,7 +13,7 @@ const LINKS_FAILED_MESSAGE =
  * product links (`project_products`) with the products ticked in the form.
  */
 export async function saveProject(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("projects", "edit");
   return saveEntity({
     supabase,
     table: "projects",
@@ -41,6 +41,6 @@ export async function saveProject(_previous: ActionResult | null, form: FormData
 
 /** Deletes a project (its product links go with it). */
 export async function deleteProject(id: string): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("projects", "edit");
   return deleteEntity({ supabase, table: "projects", id });
 }
