@@ -340,6 +340,10 @@ const buyerFields = {
   website: line("Website", 300),
   priority: optionalPriority,
   source: line("Source", 300),
+  // Also kept up to date by the buyer in the portal (Company page).
+  legal_name: line("Registered name", 300),
+  tax_id: line("Tax number", 60),
+  billing_address: paragraphs("Billing address", 1000),
 };
 
 /** A new buyer: the details and the status to start at. */

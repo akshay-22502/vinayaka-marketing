@@ -48,6 +48,7 @@ type BuyerRow = {
   location: string;
   city: string | null;
   state: string | null;
+  billing_address: string;
 };
 
 const CURRENCY_BY_COUNTRY: Record<string, QuotationCurrency> = { IN: "INR", AE: "AED" };
@@ -63,12 +64,16 @@ function buyerAddress(buyer: BuyerRow): string {
 }
 
 async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyerOption[]; products: QuotationProductOption[]; ports: PortRow[] }> {
-  const [buyers, products, grades, ports] = await Promise.all([
-    supabase.from("wholesale_buyers").select("id, company, country, contact_person, email, phone, mobile, location, city, state").order("company").limit(5000),
+  const [buyers, products, grades, ports, defaults] = await Promise.all([
+    supabase.from("wholesale_buyers").select("id, company, country, contact_person, email, phone, mobile, location, city, state, billing_address").order("company").limit(5000),
     supabase.from("products").select("id, name, sort_order, categories(name, sort_order)").order("name"),
     supabase.from("spec_models").select("id, product_id, code, sort_order").order("sort_order"),
     supabase.from("ports").select(PORT_COLUMNS).order("sort_order").order("country").order("name"),
+    // Each buyer's default delivery port (set by the buyer in the portal).
+    supabase.from("buyer_delivery_locations").select("buyer_id, port_id").eq("is_default", true).eq("kind", "port").limit(5000),
   ]);
+  if (defaults.error) throw new Error(`Could not load delivery locations: ${defaults.error.message}`);
+  const defaultPort = new Map(((defaults.data ?? []) as { buyer_id: string; port_id: string | null }[]).map((row) => [row.buyer_id, row.port_id]));
   if (ports.error) throw new Error(`Could not load ports: ${ports.error.message}`);
   if (buyers.error) throw new Error(`Could not load buyers: ${buyers.error.message}`);
   if (products.error) throw new Error(`Could not load products: ${products.error.message}`);
@@ -92,9 +97,10 @@ async function loadOptions(supabase: Supabase): Promise<{ buyers: QuotationBuyer
     contact_person: buyer.contact_person,
     email: buyer.email,
     phone: buyer.phone || buyer.mobile,
-    address: buyerAddress(buyer),
+    address: buyer.billing_address?.trim() || buyerAddress(buyer),
     place: [buyer.city, countryName(buyer.country)].filter(Boolean).join(", "),
     currency: CURRENCY_BY_COUNTRY[buyer.country] ?? "USD",
+    discharge_port_id: defaultPort.get(buyer.id) ?? null,
   }));
   return { buyers: buyerOptions, products: productOptions, ports: (ports.data ?? []) as PortRow[] };
 }

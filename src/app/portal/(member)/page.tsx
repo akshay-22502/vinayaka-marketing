@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getSiteSettings } from "@/lib/content/queries";
 import { mailtoHref, telHref, whatsappHref } from "@/lib/contact";
 import { PORTAL_ROLE_HINTS, PORTAL_ROLE_LABELS } from "@/lib/portal/roles";
@@ -6,11 +7,14 @@ import { requirePortal } from "@/lib/portal/session";
 
 export const metadata: Metadata = { title: "Home" };
 
+const READY = [
+  { href: "/portal/company", title: "Company and delivery", text: "Your company details, tax number and the ports or sites you want delivery to." },
+  { href: "/portal/team", title: "Team", text: "The colleagues who can use this portal, and what each of them can do." },
+];
+
 const SOON = [
   { title: "Quotations", text: "Every quotation we send you, with the PDF, and a button to accept it or ask for changes." },
   { title: "Ask for a quote", text: "Send a new quote request with your company and delivery port already filled in." },
-  { title: "Company and delivery", text: "Your company details, tax number and the ports or sites you want delivery to." },
-  { title: "Team", text: "Add colleagues from your company and choose what each of them can do." },
 ];
 
 const contactLink =
@@ -35,6 +39,17 @@ export default async function PortalHomePage() {
       <p className="mt-2 text-slate-700 [overflow-wrap:anywhere]">
         You are signed in for <strong>{current.company}</strong> as {PORTAL_ROLE_LABELS[current.role]}: {PORTAL_ROLE_HINTS[current.role].toLowerCase()}
       </p>
+
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+        {READY.map((item) => (
+          <li key={item.href}>
+            <Link href={item.href} className="block h-full rounded-lg border border-slate-200 bg-white p-4 hover:border-navy">
+              <span className="font-semibold text-navy underline-offset-4">{item.title}</span>
+              <span className="mt-1 block text-sm text-slate-600">{item.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <section aria-labelledby="soon-heading" className="mt-8">
         <h2 id="soon-heading" className="text-lg font-semibold text-navy">

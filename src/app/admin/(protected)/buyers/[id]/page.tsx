@@ -42,6 +42,7 @@ import {
 } from "@/lib/admin/buyer-logs";
 import { firstEmail } from "@/lib/admin/campaigns";
 import { personName } from "@/lib/admin/people";
+import { DELIVERY_LOCATION_COLUMNS, locationLine, type DeliveryLocationRow } from "@/lib/portal/company";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
@@ -87,6 +88,9 @@ type BuyerRow = {
   status: string;
   source: string;
   email_opt_out: boolean;
+  legal_name: string;
+  tax_id: string;
+  billing_address: string;
   email_status: string | null;
   email_logged_at: string | null;
   call_status: string | null;
@@ -111,7 +115,7 @@ type CampaignEmailRow = {
 type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, created_at, updated_at";
+  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, legal_name, tax_id, billing_address, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -228,6 +232,9 @@ function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly
       <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={buyer?.email} />
       <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={buyer?.website} />
       <Field label="Source" name="source" maxLength={300} defaultValue={buyer?.source} hint="Where the contact details came from." />
+      <Field label="Registered name" name="legal_name" maxLength={300} defaultValue={buyer?.legal_name} hint="As on their tax registration. The buyer can also fill this in the portal." />
+      <Field label="Tax number" name="tax_id" maxLength={60} defaultValue={buyer?.tax_id} hint="GSTIN in India, TRN in the UAE, or the VAT number." />
+      <Field label="Billing address" name="billing_address" type="textarea" rows={3} maxLength={1000} defaultValue={buyer?.billing_address} />
       <ScamFields isScam={buyer?.is_scam ?? false} reason={buyer?.scam_reason ?? ""} />
     </div>
   );
@@ -259,7 +266,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [buyerResult, notesResult, logsResult, campaignResult, peopleResult, portalResult] = await Promise.all([
+  const [buyerResult, notesResult, logsResult, campaignResult, peopleResult, portalResult, locationsResult] = await Promise.all([
     supabase.from("wholesale_buyers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("wholesale_buyer_notes").select("id, body, status, method, created_at").eq("buyer_id", id).order("created_at", { ascending: false }),
     supabase.from("wholesale_buyer_logs").select(BUYER_LOG_COLUMNS).eq("buyer_id", id).order("happened_at", { ascending: false }).order("created_at", { ascending: false }),
@@ -271,12 +278,14 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       .order("sent_at", { ascending: false }),
     supabase.from("people").select(PERSON_CARD_COLUMNS).eq("buyer_id", id).order("is_primary", { ascending: false }).order("created_at"),
     supabase.from("portal_members").select(PORTAL_MEMBER_COLUMNS).eq("buyer_id", id).order("status").order("invited_at"),
+    supabase.from("buyer_delivery_locations").select(DELIVERY_LOCATION_COLUMNS).eq("buyer_id", id).order("is_default", { ascending: false }).order("created_at"),
   ]);
   if (buyerResult.error) throw new Error(`Could not load the buyer: ${buyerResult.error.message}`);
   if (notesResult.error) throw new Error(`Could not load the buyer's notes: ${notesResult.error.message}`);
   if (logsResult.error) throw new Error(`Could not load the buyer's email and call logs: ${logsResult.error.message}`);
   if (campaignResult.error) throw new Error(`Could not load the buyer's campaign emails: ${campaignResult.error.message}`);
   if (peopleResult.error) throw new Error(`Could not load the buyer's people: ${peopleResult.error.message}`);
+  if (locationsResult.error) throw new Error(`Could not load the buyer's delivery locations: ${locationsResult.error.message}`);
   if (portalResult.error) throw new Error(`Could not load the buyer's portal access: ${portalResult.error.message}`);
   if (!buyerResult.data) notFound();
   const people = (peopleResult.data ?? []) as PersonCard[];
@@ -296,6 +305,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const emailed = query.emailed === "1";
   const portalNote = typeof query.portal === "string" ? query.portal : undefined;
   const portalMembers = (portalResult.data ?? []) as PortalMemberCard[];
+  const locations = (locationsResult.data ?? []) as DeliveryLocationRow[];
   const portalPeople = people.map((person) => ({ id: person.id, label: person.email ? `${personName(person)} (${person.email})` : `${personName(person)} (no email)` }));
   const tab: BuyerTab = emailed && query.tab === undefined ? "emails" : parseBuyerTab(query.tab, query.log);
   const logChannel = query.log === "whatsapp" ? "whatsapp" : "phone";
@@ -508,6 +518,34 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       <PeopleSection company={{ kind: "buyer", id: buyer.id }} people={people} />
 
       <PortalAccessSection buyerId={buyer.id} members={portalMembers} people={portalPeople} note={portalNote} />
+
+      <section aria-labelledby="delivery-heading" className="mt-10 max-w-2xl">
+        <h2 id="delivery-heading" className="text-lg font-semibold text-navy">
+          Delivery locations
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">The buyer keeps these in the portal. A new quotation uses the default port as the port of discharge.</p>
+        {locations.length === 0 ? (
+          <p className="mt-3 text-slate-600">None yet.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+            {locations.map((location) => (
+              <li key={location.id} className="py-3">
+                <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                  {locationLine(location)}
+                  {location.is_default ? (
+                    <span className="ml-2 inline-block rounded-full bg-navy/10 px-2 py-0.5 align-middle text-xs font-semibold text-navy">Default</span>
+                  ) : null}
+                </p>
+                {[location.address, location.contact_name, location.contact_phone, location.notes].filter(Boolean).length > 0 ? (
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 [overflow-wrap:anywhere]">
+                    {[location.address, [location.contact_name, location.contact_phone].filter(Boolean).join(", "), location.notes].filter(Boolean).join("\n")}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-labelledby="details-heading" className="mt-10 max-w-2xl">
         <h2 id="details-heading" className="text-lg font-semibold text-navy">

@@ -878,7 +878,7 @@ describe("database guards", () => {
     const { rows } = await db.query<{ tablename: string; rowsecurity: boolean }>(publicTables);
     expect(rows.map((row) => row.tablename).sort()).toEqual(
       [
-        "admin_data_codes", "admin_data_unlocks", "admin_login_codes", "admin_login_log", "admin_role_sections", "admin_roles", "admin_security", "admin_user_sections", "admin_verified_sessions", "admins", "applications", "buyer_email_log", "buyer_types",
+        "admin_data_codes", "admin_data_unlocks", "admin_login_codes", "admin_login_log", "admin_role_sections", "admin_roles", "admin_security", "admin_user_sections", "admin_verified_sessions", "admins", "applications", "buyer_delivery_locations", "buyer_email_log", "buyer_types",
         "categories", "certifications", "document_categories", "email_campaign_recipients",
         "email_campaigns", "email_templates", "people", "portal_login_codes", "portal_members", "ports", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",

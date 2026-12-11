@@ -39,11 +39,17 @@ afterAll(async () => {
 });
 
 describe("portal_members", () => {
-  it("a member sees only their own access and companies", async () => {
+  it("a member sees only their own companies' members and companies", async () => {
+    const colleague = `portal-colleague-${run}@example.test`;
+    await service.from("portal_members").insert({ buyer_id: buyerIds[0], email: colleague, role: "viewer" });
     const client = await signedInClient(memberEmail, password);
-    const rows = await client.from("portal_members").select("buyer_id, email");
+    const rows = await client.from("portal_members").select("buyer_id, email").order("email");
     expect(rows.error).toBeNull();
-    expect(rows.data).toEqual([{ buyer_id: buyerIds[0], email: memberEmail }]);
+    expect(rows.data).toEqual([
+      { buyer_id: buyerIds[0], email: colleague },
+      { buyer_id: buyerIds[0], email: memberEmail },
+    ]);
+    await service.from("portal_members").delete().eq("email", colleague);
     const ids = await client.rpc("portal_my_buyer_ids");
     expect(ids.data).toEqual([buyerIds[0]]);
   });
@@ -110,5 +116,34 @@ describe("portal sign-in codes", () => {
   it("portal_auth_user_id finds the account for the server", async () => {
     const { data } = await service.rpc("portal_auth_user_id", { p_email: ` ${memberEmail.toUpperCase()} ` });
     expect(data).toBe(memberId);
+  });
+});
+
+describe("buyer_delivery_locations", () => {
+  it("members read their own company's locations only, and cannot write them", async () => {
+    const port = await service.from("ports").select("id, name").limit(1).single();
+    const seed: Record<string, unknown>[] = [
+      { buyer_id: buyerIds[0], kind: "port", port_id: port.data!.id, name: port.data!.name, is_default: true },
+      { buyer_id: buyerIds[1], kind: "site", name: "Other site", address: "Somewhere" },
+    ];
+    for (const row of seed) {
+      expect((await service.from("buyer_delivery_locations").insert(row)).error).toBeNull();
+    }
+
+    const client = await signedInClient(memberEmail, password);
+    const rows = await client.from("buyer_delivery_locations").select("buyer_id, name");
+    expect(rows.data).toEqual([{ buyer_id: buyerIds[0], name: port.data!.name }]);
+    const added = await client.from("buyer_delivery_locations").insert({ buyer_id: buyerIds[0], kind: "site", name: "Mine", address: "x" });
+    expect(added.error).not.toBeNull();
+    const changed = await client.from("buyer_delivery_locations").update({ name: "Changed" }).eq("buyer_id", buyerIds[0]).select("id");
+    expect(changed.data ?? []).toEqual([]);
+    expect((await anonClient().from("buyer_delivery_locations").select("id")).data ?? []).toEqual([]);
+  });
+
+  it("allows one default per company, and a port location needs its port", async () => {
+    const second = await service.from("buyer_delivery_locations").insert({ buyer_id: buyerIds[0], kind: "site", name: "Site 2", address: "x", is_default: true });
+    expect(second.error?.code).toBe("23505");
+    const noPort = await service.from("buyer_delivery_locations").insert({ buyer_id: buyerIds[0], kind: "port", name: "No port" });
+    expect(noPort.error?.code).toBe("23514");
   });
 });
