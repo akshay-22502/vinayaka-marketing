@@ -1,4 +1,5 @@
 import { logFilterSummary } from "./buyer-logs";
+import { sortLabel } from "./buyer-sort";
 import { countryName } from "@/lib/format";
 import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
 import { CONTACT_FILTER_LABELS } from "./contact-filters";
@@ -297,6 +298,8 @@ export function buyerFilterSummary(filters: BuyerFilters, campaignName: string |
     filters.callLog ? `Call log: ${logFilterSummary("call", filters.callLog)}` : "",
     filters.campaignLog ? `Campaign log: ${logFilterSummary("campaign", filters.campaignLog)}` : "",
     filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : "",
+    filters.priority === "none" ? "Priority: No priority set" : filters.priority ? `Priority: ${BUYER_PRIORITY_LABELS[filters.priority]}` : "",
+    filters.sort !== "company" || filters.dir !== "asc" ? `Sorted by ${sortLabel(filters.sort, filters.dir)}` : "",
   ];
   return parts.filter(Boolean).join(" · ");
 }

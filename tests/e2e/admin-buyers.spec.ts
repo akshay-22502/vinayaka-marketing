@@ -445,3 +445,54 @@ test("buyer types can be added, renamed and deleted, and the buyer form offers t
     await service().from("buyer_types").delete().ilike("name", `E2E type ${RUN}`);
   }
 });
+
+test("the column headings sort the list (priority high to low) and each one filters it", async ({ page }) => {
+  const high = company("sort-high");
+  const medium = company("sort-medium");
+  const low = company("sort-low");
+  const none = company("sort-none");
+  const inserted = await service()
+    .from("wholesale_buyers")
+    .insert([
+      { company: low, country: "IN", priority: "low" },
+      { company: none, country: "IN", priority: null },
+      { company: high, country: "AE", priority: "high" },
+      { company: medium, country: "IN", priority: "medium" },
+    ]);
+  expect(inserted.error).toBeNull();
+
+  const order = async () => (await page.getByRole("row").getByRole("link", { name: /^E2E sort-/ }).allTextContents()).map((name) => name.trim());
+
+  await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E sort-")}`);
+  // Company A to Z by default.
+  await expect.poll(order).toEqual([high, low, medium, none]);
+
+  // Priority: high first, no priority last; tapped again, low first (no priority still last).
+  await page.getByRole("link", { name: /^Priority: sort by/ }).click();
+  await expect(page).toHaveURL(/sort=priority/);
+  await expect.poll(order).toEqual([high, medium, low, none]);
+  await expect(page.getByRole("columnheader", { name: /Priority/ })).toHaveAttribute("aria-sort", "ascending");
+  await page.getByRole("link", { name: /^Priority: sort by/ }).click();
+  await expect(page).toHaveURL(/dir=desc/);
+  await expect.poll(order).toEqual([low, medium, high, none]);
+
+  // The Priority heading's filter keeps the sort.
+  await page.getByRole("button", { name: /^Filter priority:/ }).click();
+  await page.getByRole("group", { name: "Filter by priority" }).getByRole("link", { name: "High", exact: true }).click();
+  await expect(page).toHaveURL(/priority=high/);
+  await expect(page).toHaveURL(/sort=priority/);
+  await expect.poll(order).toEqual([high]);
+
+  // The Country heading's filter.
+  await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E sort-")}`);
+  await page.getByRole("button", { name: /^Filter country:/ }).click();
+  await page.getByRole("group", { name: "Filter by country" }).getByRole("link", { name: "India", exact: true }).click();
+  await expect(page).toHaveURL(/country=IN/);
+  await expect.poll(order).toEqual([low, medium, none]);
+
+  // The Sort menu above the list does the same on a phone, where the Priority column is hidden.
+  await page.getByRole("button", { name: /^Sort:/ }).click();
+  await page.getByRole("group", { name: "Sort the list" }).getByRole("link", { name: "Priority, high first" }).click();
+  await expect.poll(order).toEqual([medium, low, none]);
+  await expectNoHorizontalScroll(page);
+});

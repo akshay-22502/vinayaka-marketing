@@ -91,6 +91,9 @@ describe("parseBuyerFilters and buyersHref", () => {
       campaignLog: "",
       scam: "",
       type: "",
+      priority: "",
+      sort: "company",
+      dir: "asc",
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
@@ -105,6 +108,9 @@ describe("parseBuyerFilters and buyersHref", () => {
       campaignLog: "",
       scam: "",
       type: "",
+      priority: "",
+      sort: "company",
+      dir: "asc",
       page: 1,
     });
     expect(parseBuyerFilters({ q: "x".repeat(300) }).q).toHaveLength(100);
@@ -132,6 +138,17 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ campaign_log: "none" }).campaignLog).toBe("none");
     expect(buyersHref({ country: "IN", callLog: "none" })).toBe("/admin/buyers?country=IN&call_log=none");
     expect(buyersHref({ emailLog: "replied", campaignLog: "any" })).toBe("/admin/buyers?email_log=replied&campaign_log=any");
+  });
+
+  it("reads and writes the Priority filter and the sort", () => {
+    expect(parseBuyerFilters({ priority: "high" }).priority).toBe("high");
+    expect(parseBuyerFilters({ priority: "none" }).priority).toBe("none");
+    expect(parseBuyerFilters({ priority: "urgent" }).priority).toBe("");
+    expect(parseBuyerFilters({ sort: "priority", dir: "desc" })).toMatchObject({ sort: "priority", dir: "desc" });
+    expect(parseBuyerFilters({ sort: "email", dir: "sideways" })).toMatchObject({ sort: "company", dir: "asc" });
+    expect(buyersHref({ priority: "high", sort: "priority", dir: "asc" })).toBe("/admin/buyers?priority=high&sort=priority");
+    expect(buyersHref({ sort: "company", dir: "desc", page: 2 })).toBe("/admin/buyers?dir=desc&page=2");
+    expect(buyersHref({ sort: "company", dir: "asc" })).toBe("/admin/buyers");
   });
 
   it("writes only the filters that are set", () => {

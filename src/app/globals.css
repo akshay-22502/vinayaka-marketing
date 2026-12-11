@@ -298,6 +298,23 @@ a:focus-visible > .xs-hl {
     @apply border-navy bg-navy text-white hover:border-navy-deep hover:bg-navy-deep;
   }
 
+  /* A column heading's sort link and its small filter (funnel) button. */
+  .heading-sort {
+    @apply inline-flex min-h-9 items-center gap-1 rounded-md px-1 -mx-1 text-slate-600 hover:bg-slate-200/60 hover:text-slate-900;
+  }
+  .heading-sort[aria-current="true"] {
+    @apply text-navy;
+  }
+  .heading-filter {
+    @apply inline-flex size-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200/60 hover:text-slate-700;
+  }
+  .heading-filter[aria-expanded="true"] {
+    @apply bg-slate-200/70 text-slate-800;
+  }
+  .heading-filter-on {
+    @apply bg-navy text-white hover:bg-navy-deep hover:text-white;
+  }
+
   /* The choices: a dropdown from sm up, a bottom sheet on a phone. */
   .filter-panel {
     @apply fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(15,23,42,0.18)];
