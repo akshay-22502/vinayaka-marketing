@@ -7,7 +7,7 @@ import { getServiceClient } from "@/lib/supabase/service";
 import { dataCodeHref, type DataPurpose } from "./data-code-paths";
 import { maskEmail, newCode, sessionIdFromToken, type CheckCodeOutcome, type SendCodeResult } from "./login-code";
 
-// A fresh emailed code before bulk data: opening Admin > Buyers or Suppliers ('lists'), and any
+// A fresh emailed code before bulk data: opening Admin > Suppliers ('lists'; the Buyers list has none since 2026-12-10), and any
 // Excel/PDF download of them ('export'). Sent to the same address as the sign-in code, bound to
 // the same Supabase session. The database half is in the migration
 // 20261209000006_admin_data_codes.sql.

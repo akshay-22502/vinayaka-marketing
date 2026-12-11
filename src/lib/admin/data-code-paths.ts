@@ -9,7 +9,6 @@ export type DataPurpose = "lists" | "export";
 
 /** The pages and downloads that need a code: what they unlock, and what to call them. */
 const TARGETS: Record<string, { purpose: DataPurpose; what: string }> = {
-  "/admin/buyers": { purpose: "lists", what: "buyers list" },
   "/admin/suppliers": { purpose: "lists", what: "suppliers list" },
   "/admin/buyers/export": { purpose: "export", what: "buyers list" },
   "/admin/suppliers/export": { purpose: "export", what: "suppliers list" },
