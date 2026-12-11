@@ -72,6 +72,9 @@ export function BuyerListControls({ filters, cities }: Props) {
       {filters.campaignLog ? <input type="hidden" name="campaign_log" value={filters.campaignLog} /> : null}
       {filters.scam ? <input type="hidden" name="scam" value={filters.scam} /> : null}
       {filters.type ? <input type="hidden" name="type" value={filters.type} /> : null}
+      {filters.priority ? <input type="hidden" name="priority" value={filters.priority} /> : null}
+      {filters.sort !== "company" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
+      {filters.dir === "desc" ? <input type="hidden" name="dir" value="desc" /> : null}
       <div className="relative min-w-0">
         <label htmlFor="buyer-search" className="sr-only">
           Search by company

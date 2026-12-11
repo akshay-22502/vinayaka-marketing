@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { BuyerListControls } from "@/components/admin/BuyerListControls";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { ExportLinks } from "@/components/admin/ExportLinks";
 import { canView } from "@/lib/admin/access";
-import { FilterMenu } from "@/components/admin/FilterMenu";
+import { FilterMenu, type FilterOption } from "@/components/admin/FilterMenu";
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { LogStatusBadge } from "@/components/admin/LogStatusBadge";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import {
   BUYER_COUNTRIES,
+  BUYER_PRIORITIES,
   BUYER_PRIORITY_LABELS,
+  BUYER_SORTS,
   BUYER_STATUSES,
   BUYER_STATUS_LABELS,
   SCAM_FILTERS,
@@ -24,7 +27,9 @@ import {
   type BuyerCountry,
   type BuyerFilters,
   type BuyerPriority,
+  type BuyerSort,
   type BuyerTypeRow,
+  type PriorityFilter,
   type ScamFilter,
 } from "@/lib/admin/buyers";
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
@@ -32,7 +37,8 @@ import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { sentCampaignOptions } from "@/lib/campaigns/buyer-campaigns";
 import { CALL_LOG_STATUSES, CAMPAIGN_LOG_STATUSES, EMAIL_LOG_STATUSES, logFilterSummary } from "@/lib/admin/buyer-logs";
-import { applyBuyerFilters, loadBuyerFilterIds } from "@/lib/admin/buyer-list-query";
+import { applyBuyerFilters, loadBuyerFilterIds, sortedBuyerIds } from "@/lib/admin/buyer-list-query";
+import { BUYER_SORT_LABELS, headingSort, sortLabel } from "@/lib/admin/buyer-sort";
 import { countryName, formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Wholesale buyers" };
@@ -72,6 +78,112 @@ function logFilterOptions(kind: "email" | "call" | "campaign", filters: BuyerFil
   }));
 }
 
+/** The choices of each filter, shared by the chips above the list and the column headings. */
+function countryOptions(filters: BuyerFilters): FilterOption[] {
+  return [
+    { href: buyersHref({ ...filters, country: null, city: "", page: 1 }), label: "All countries", active: filters.country === null },
+    ...BUYER_COUNTRIES.map((country) => ({
+      href: buyersHref({ ...filters, country, city: "", page: 1 }),
+      label: countryName(country),
+      active: filters.country === country,
+    })),
+  ];
+}
+
+function typeOptions(filters: BuyerFilters, types: readonly BuyerTypeRow[]): FilterOption[] {
+  return [
+    { href: buyersHref({ ...filters, type: "", page: 1 }), label: "All types", active: filters.type === "" },
+    ...types.map((type) => ({
+      href: buyersHref({ ...filters, type: type.id, page: 1 }),
+      label: type.name,
+      active: filters.type === type.id,
+    })),
+    { href: buyersHref({ ...filters, type: "none", page: 1 }), label: "No type set", active: filters.type === "none" },
+  ];
+}
+
+const PRIORITY_FILTER_LABELS: Record<PriorityFilter, string> = { "": "All priorities", ...BUYER_PRIORITY_LABELS, none: "No priority set" };
+
+function priorityOptions(filters: BuyerFilters): FilterOption[] {
+  return (["", ...BUYER_PRIORITIES, "none"] as PriorityFilter[]).map((priority) => ({
+    href: buyersHref({ ...filters, priority, page: 1 }),
+    label: PRIORITY_FILTER_LABELS[priority],
+    active: filters.priority === priority,
+  }));
+}
+
+function statusOptions(filters: BuyerFilters): FilterOption[] {
+  return [
+    { href: buyersHref({ ...filters, status: null, page: 1 }), label: "All statuses", active: filters.status === null },
+    ...BUYER_STATUSES.map((status) => ({
+      href: buyersHref({ ...filters, status, page: 1 }),
+      label: BUYER_STATUS_LABELS[status],
+      active: filters.status === status,
+    })),
+  ];
+}
+
+function scamOptions(filters: BuyerFilters): FilterOption[] {
+  return (["", ...SCAM_FILTERS] as ScamFilter[]).map((scam) => ({
+    href: buyersHref({ ...filters, scam, page: 1 }),
+    label: SCAM_FILTER_LABELS[scam],
+    active: filters.scam === scam,
+  }));
+}
+
+/** The Sort menu: every column, each way round. A new sort starts again at page 1. */
+function sortOptions(filters: BuyerFilters): FilterOption[] {
+  return BUYER_SORTS.flatMap((sort) =>
+    (["asc", "desc"] as const).map((dir) => ({
+      href: buyersHref({ ...filters, sort, dir, page: 1 }),
+      label: sortLabel(sort, dir),
+      active: filters.sort === sort && filters.dir === dir,
+    })),
+  );
+}
+
+/**
+ * A column heading: its name is a link that sorts the list by it (tap again for the other way
+ * round), with an arrow showing the current order, and a small funnel that filters by it.
+ */
+function SortHeading({ filters, column, className, filter }: { filters: BuyerFilters; column: BuyerSort; className: string; filter: ReactNode }) {
+  const active = filters.sort === column;
+  const next = headingSort(filters, column);
+  const name = BUYER_SORT_LABELS[column].column;
+  return (
+    <th scope="col" className={className} aria-sort={active ? (filters.dir === "asc" ? "ascending" : "descending") : undefined}>
+      <div className="flex items-center gap-1">
+        <Link
+          href={buyersHref({ ...filters, ...next, page: 1 })}
+          scroll={false}
+          aria-current={active ? "true" : undefined}
+          aria-label={`${name}: sort by ${sortLabel(next.sort, next.dir).replace(`${name}, `, "")}`}
+          className="heading-sort"
+        >
+          {name}
+          <SortArrow state={active ? filters.dir : null} />
+        </Link>
+        {filter}
+      </div>
+    </th>
+  );
+}
+
+function SortArrow({ state }: { state: "asc" | "desc" | null }) {
+  if (state === null) {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 text-slate-400" fill="currentColor">
+        <path d="M10 3.5a.75.75 0 0 1 .55.24l3 3.25a.75.75 0 1 1-1.1 1.02L10 5.35 7.55 8a.75.75 0 1 1-1.1-1.02l3-3.25A.75.75 0 0 1 10 3.5Zm-3.53 8.47a.75.75 0 0 1 1.06.04L10 14.65 12.45 12a.75.75 0 1 1 1.1 1.02l-3 3.25a.75.75 0 0 1-1.1 0l-3-3.25a.75.75 0 0 1 .02-1.05Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className={`size-4 ${state === "desc" ? "rotate-180" : ""}`} fill="currentColor">
+      <path d="M10 4a.75.75 0 0 1 .53.22l4.25 4.25a.75.75 0 0 1-1.06 1.06l-2.97-2.97V15.25a.75.75 0 0 1-1.5 0V6.56L6.28 9.53a.75.75 0 0 1-1.06-1.06l4.25-4.25A.75.75 0 0 1 10 4Z" />
+    </svg>
+  );
+}
+
 /** What the Campaign filter button says: "All", "No campaign yet", or the campaign's name. */
 function campaignSummary(campaign: string, options: readonly { id: string; name: string }[]): string {
   if (campaign === "") return "All";
@@ -105,23 +217,54 @@ export default async function BuyersPage({ searchParams }: Props) {
   // The Campaign filter needs the ids of buyers a campaign reached.
   const filterIds = await loadBuyerFilterIds(supabase, filters);
 
-  // Counted first, so a page past the end can be pulled back to the last page.
-  const countQuery = applyBuyerFilters(supabase.from("wholesale_buyers").select("id", { count: "exact", head: true }), filters, filterIds);
-  const counted = await countQuery;
-  if (counted.error) throw new Error(`Could not count buyers: ${counted.error.message}`);
+  // Sorted by company: the database sorts and pages. Any other column: every matching buyer's id
+  // comes back in that column's order (see buyer-sort.ts) and one page of them is loaded.
+  const ordered = filters.sort === "company" ? null : await sortedBuyerIds(supabase, filters, filterIds);
 
-  const total = counted.count ?? 0;
+  // Counted first, so a page past the end can be pulled back to the last page.
+  let total: number;
+  if (ordered) {
+    total = ordered.length;
+  } else {
+    const counted = await applyBuyerFilters(supabase.from("wholesale_buyers").select("id", { count: "exact", head: true }), filters, filterIds);
+    if (counted.error) throw new Error(`Could not count buyers: ${counted.error.message}`);
+    total = counted.count ?? 0;
+  }
+
   const page = clampPage(filters.page, total);
   const pages = pageCount(total);
   const { from, to } = rangeForPage(page);
 
-  // By company name; the id breaks ties so a buyer never moves between pages.
-  const listQuery = applyBuyerFilters(supabase.from("wholesale_buyers").select(LIST_COLUMNS).order("company").order("id").range(from, to), filters, filterIds);
-  const listed = await listQuery;
-  if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
-  const rows = (listed.data ?? []) as unknown as BuyerListRow[];
+  let rows: BuyerListRow[];
+  if (ordered) {
+    const pageIds = ordered.slice(from, to + 1);
+    if (pageIds.length === 0) {
+      rows = [];
+    } else {
+      const listed = await supabase.from("wholesale_buyers").select(LIST_COLUMNS).in("id", pageIds);
+      if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
+      const byId = new Map(((listed.data ?? []) as unknown as BuyerListRow[]).map((row) => [row.id, row]));
+      rows = pageIds.flatMap((id) => byId.get(id) ?? []);
+    }
+  } else {
+    // By company name; the id breaks ties so a buyer never moves between pages.
+    const listQuery = applyBuyerFilters(
+      supabase.from("wholesale_buyers").select(LIST_COLUMNS).order("company", { ascending: filters.dir === "asc" }).order("id").range(from, to),
+      filters,
+      filterIds,
+    );
+    const listed = await listQuery;
+    if (listed.error) throw new Error(`Could not load buyers: ${listed.error.message}`);
+    rows = (listed.data ?? []) as unknown as BuyerListRow[];
+  }
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "";
+  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "" || filters.priority !== "";
+  const sorted = { sort: filters.sort, dir: filters.dir };
+
+  const countryValue = filters.country ? countryName(filters.country) : "All";
+  const typeValue = filters.type === "" ? "All" : filters.type === "none" ? "No type" : (types.find((type) => type.id === filters.type)?.name ?? "One type");
+  const priorityValue = filters.priority === "" ? "All" : PRIORITY_FILTER_LABELS[filters.priority];
+  const statusValue = filters.status ? BUYER_STATUS_LABELS[filters.status] : "All";
 
   return (
     <>
@@ -137,52 +280,20 @@ export default async function BuyersPage({ searchParams }: Props) {
 
       <ListToolbar
         search={<BuyerListControls filters={filters} cities={cities} />}
-        clearHref={anyFilter ? "/admin/buyers" : null}
+        clearHref={anyFilter ? buyersHref(sorted) : null}
         filters={
           <>
             <FilterMenu
-              label="Country"
-              groupLabel="Filter by country"
-              value={filters.country ? countryName(filters.country) : "All"}
-              narrowed={filters.country !== null}
-              options={[
-                { href: buyersHref({ ...filters, country: null, city: "", page: 1 }), label: "All countries", active: filters.country === null },
-                ...BUYER_COUNTRIES.map((country) => ({
-                  href: buyersHref({ ...filters, country, city: "", page: 1 }),
-                  label: countryName(country),
-                  active: filters.country === country,
-                })),
-              ]}
+              label="Sort"
+              groupLabel="Sort the list"
+              value={sortLabel(filters.sort, filters.dir)}
+              narrowed={false}
+              options={sortOptions(filters)}
             />
-            <FilterMenu
-              label="Type"
-              groupLabel="Filter by type"
-              value={filters.type === "" ? "All" : filters.type === "none" ? "No type" : (types.find((type) => type.id === filters.type)?.name ?? "One type")}
-              narrowed={filters.type !== ""}
-              options={[
-                { href: buyersHref({ ...filters, type: "", page: 1 }), label: "All types", active: filters.type === "" },
-                ...types.map((type) => ({
-                  href: buyersHref({ ...filters, type: type.id, page: 1 }),
-                  label: type.name,
-                  active: filters.type === type.id,
-                })),
-                { href: buyersHref({ ...filters, type: "none", page: 1 }), label: "No type set", active: filters.type === "none" },
-              ]}
-            />
-            <FilterMenu
-              label="Company status"
-              groupLabel="Filter by company status"
-              value={filters.status ? BUYER_STATUS_LABELS[filters.status] : "All"}
-              narrowed={filters.status !== null}
-              options={[
-                { href: buyersHref({ ...filters, status: null, page: 1 }), label: "All statuses", active: filters.status === null },
-                ...BUYER_STATUSES.map((status) => ({
-                  href: buyersHref({ ...filters, status, page: 1 }),
-                  label: BUYER_STATUS_LABELS[status],
-                  active: filters.status === status,
-                })),
-              ]}
-            />
+            <FilterMenu label="Country" groupLabel="Filter by country" value={countryValue} narrowed={filters.country !== null} options={countryOptions(filters)} />
+            <FilterMenu label="Type" groupLabel="Filter by type" value={typeValue} narrowed={filters.type !== ""} options={typeOptions(filters, types)} />
+            <FilterMenu label="Priority" groupLabel="Filter by priority" value={priorityValue} narrowed={filters.priority !== ""} options={priorityOptions(filters)} />
+            <FilterMenu label="Company status" groupLabel="Filter by company status" value={statusValue} narrowed={filters.status !== null} options={statusOptions(filters)} />
             <FilterMenu
               label="Contact"
               groupLabel="Filter by contact"
@@ -236,17 +347,7 @@ export default async function BuyersPage({ searchParams }: Props) {
                 })),
               ]}
             />
-            <FilterMenu
-              label="Scam"
-              groupLabel="Filter by scam companies"
-              value={SCAM_FILTER_SUMMARY[filters.scam]}
-              narrowed={filters.scam !== ""}
-              options={(["", ...SCAM_FILTERS] as ScamFilter[]).map((scam) => ({
-                href: buyersHref({ ...filters, scam, page: 1 }),
-                label: SCAM_FILTER_LABELS[scam],
-                active: filters.scam === scam,
-              }))}
-            />
+            <FilterMenu label="Scam" groupLabel="Filter by scam companies" value={SCAM_FILTER_SUMMARY[filters.scam]} narrowed={filters.scam !== ""} options={scamOptions(filters)} />
           </>
         }
       />
@@ -262,24 +363,39 @@ export default async function BuyersPage({ searchParams }: Props) {
           </ListSummary>
           <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
-              <caption className="sr-only">Wholesale buyers, by company name</caption>
+              <caption className="sr-only">Wholesale buyers, sorted by {sortLabel(filters.sort, filters.dir)}</caption>
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
-                  <th scope="col" className={headCell}>
-                    Company
-                  </th>
-                  <th scope="col" className={`${headCell} hidden sm:table-cell`}>
-                    Country
-                  </th>
-                  <th scope="col" className={`${headCell} hidden md:table-cell`}>
-                    Type
-                  </th>
-                  <th scope="col" className={`${headCell} hidden sm:table-cell`}>
-                    Priority
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Status
-                  </th>
+                  <SortHeading
+                    filters={filters}
+                    column="company"
+                    className={headCell}
+                    filter={<FilterMenu compact label="Company" groupLabel="Filter by scam companies" value={SCAM_FILTER_SUMMARY[filters.scam]} narrowed={filters.scam !== ""} options={scamOptions(filters)} />}
+                  />
+                  <SortHeading
+                    filters={filters}
+                    column="country"
+                    className={`${headCell} hidden sm:table-cell`}
+                    filter={<FilterMenu compact label="Country" groupLabel="Filter by country" value={countryValue} narrowed={filters.country !== null} options={countryOptions(filters)} />}
+                  />
+                  <SortHeading
+                    filters={filters}
+                    column="type"
+                    className={`${headCell} hidden md:table-cell`}
+                    filter={<FilterMenu compact label="Type" groupLabel="Filter by type" value={typeValue} narrowed={filters.type !== ""} options={typeOptions(filters, types)} />}
+                  />
+                  <SortHeading
+                    filters={filters}
+                    column="priority"
+                    className={`${headCell} hidden sm:table-cell`}
+                    filter={<FilterMenu compact label="Priority" groupLabel="Filter by priority" value={priorityValue} narrowed={filters.priority !== ""} options={priorityOptions(filters)} />}
+                  />
+                  <SortHeading
+                    filters={filters}
+                    column="status"
+                    className={headCell}
+                    filter={<FilterMenu compact label="Status" groupLabel="Filter by company status" value={statusValue} narrowed={filters.status !== null} options={statusOptions(filters)} />}
+                  />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
