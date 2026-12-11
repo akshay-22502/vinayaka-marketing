@@ -46,10 +46,20 @@ grant all on public.buyer_delivery_locations to service_role;
 
 alter table public.buyer_delivery_locations enable row level security;
 
-create policy "Admins have full access" on public.buyer_delivery_locations
+-- Admin access follows the section and country rules from 20261210000201_admin_roles.sql: read with
+-- a view level on Buyers or Quotations (the Quote maker picks the default port), change with an edit
+-- level on Buyers, and only for buyers the admin can see.
+create policy "Admins read" on public.buyer_delivery_locations
+  for select to authenticated
+  using ((select public.admin_can(array['buyers', 'quotations']::text[], 1))
+    and exists (select 1 from public.wholesale_buyers b where b.id = buyer_id));
+
+create policy "Admins edit" on public.buyer_delivery_locations
   for all to authenticated
-  using ((select public.is_admin()))
-  with check ((select public.is_admin()));
+  using ((select public.admin_can(array['buyers']::text[], 2))
+    and exists (select 1 from public.wholesale_buyers b where b.id = buyer_id))
+  with check ((select public.admin_can(array['buyers']::text[], 2))
+    and exists (select 1 from public.wholesale_buyers b where b.id = buyer_id));
 
 create policy "Members see their companies' locations" on public.buyer_delivery_locations
   for select to authenticated
