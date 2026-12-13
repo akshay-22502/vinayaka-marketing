@@ -3,6 +3,7 @@ import { sortLabel } from "./buyer-sort";
 import { countryName } from "@/lib/format";
 import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
 import { CONTACT_FILTER_LABELS } from "./contact-filters";
+import { supplierSortLabel } from "./supplier-sort";
 import type { SupplierFilters } from "./suppliers";
 
 // The Excel and PDF downloads of Admin > Buyers and Admin > Suppliers: which columns they have and
@@ -77,6 +78,9 @@ export type SupplierExportRow = {
   website: string;
   makes: string;
   payment_terms: string;
+  priority: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export const BUYER_EXPORT_COLUMNS = [
@@ -102,7 +106,7 @@ export const BUYER_EXPORT_COLUMNS = [
   "email_opt_out",
 ].join(", ");
 
-export const SUPPLIER_EXPORT_COLUMNS = ["id", "name", "country", "location", "city", "contact_person", "phone", "mobile", "whatsapp", "is_scam", "scam_reason", "email", "website", "makes", "payment_terms"].join(", ");
+export const SUPPLIER_EXPORT_COLUMNS = ["id", "name", "country", "location", "city", "contact_person", "phone", "mobile", "whatsapp", "is_scam", "scam_reason", "email", "website", "makes", "payment_terms", "priority", "created_at", "updated_at"].join(", ");
 
 /** "Mr. Nevon Naidoo, Sales Manager". */
 function personName(person: ExportPerson): string {
@@ -197,6 +201,7 @@ const SUPPLIER_COLUMNS: ExportColumn[] = [
   { header: "All people", width: 50 },
   { header: "What they make", width: 40 },
   { header: "Payment terms", width: 30 },
+  { header: "Priority", width: 10 },
   { header: "Scam", width: 8 },
   { header: "Why it is a scam", width: 40 },
 ];
@@ -274,6 +279,7 @@ export function supplierExportTable(rows: readonly SupplierExportRow[], people: 
         peopleText(atCompany),
         row.makes,
         row.payment_terms,
+        row.priority ? (BUYER_PRIORITY_LABELS[row.priority as keyof typeof BUYER_PRIORITY_LABELS] ?? "") : "",
         row.is_scam ? "Yes" : "",
         row.is_scam ? row.scam_reason : "",
       ];
@@ -305,7 +311,11 @@ export function buyerFilterSummary(filters: BuyerFilters, campaignName: string |
 }
 
 export function supplierFilterSummary(filters: SupplierFilters): string {
-  const parts = [filters.country ? `Country: ${filters.country}` : "", filters.city ? `City: ${filters.city}` : "", filters.q ? `Search: "${filters.q}"` : "", contactSummary(filters.has), filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : ""];
+  const parts = [filters.country ? `Country: ${filters.country}` : "", filters.city ? `City: ${filters.city}` : "", filters.q ? `Search: "${filters.q}"` : "", contactSummary(filters.has),
+    filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : "",
+    filters.priority === "none" ? "Priority: No priority set" : filters.priority ? `Priority: ${BUYER_PRIORITY_LABELS[filters.priority]}` : "",
+    filters.sort !== "name" || filters.dir !== "asc" ? `Sorted by ${supplierSortLabel(filters.sort, filters.dir)}` : "",
+  ];
   return parts.filter(Boolean).join(" · ");
 }
 

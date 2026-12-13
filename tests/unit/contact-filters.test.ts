@@ -64,6 +64,19 @@ describe("applyContactFilters", () => {
     expect(calls).toEqual([["or", 'email.neq."",website.neq."",contact_person.neq."",and(phone.eq."",mobile.eq."")']]);
   });
 
+  it("treats the WhatsApp number, or the mobile when it is blank, as WhatsApp", () => {
+    const has = recorder();
+    applyContactFilters(has.query, ["whatsapp"]);
+    expect(has.calls).toEqual([["or", 'whatsapp.neq."",mobile.neq.""']]);
+    const missing = recorder();
+    applyContactFilters(missing.query, ["no-whatsapp"]);
+    expect(missing.calls).toEqual([["eq", "whatsapp", ""], ["eq", "mobile", ""]]);
+    const mixed = recorder();
+    applyContactFilters(mixed.query, ["email", "whatsapp"]);
+    expect(mixed.calls).toEqual([["or", 'email.neq."",whatsapp.neq."",mobile.neq.""']]);
+    expect(parseContactFilters("whatsapp,no-whatsapp")).toEqual(["whatsapp"]);
+  });
+
   it("lists rows missing an email or missing a phone for No email + No phone", () => {
     const { query, calls } = recorder();
     applyContactFilters(query, ["no-email", "no-phone"]);

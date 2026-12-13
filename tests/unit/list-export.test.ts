@@ -64,6 +64,9 @@ const supplier: SupplierExportRow = {
   website: "maker.example",
   makes: "PP biaxial geogrid",
   payment_terms: "30% advance",
+  priority: "high",
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-02T00:00:00Z",
 };
 
 const naidoo: ExportPerson = { title: "Mr.", name: "Nevon Naidoo", position: "Sales Manager", phone: "", mobile: "+27 63", email: "sales@prestgelab.co.za", is_primary: true };

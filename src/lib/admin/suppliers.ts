@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { containsPattern, parseScamFilter, whatsappAndScamFields, type ScamFilter } from "./buyers";
+import { BUYER_PRIORITIES, containsPattern, parseScamFilter, whatsappAndScamFields, type BuyerPriority, type PriorityFilter, type ScamFilter, type SortDirection } from "./buyers";
 import { applyContactFilters, contactFiltersParam, parseContactFilters, type ContactFilter } from "./contact-filters";
 import { line, paragraphs } from "./schemas";
 
@@ -9,6 +9,10 @@ import { line, paragraphs } from "./schemas";
 /** The longest search text; anything after it is ignored. */
 const SEARCH_MAX = 100;
 const PAGE_PATTERN = /^\d{1,6}$/;
+
+/** The columns the list can be sorted by (?sort=); see supplier-sort.ts. Name A to Z unless the address says otherwise. */
+export const SUPPLIER_SORTS = ["name", "country", "priority", "added", "updated"] as const;
+export type SupplierSort = (typeof SUPPLIER_SORTS)[number];
 
 export type SupplierFilters = {
   /** Part of a supplier name, or "" for no search. */
@@ -21,6 +25,10 @@ export type SupplierFilters = {
   has: ContactFilter[];
   /** Scam companies: "" shows every supplier, "hide" leaves them out, "only" shows just them. */
   scam: ScamFilter;
+  /** "" any supplier, "none" suppliers without a priority, or one priority (same choices as buyers). */
+  priority: PriorityFilter;
+  sort: SupplierSort;
+  dir: SortDirection;
   page: number;
 };
 
@@ -28,6 +36,11 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function parsePriority(value: string | undefined): PriorityFilter {
+  if (value === "none") return "none";
+  return (BUYER_PRIORITIES as readonly string[]).includes(value ?? "") ? (value as BuyerPriority) : "";
 }
 
 /** The filters in the address of the list. Malformed values fall back to no search and page 1. */
@@ -40,6 +53,9 @@ export function parseSupplierFilters(params: SearchParams): SupplierFilters {
     city: (firstValue(params.city) ?? "").trim().slice(0, SEARCH_MAX),
     has: parseContactFilters(params.has),
     scam: parseScamFilter(params.scam),
+    priority: parsePriority(firstValue(params.priority)),
+    sort: (SUPPLIER_SORTS as readonly string[]).includes(firstValue(params.sort) ?? "") ? (firstValue(params.sort) as SupplierSort) : "name",
+    dir: firstValue(params.dir) === "desc" ? "desc" : "asc",
     page: page >= 1 ? page : 1,
   };
 }
@@ -52,6 +68,9 @@ export function suppliersHref(filters: Partial<SupplierFilters>): string {
   if (filters.q) query.set("q", filters.q);
   if (filters.has && filters.has.length > 0) query.set("has", contactFiltersParam(filters.has));
   if (filters.scam) query.set("scam", filters.scam);
+  if (filters.priority) query.set("priority", filters.priority);
+  if (filters.sort && filters.sort !== "name") query.set("sort", filters.sort);
+  if (filters.dir === "desc") query.set("dir", "desc");
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/suppliers?${text}` : "/admin/suppliers";
@@ -67,6 +86,12 @@ export const supplierSchema = z.object({
   ...whatsappAndScamFields,
   email: line("Email", 200),
   website: line("Website", 300),
+  priority: z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value === "" || (BUYER_PRIORITIES as readonly string[]).includes(value), "Choose a priority")
+    .transform((value) => (value === "" ? null : (value as BuyerPriority))),
   makes: paragraphs("What they make", 1000),
   payment_terms: line("Payment terms", 300),
   notes: paragraphs("Notes", 5000),
@@ -78,6 +103,7 @@ type SupplierChain = {
   neq: (column: string, value: string) => SupplierChain;
   or: (filters: string) => SupplierChain;
   ilike: (column: string, pattern: string) => SupplierChain;
+  is: (column: string, value: null) => SupplierChain;
 };
 
 /** Narrows a query on suppliers to the ones matching every filter of the list (the page is not applied). */
@@ -88,5 +114,7 @@ export function applySupplierFilters<Q>(query: Q, filters: SupplierFilters): Q {
   if (filters.city) next = next.eq("city", filters.city);
   if (filters.q) next = next.ilike("name", containsPattern(filters.q));
   if (filters.scam) next = next.eq("is_scam", filters.scam === "only");
+  if (filters.priority === "none") next = next.is("priority", null);
+  else if (filters.priority) next = next.eq("priority", filters.priority);
   return applyContactFilters(next, filters.has) as unknown as Q;
 }

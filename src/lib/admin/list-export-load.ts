@@ -13,6 +13,7 @@ import {
   type ExportTable,
   type SupplierExportRow,
 } from "./list-export";
+import { sortSuppliers } from "./supplier-sort";
 import { applySupplierFilters, type SupplierFilters } from "./suppliers";
 
 // Loads every row of Admin > Buyers or Admin > Suppliers that matches the list's filters (all
@@ -75,9 +76,11 @@ export async function loadBuyerExport(supabase: SupabaseClient, filters: BuyerFi
 }
 
 export async function loadSupplierExport(supabase: SupabaseClient, filters: SupplierFilters): Promise<ExportTable> {
-  const rows = await readAll<SupplierExportRow>("suppliers", (from, to) =>
-    applySupplierFilters(supabase.from("suppliers").select(SUPPLIER_EXPORT_COLUMNS).order("name").order("id").range(from, to), filters) as unknown as PromiseLike<PageResult<SupplierExportRow>>,
+  const read = await readAll<SupplierExportRow>("suppliers", (from, to) =>
+    applySupplierFilters(supabase.from("suppliers").select(SUPPLIER_EXPORT_COLUMNS).order("id").range(from, to), filters) as unknown as PromiseLike<PageResult<SupplierExportRow>>,
   );
+  // In the list's own order (see supplier-sort.ts).
+  const rows = sortSuppliers(read, filters.sort, filters.dir);
   const people = await peopleBy(supabase, "supplier_id");
   return supplierExportTable(rows, people, filters);
 }

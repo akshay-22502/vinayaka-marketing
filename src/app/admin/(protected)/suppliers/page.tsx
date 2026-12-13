@@ -1,5 +1,6 @@
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { SearchIcon } from "@/components/admin/BuyerListControls";
 import { FilterMenu } from "@/components/admin/FilterMenu";
@@ -7,25 +8,100 @@ import { ExportLinks } from "@/components/admin/ExportLinks";
 import { canView } from "@/lib/admin/access";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
-import { SCAM_FILTERS, SCAM_FILTER_LABELS, SCAM_FILTER_SUMMARY, buyerPlace, distinctCities, type ScamFilter } from "@/lib/admin/buyers";
+import {
+  BUYER_PRIORITIES,
+  BUYER_PRIORITY_LABELS,
+  SCAM_FILTERS,
+  SCAM_FILTER_LABELS,
+  SCAM_FILTER_SUMMARY,
+  buyerPlace,
+  distinctCities,
+  type BuyerPriority,
+  type PriorityFilter,
+  type ScamFilter,
+} from "@/lib/admin/buyers";
 import { clampPage, pageCount, rangeForPage } from "@/lib/admin/quote-filters";
 import { CONTACT_FILTERS, CONTACT_FILTER_HINT, CONTACT_FILTER_LABELS, contactFiltersParam, contactSummary, toggleContactFilter } from "@/lib/admin/contact-filters";
 import { requireListsUnlocked } from "@/lib/admin/data-code";
 import { pageHref } from "@/lib/admin/data-code-paths";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { applySupplierFilters, parseSupplierFilters, suppliersHref } from "@/lib/admin/suppliers";
+import { SUPPLIER_SORTS, applySupplierFilters, parseSupplierFilters, suppliersHref, type SupplierFilters, type SupplierSort } from "@/lib/admin/suppliers";
+import { SUPPLIER_SORT_COLUMNS, SUPPLIER_SORT_LABELS, sortSuppliers, supplierHeadingSort, supplierSortLabel, type SupplierSortRow } from "@/lib/admin/supplier-sort";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-type SupplierListRow = { id: string; name: string; country: string; city: string; location: string; makes: string; is_scam: boolean };
+type SupplierListRow = { id: string; name: string; country: string; city: string; location: string; makes: string; is_scam: boolean; priority: BuyerPriority | null };
+
+const LIST_COLUMNS = "id, name, country, city, location, makes, is_scam, priority";
+/** Supabase returns at most 1000 rows a request, so the sort reads longer lists in pages. */
+const SORT_PAGE = 1000;
+const SORT_MAX_ROWS = 20_000;
 
 // Same look as the admin form fields (Field.tsx is a client module, so its class is not imported here).
 const searchInput =
   "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+
+const PRIORITY_FILTER_LABELS: Record<PriorityFilter, string> = { "": "All priorities", ...BUYER_PRIORITY_LABELS, none: "No priority set" };
+
+const PRIORITY_BADGE: Record<BuyerPriority, string> = {
+  high: "bg-orange-100 text-orange-900 ring-orange-300",
+  medium: "bg-slate-100 text-slate-800 ring-slate-300",
+  low: "bg-white text-slate-600 ring-slate-200",
+};
+
+/** The Sort menu: every sort, each way round. A new sort starts again at page 1. */
+function sortOptions(filters: SupplierFilters) {
+  return SUPPLIER_SORTS.flatMap((sort) =>
+    (["asc", "desc"] as const).map((dir) => ({
+      href: suppliersHref({ ...filters, sort, dir, page: 1 }),
+      label: supplierSortLabel(sort, dir),
+      active: filters.sort === sort && filters.dir === dir,
+    })),
+  );
+}
+
+/** A column heading whose name is a link that sorts the list by it (tap again for the other way round). */
+function SortHeading({ filters, column, className, children }: { filters: SupplierFilters; column: SupplierSort; className: string; children?: ReactNode }) {
+  const active = filters.sort === column;
+  const next = supplierHeadingSort(filters, column);
+  const name = SUPPLIER_SORT_LABELS[column].column;
+  return (
+    <th scope="col" className={className} aria-sort={active ? (filters.dir === "asc" ? "ascending" : "descending") : undefined}>
+      <div className={`flex items-center gap-1 ${className.includes("text-right") ? "justify-end" : ""}`}>
+        <Link
+          href={suppliersHref({ ...filters, ...next, page: 1 })}
+          scroll={false}
+          aria-current={active ? "true" : undefined}
+          aria-label={`${name}: sort by ${supplierSortLabel(next.sort, next.dir)}`}
+          className="heading-sort"
+        >
+          {name}
+          <SortArrow state={active ? filters.dir : null} />
+        </Link>
+        {children}
+      </div>
+    </th>
+  );
+}
+
+function SortArrow({ state }: { state: "asc" | "desc" | null }) {
+  if (state === null) {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 text-slate-400" fill="currentColor">
+        <path d="M10 3.5a.75.75 0 0 1 .55.24l3 3.25a.75.75 0 1 1-1.1 1.02L10 5.35 7.55 8a.75.75 0 1 1-1.1-1.02l3-3.25A.75.75 0 0 1 10 3.5Zm-3.53 8.47a.75.75 0 0 1 1.06.04L10 14.65 12.45 12a.75.75 0 1 1 1.1 1.02l-3 3.25a.75.75 0 0 1-1.1 0l-3-3.25a.75.75 0 0 1 .02-1.05Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className={`size-4 ${state === "desc" ? "rotate-180" : ""}`} fill="currentColor">
+      <path d="M10 4a.75.75 0 0 1 .53.22l4.25 4.25a.75.75 0 0 1-1.06 1.06l-2.97-2.97V15.25a.75.75 0 0 1-1.5 0V6.56L6.28 9.53a.75.75 0 0 1-1.06-1.06l4.25-4.25A.75.75 0 0 1 10 4Z" />
+    </svg>
+  );
+}
 export default async function SuppliersPage({ searchParams }: Props) {
   const { userId, supabase, access } = await requireAdmin("suppliers", "view");
   const params = await searchParams;
@@ -42,21 +118,31 @@ export default async function SuppliersPage({ searchParams }: Props) {
   const countries = distinctCities(placeRows.map((row) => ({ city: row.country })));
   const cities = distinctCities(placeRows.filter((row) => !filters.country || row.country === filters.country));
 
-  // Counted first, so a page past the end can be pulled back to the last page.
-  const countQuery = applySupplierFilters(supabase.from("suppliers").select("id", { count: "exact", head: true }), filters);
-  const counted = await countQuery;
-  if (counted.error) throw new Error(`Could not count suppliers: ${counted.error.message}`);
+  // Every matching supplier's sort columns are read and sorted here (see supplier-sort.ts), then
+  // one page of them is loaded in that order.
+  const sortRows: SupplierSortRow[] = [];
+  for (let at = 0; at < SORT_MAX_ROWS; at += SORT_PAGE) {
+    const result = await applySupplierFilters(supabase.from("suppliers").select(SUPPLIER_SORT_COLUMNS).order("id").range(at, at + SORT_PAGE - 1), filters);
+    if (result.error) throw new Error(`Could not load suppliers: ${result.error.message}`);
+    const batch = (result.data ?? []) as unknown as SupplierSortRow[];
+    sortRows.push(...batch);
+    if (batch.length < SORT_PAGE) break;
+  }
+  const ordered = sortSuppliers(sortRows, filters.sort, filters.dir).map((row) => row.id);
 
-  const total = counted.count ?? 0;
+  const total = ordered.length;
   const page = clampPage(filters.page, total);
   const pages = pageCount(total);
   const { from, to } = rangeForPage(page);
 
-  // By name; the id breaks ties so a supplier never moves between pages.
-  const listQuery = applySupplierFilters(supabase.from("suppliers").select("id, name, country, city, location, makes, is_scam").order("name").order("id").range(from, to), filters);
-  const listed = await listQuery;
-  if (listed.error) throw new Error(`Could not load suppliers: ${listed.error.message}`);
-  const rows = (listed.data ?? []) as SupplierListRow[];
+  const pageIds = ordered.slice(from, to + 1);
+  let rows: SupplierListRow[] = [];
+  if (pageIds.length > 0) {
+    const listed = await supabase.from("suppliers").select(LIST_COLUMNS).in("id", pageIds);
+    if (listed.error) throw new Error(`Could not load suppliers: ${listed.error.message}`);
+    const byId = new Map(((listed.data ?? []) as unknown as SupplierListRow[]).map((row) => [row.id, row]));
+    rows = pageIds.flatMap((id) => byId.get(id) ?? []);
+  }
 
   // How many purchases each listed supplier has. A failed lookup only leaves the column empty.
   const purchaseCount = new Map<string, number>();
@@ -75,7 +161,13 @@ export default async function SuppliersPage({ searchParams }: Props) {
     }
   }
 
-  const anyFilter = filters.q !== "" || filters.country !== "" || filters.city !== "" || filters.has.length > 0 || filters.scam !== "";
+  const anyFilter = filters.q !== "" || filters.country !== "" || filters.city !== "" || filters.has.length > 0 || filters.scam !== "" || filters.priority !== "";
+  const sorted = { sort: filters.sort, dir: filters.dir };
+  const priorityOptions = (["", ...BUYER_PRIORITIES, "none"] as PriorityFilter[]).map((priority) => ({
+    href: suppliersHref({ ...filters, priority, page: 1 }),
+    label: PRIORITY_FILTER_LABELS[priority],
+    active: filters.priority === priority,
+  }));
 
   return (
     <>
@@ -90,12 +182,15 @@ export default async function SuppliersPage({ searchParams }: Props) {
       />
 
       <ListToolbar
-        clearHref={anyFilter ? "/admin/suppliers" : null}
+        clearHref={anyFilter ? suppliersHref(sorted) : null}
         search={
           <form action="/admin/suppliers" method="get" role="search" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_auto]">
             {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
             {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}
             {filters.scam ? <input type="hidden" name="scam" value={filters.scam} /> : null}
+            {filters.priority ? <input type="hidden" name="priority" value={filters.priority} /> : null}
+            {filters.sort !== "name" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
+            {filters.dir === "desc" ? <input type="hidden" name="dir" value="desc" /> : null}
             <div className="relative min-w-0">
               <label htmlFor="supplier-search" className="sr-only">
                 Search by name
@@ -133,6 +228,14 @@ export default async function SuppliersPage({ searchParams }: Props) {
         }
         filters={
           <>
+            <FilterMenu label="Sort" groupLabel="Sort the list" value={supplierSortLabel(filters.sort, filters.dir)} narrowed={false} options={sortOptions(filters)} />
+            <FilterMenu
+              label="Priority"
+              groupLabel="Filter by priority"
+              value={filters.priority === "" ? "All" : PRIORITY_FILTER_LABELS[filters.priority]}
+              narrowed={filters.priority !== ""}
+              options={priorityOptions}
+            />
             <FilterMenu
               label="Country"
               groupLabel="Filter by country"
@@ -186,12 +289,11 @@ export default async function SuppliersPage({ searchParams }: Props) {
           </ListSummary>
           <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
-              <caption className="sr-only">Suppliers, by name</caption>
+              <caption className="sr-only">Suppliers, sorted by {supplierSortLabel(filters.sort, filters.dir)}</caption>
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
-                  <th scope="col" className={headCell}>
-                    Supplier
-                  </th>
+                  <SortHeading filters={filters} column="name" className={headCell} />
+                  <SortHeading filters={filters} column="priority" className={headCell} />
                   <th scope="col" className={`${headCell} hidden md:table-cell`}>
                     What they make
                   </th>
@@ -213,6 +315,13 @@ export default async function SuppliersPage({ searchParams }: Props) {
                         {row.name}
                       </Link>
                       <span className="mt-1 block text-xs text-slate-600">{buyerPlace({ location: row.location, city: row.city, state: "" }, row.country)}</span>
+                    </td>
+                    <td className={cell}>
+                      {row.priority ? (
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${PRIORITY_BADGE[row.priority]}`}>{BUYER_PRIORITY_LABELS[row.priority]}</span>
+                      ) : (
+                        <span className="text-slate-500">–</span>
+                      )}
                     </td>
                     <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>{row.makes || "–"}</td>
                     <td className={`${cell} text-right tabular-nums`}>{purchaseCount.get(row.id) ?? 0}</td>
