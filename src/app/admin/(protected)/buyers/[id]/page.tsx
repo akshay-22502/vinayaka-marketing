@@ -299,6 +299,14 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const emailLog = logs.filter((entry) => entry.kind === "email");
   const callLog = logs.filter((entry) => entry.kind === "call");
   const campaignEmails = (campaignResult.data ?? []) as unknown as CampaignEmailRow[];
+  // WhatsApp campaign messages, for the Campaign log. A failed lookup only leaves them out.
+  const whatsappResult = await supabase
+    .from("whatsapp_campaign_recipients")
+    .select("id, campaign_id, sent_at, whatsapp_campaigns(name)")
+    .eq("buyer_id", id)
+    .order("sent_at", { ascending: false });
+  if (whatsappResult.error) console.error("Could not load the buyer's WhatsApp campaign messages", whatsappResult.error);
+  const whatsappMessages = (whatsappResult.data ?? []) as unknown as { id: string; campaign_id: string; sent_at: string; whatsapp_campaigns: { name: string } | null }[];
 
   const call = telHref(buyer.mobile) ?? telHref(buyer.phone);
   const whatsapp = whatsappHref(companyWhatsapp(buyer));
@@ -514,6 +522,24 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                   ))}
                 </ol>
               )}
+              {whatsappMessages.length > 0 ? (
+                <>
+                  <h4 className="mt-6 text-sm font-semibold text-slate-800">WhatsApp campaigns</h4>
+                  <ol className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
+                    {whatsappMessages.map((sent) => (
+                      <li key={sent.id} className="py-3">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-900">WhatsApp</span>
+                          <Link href={`/admin/whatsapp/${sent.campaign_id}`} className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]">
+                            {sent.whatsapp_campaigns?.name ?? "Deleted campaign"}
+                          </Link>
+                        </p>
+                        <p className="mt-1 text-xs text-slate-600">Messaged {formatDateTimeIst(sent.sent_at)}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
             </>
           ) : null}
         </section>

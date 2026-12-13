@@ -153,6 +153,8 @@ export function allowedPaths(access: AdminAccess): string[] {
   for (const section of ADMIN_SECTIONS) {
     const path = SECTION_PATHS[section];
     if (path && canView(access, section)) paths.push(path);
+    // WhatsApp campaigns are part of the Campaigns section.
+    if (section === "campaigns" && canView(access, section)) paths.push("/admin/whatsapp");
   }
   if (access.isSuper) paths.push("/admin/team", "/admin/team/roles", "/admin/team/log");
   return paths;
