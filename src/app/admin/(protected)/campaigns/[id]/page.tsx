@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CampaignStatusBadge } from "@/components/admin/CampaignStatusBadge";
+import { AudienceSwitch } from "@/components/admin/AudienceSwitch";
 import { CheckboxGroup } from "@/components/admin/CheckboxGroup";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
@@ -92,66 +93,76 @@ function CampaignFields({
   return (
     <div key={campaign?.updated_at ?? "new"} className="space-y-6">
       <Field label="Campaign name" name="name" required maxLength={120} defaultValue={campaign?.name} hint="For example UAE traders intro, December 2026." />
-      <Field
-        label="Send to"
-        name="audience"
-        type="select"
-        defaultValue={campaign?.audience ?? audience}
-        options={CAMPAIGN_AUDIENCES.map((value) => ({ value, label: CAMPAIGN_AUDIENCE_LABELS[value] }))}
-        hint="Suppliers are the manufacturers in Admin > Suppliers. For suppliers only the supplier country below counts."
-      />
-      <Field
-        label="Supplier country (supplier campaigns)"
-        name="supplier_country"
-        type="select"
-        defaultValue={campaign?.supplier_country ?? ""}
-        options={[{ value: "", label: "All countries" }, ...supplierCountries.map((value) => ({ value, label: value }))]}
-      />
-      <Field
-        label="Buyer country (buyer campaigns)"
-        name="country"
-        type="select"
-        defaultValue={campaign?.country ?? ""}
-        options={[
-          { value: "", label: "All countries" },
-          ...CAMPAIGN_COUNTRIES.map((value) => ({ value, label: campaignCountryLabel(value) })),
-        ]}
-      />
-      <CheckboxGroup
-        legend="Send to buyers whose status is (buyer campaigns)"
-        name="buyer_statuses"
-        options={BUYER_STATUSES.map((status) => ({ value: status, label: BUYER_STATUS_LABELS[status] }))}
-        selected={campaign?.buyer_statuses ?? ["not_contacted"]}
-        hint="The company status, set by hand in each buyer's Company log. Buyers without an email address, and buyers who unsubscribed, are always left out."
-      />
-      <fieldset className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-800">Use the buyers&apos; campaign log (buyer campaigns)</legend>
+      <AudienceSwitch
+        initial={campaign?.audience ?? audience}
+        buyerFields={
+          <>
+            <Field
+              label="Buyer country (buyer campaigns)"
+              name="country"
+              type="select"
+              defaultValue={campaign?.country ?? ""}
+              options={[
+                { value: "", label: "All countries" },
+                ...CAMPAIGN_COUNTRIES.map((value) => ({ value, label: campaignCountryLabel(value) })),
+              ]}
+            />
+            <CheckboxGroup
+              legend="Send to buyers whose status is (buyer campaigns)"
+              name="buyer_statuses"
+              options={BUYER_STATUSES.map((status) => ({ value: status, label: BUYER_STATUS_LABELS[status] }))}
+              selected={campaign?.buyer_statuses ?? ["not_contacted"]}
+              hint="The company status, set by hand in each buyer's Company log. Buyers without an email address, and buyers who unsubscribed, are always left out."
+            />
+            <fieldset className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <legend className="px-1 text-sm font-semibold text-slate-800">Use the buyers&apos; campaign log (buyer campaigns)</legend>
+              <Field
+                label="Follow-up of"
+                name="follows_campaign_id"
+                type="select"
+                defaultValue={campaign?.follows_campaign_id ?? ""}
+                options={[
+                  { value: "", label: "Not a follow-up" },
+                  ...campaigns.filter((option) => option.id !== campaign?.id).map((option) => ({ value: option.id, label: `Only buyers who got "${option.name}"` })),
+                ]}
+                hint="For a series: step 2 goes only to buyers who got step 1."
+              />
+              <label className={tickRow}>
+                <input type="checkbox" name="only_new" defaultChecked={campaign?.only_new ?? false} className={tickBox} />
+                <span>
+                  <span className="font-semibold">Only buyers no campaign has reached yet</span>
+                  <span className="block text-slate-600">For an intro email, so nobody gets a first intro twice.</span>
+                </span>
+              </label>
+              <label className={tickRow}>
+                <input type="checkbox" name="skip_replied" defaultChecked={campaign?.skip_replied ?? true} className={tickBox} />
+                <span>
+                  <span className="font-semibold">Leave out buyers who replied</span>
+                  <span className="block text-slate-600">Replied in their Campaign log or Email log.</span>
+                </span>
+              </label>
+            </fieldset>
+          </>
+        }
+        supplierFields={
+          <Field
+            label="Supplier country (supplier campaigns)"
+            name="supplier_country"
+            type="select"
+            defaultValue={campaign?.supplier_country ?? ""}
+            options={[{ value: "", label: "All countries" }, ...supplierCountries.map((value) => ({ value, label: value }))]}
+          />
+        }
+      >
         <Field
-          label="Follow-up of"
-          name="follows_campaign_id"
+          label="Send to"
+          name="audience"
           type="select"
-          defaultValue={campaign?.follows_campaign_id ?? ""}
-          options={[
-            { value: "", label: "Not a follow-up" },
-            ...campaigns.filter((option) => option.id !== campaign?.id).map((option) => ({ value: option.id, label: `Only buyers who got "${option.name}"` })),
-          ]}
-          hint="For a series: step 2 goes only to buyers who got step 1."
+          defaultValue={campaign?.audience ?? audience}
+          options={CAMPAIGN_AUDIENCES.map((value) => ({ value, label: CAMPAIGN_AUDIENCE_LABELS[value] }))}
+          hint="Suppliers are the manufacturers in Admin > Suppliers."
         />
-        <label className={tickRow}>
-          <input type="checkbox" name="only_new" defaultChecked={campaign?.only_new ?? false} className={tickBox} />
-          <span>
-            <span className="font-semibold">Only buyers no campaign has reached yet</span>
-            <span className="block text-slate-600">For an intro email, so nobody gets a first intro twice.</span>
-          </span>
-        </label>
-        <label className={tickRow}>
-          <input type="checkbox" name="skip_replied" defaultChecked={campaign?.skip_replied ?? true} className={tickBox} />
-          <span>
-            <span className="font-semibold">Leave out buyers who replied</span>
-            <span className="block text-slate-600">Replied in their Campaign log or Email log.</span>
-          </span>
-        </label>
-      </fieldset>
+      </AudienceSwitch>
       <Field label="Notes" name="notes" type="textarea" rows={3} maxLength={2000} defaultValue={campaign?.notes} hint="Only you see these." />
     </div>
   );

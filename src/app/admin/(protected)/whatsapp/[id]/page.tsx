@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AudienceSwitch } from "@/components/admin/AudienceSwitch";
 import { CheckboxGroup } from "@/components/admin/CheckboxGroup";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
@@ -32,35 +33,45 @@ function CampaignFields({ campaign, supplierCountries, audience }: { campaign: W
   return (
     <div key={campaign?.updated_at ?? "new"} className="space-y-6">
       <Field label="Campaign name" name="name" required maxLength={120} defaultValue={campaign?.name} hint="For example UAE contractors, December 2026." />
-      <Field
-        label="Send to"
-        name="audience"
-        type="select"
-        defaultValue={campaign?.audience ?? audience}
-        options={CAMPAIGN_AUDIENCES.map((value) => ({ value, label: CAMPAIGN_AUDIENCE_LABELS[value] }))}
-        hint="For suppliers only the supplier country below counts."
-      />
-      <Field
-        label="Buyer country (buyer campaigns)"
-        name="country"
-        type="select"
-        defaultValue={campaign?.country ?? ""}
-        options={[{ value: "", label: "All countries" }, ...CAMPAIGN_COUNTRIES.map((value) => ({ value, label: campaignCountryLabel(value) }))]}
-      />
-      <CheckboxGroup
-        legend="Send to buyers whose status is (buyer campaigns)"
-        name="buyer_statuses"
-        options={BUYER_STATUSES.map((status) => ({ value: status, label: BUYER_STATUS_LABELS[status] }))}
-        selected={campaign?.buyer_statuses ?? ["not_contacted"]}
-        hint="Companies marked as a scam are always left out."
-      />
-      <Field
-        label="Supplier country (supplier campaigns)"
-        name="supplier_country"
-        type="select"
-        defaultValue={campaign?.supplier_country ?? ""}
-        options={[{ value: "", label: "All countries" }, ...supplierCountries.map((value) => ({ value, label: value }))]}
-      />
+      <AudienceSwitch
+        initial={campaign?.audience ?? audience}
+        buyerFields={
+          <>
+            <Field
+              label="Buyer country"
+              name="country"
+              type="select"
+              defaultValue={campaign?.country ?? ""}
+              options={[{ value: "", label: "All countries" }, ...CAMPAIGN_COUNTRIES.map((value) => ({ value, label: campaignCountryLabel(value) }))]}
+            />
+            <CheckboxGroup
+              legend="Send to buyers whose status is"
+              name="buyer_statuses"
+              options={BUYER_STATUSES.map((status) => ({ value: status, label: BUYER_STATUS_LABELS[status] }))}
+              selected={campaign?.buyer_statuses ?? ["not_contacted"]}
+              hint="Companies marked as a scam are always left out."
+            />
+          </>
+        }
+        supplierFields={
+          <Field
+            label="Supplier country"
+            name="supplier_country"
+            type="select"
+            defaultValue={campaign?.supplier_country ?? ""}
+            options={[{ value: "", label: "All countries" }, ...supplierCountries.map((value) => ({ value, label: value }))]}
+            hint="Only countries you have suppliers in are listed. Companies marked as a scam are always left out."
+          />
+        }
+      >
+        <Field
+          label="Send to"
+          name="audience"
+          type="select"
+          defaultValue={campaign?.audience ?? audience}
+          options={CAMPAIGN_AUDIENCES.map((value) => ({ value, label: CAMPAIGN_AUDIENCE_LABELS[value] }))}
+        />
+      </AudienceSwitch>
       <Field
         label="Message"
         name="message"

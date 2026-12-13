@@ -43,7 +43,13 @@ test("a WhatsApp campaign lists buyers with a number and logs who was messaged",
   await page.goto("/admin/whatsapp");
   await page.getByRole("link", { name: "New WhatsApp campaign" }).click();
   await page.getByLabel("Campaign name").fill(company("intro"));
-  await page.getByLabel("Buyer country (buyer campaigns)").selectOption({ label: "India" });
+  // Only the country box for the chosen audience shows.
+  await expect(page.getByLabel("Supplier country")).toBeHidden();
+  await page.getByLabel("Send to", { exact: true }).selectOption("suppliers");
+  await expect(page.getByLabel("Supplier country")).toBeVisible();
+  await expect(page.getByLabel("Buyer country")).toBeHidden();
+  await page.getByLabel("Send to", { exact: true }).selectOption("buyers");
+  await page.getByLabel("Buyer country").selectOption({ label: "India" });
   await page.getByRole("button", { name: "Save campaign" }).click();
   await expect(page.getByRole("heading", { level: 1, name: company("intro") })).toBeVisible();
 
