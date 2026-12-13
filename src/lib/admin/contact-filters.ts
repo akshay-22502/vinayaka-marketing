@@ -6,28 +6,30 @@
 // The Contact filter still narrows together with the other filters (country, status, ...). "Phone" counts the Phone field or the
 // Mobile / WhatsApp field. "contact" (the first pill) is a way to reach them: email or any phone.
 
-export const CONTACT_FIELDS = ["contact", "email", "phone", "website", "person"] as const;
+export const CONTACT_FIELDS = ["contact", "email", "phone", "whatsapp", "website", "person"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 
 /** A field that must be filled in ("email") or must be blank ("no-email"). */
 export type ContactFilter = ContactField | `no-${ContactField}`;
 
 /** The filters offered, in the order they show. */
-export const CONTACT_FILTERS: readonly ContactFilter[] = ["contact", "email", "phone", "website", "person", "no-contact", "no-email", "no-phone"];
+export const CONTACT_FILTERS: readonly ContactFilter[] = ["contact", "email", "phone", "whatsapp", "website", "person", "no-contact", "no-email", "no-phone"];
 
 export const CONTACT_FILTER_LABELS: Record<ContactFilter, string> = {
   contact: "Has email or phone",
   email: "Has email",
   phone: "Has phone",
+  whatsapp: "Has WhatsApp",
   website: "Has website",
   person: "Has contact person",
   "no-contact": "No email or phone",
   "no-email": "No email",
   "no-phone": "No phone",
+  "no-whatsapp": "No WhatsApp",
   "no-website": "No website",
   "no-person": "No contact person",
 };
-// "No website" and "No contact person" are understood in the address but not offered as pills.
+// "No WhatsApp", "No website" and "No contact person" are understood in the address but not offered as pills.
 
 const ALL_FILTERS = Object.keys(CONTACT_FILTER_LABELS) as ContactFilter[];
 
@@ -60,6 +62,8 @@ const COLUMNS: Record<ContactField, readonly string[]> = {
   contact: ["email", "phone", "mobile"],
   email: ["email"],
   phone: ["phone", "mobile"],
+  // The WhatsApp number, or the mobile when that is left blank (as companyWhatsapp() reads it).
+  whatsapp: ["whatsapp", "mobile"],
   website: ["website"],
   person: ["contact_person"],
 };
