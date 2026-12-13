@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BUYER_STATUSES } from "./buyers";
 import { CAMPAIGN_AUDIENCES, CAMPAIGN_COUNTRIES, firstName, type CampaignAudience, type CampaignCountry } from "./campaigns";
-import { paragraphs } from "./schemas";
+import { UUID_PATTERN, paragraphs } from "./schemas";
 
 // WhatsApp campaigns: a message to every buyer (or supplier) with a WhatsApp number. Nothing is
 // sent by the server. The admin page lists each contact with a button that opens WhatsApp on the
@@ -149,6 +149,11 @@ export const whatsappCampaignSchema = z.object({
   buyer_statuses: z
     .array(z.enum(BUYER_STATUSES, { error: "Choose buyer statuses from the list" }))
     .min(1, "Choose at least one buyer status"),
+  buyer_type_ids: z
+    .array(z.string().regex(UUID_PATTERN, "Choose buyer types from the list"))
+    .max(50)
+    .default([])
+    .transform((ids) => [...new Set(ids.map((id) => id.toLowerCase()))]),
   message: paragraphs("Message", WHATSAPP_MESSAGE_MAX).refine((value) => value.length > 0, "Write the message"),
   notes: paragraphs("Notes", 2000),
 });
@@ -165,6 +170,8 @@ export function whatsappCampaignFormInput(form: FormData): Record<string, unknow
     country: audience === "suppliers" ? "" : (form.get("country") ?? ""),
     supplier_country: audience === "suppliers" ? (form.get("supplier_country") ?? "") : "",
     buyer_statuses: audience === "suppliers" && statuses.length === 0 ? ["not_contacted"] : statuses,
+    // Buyer types: none ticked means every type.
+    buyer_type_ids: audience === "suppliers" ? [] : form.getAll("buyer_type_ids"),
     message: form.get("message") ?? "",
     notes: form.get("notes") ?? "",
   };

@@ -87,6 +87,24 @@ describe("whatsappCampaignSchema", () => {
     if (parsed.success) expect(parsed.data).toMatchObject({ country: "AE", supplier_country: null, buyer_statuses: ["not_contacted"] });
   });
 
+  it("reads ticked buyer types, and none for supplier campaigns", () => {
+    const id = "6f1c1a2e-0000-4000-8000-000000000001";
+    const form = new FormData();
+    form.set("name", "Contractors");
+    form.append("buyer_statuses", "not_contacted");
+    form.append("buyer_type_ids", id.toUpperCase());
+    form.append("buyer_type_ids", id);
+    form.set("message", "Hi");
+    const parsed = whatsappCampaignSchema.safeParse(whatsappCampaignFormInput(form));
+    expect(parsed.success && parsed.data.buyer_type_ids).toEqual([id]);
+    form.set("audience", "suppliers");
+    const suppliers = whatsappCampaignSchema.safeParse(whatsappCampaignFormInput(form));
+    expect(suppliers.success && suppliers.data.buyer_type_ids).toEqual([]);
+    form.set("audience", "buyers");
+    form.append("buyer_type_ids", "not-an-id");
+    expect(whatsappCampaignSchema.safeParse(whatsappCampaignFormInput(form)).success).toBe(false);
+  });
+
   it("needs a message", () => {
     const form = new FormData();
     form.set("name", "X");

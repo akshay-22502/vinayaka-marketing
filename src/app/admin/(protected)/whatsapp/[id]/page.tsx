@@ -29,7 +29,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: id === "new" ? "New WhatsApp campaign" : "WhatsApp campaign" };
 }
 
-function CampaignFields({ campaign, supplierCountries, audience }: { campaign: WhatsappCampaignRow | null; supplierCountries: readonly string[]; audience: string }) {
+type BuyerTypeOption = { id: string; name: string };
+
+/** "UAE · Not contacted · Contractor": the campaign's audience, with its buyer types. */
+function audienceLine(campaign: WhatsappCampaignRow, types: readonly BuyerTypeOption[]): string {
+  const text = campaignAudienceText(campaign, BUYER_STATUS_LABELS);
+  if (campaign.audience === "suppliers" || campaign.buyer_type_ids.length === 0) return text;
+  const names = campaign.buyer_type_ids.map((id) => types.find((type) => type.id === id)?.name ?? "deleted type");
+  return `${text} · ${names.join(", ")}`;
+}
+
+function CampaignFields({
+  campaign,
+  supplierCountries,
+  audience,
+  buyerTypes,
+}: {
+  campaign: WhatsappCampaignRow | null;
+  supplierCountries: readonly string[];
+  audience: string;
+  buyerTypes: readonly BuyerTypeOption[];
+}) {
   return (
     <div key={campaign?.updated_at ?? "new"} className="space-y-6">
       <Field label="Campaign name" name="name" required maxLength={120} defaultValue={campaign?.name} hint="For example UAE contractors, December 2026." />
@@ -51,6 +71,15 @@ function CampaignFields({ campaign, supplierCountries, audience }: { campaign: W
               selected={campaign?.buyer_statuses ?? ["not_contacted"]}
               hint="Companies marked as a scam are always left out."
             />
+            {buyerTypes.length > 0 ? (
+              <CheckboxGroup
+                legend="Only these buyer types"
+                name="buyer_type_ids"
+                options={buyerTypes.map((type) => ({ value: type.id, label: type.name }))}
+                selected={campaign?.buyer_type_ids ?? []}
+                hint="Tick none to send to every type, including buyers with no type set."
+              />
+            ) : null}
           </>
         }
         supplierFields={
@@ -96,6 +125,10 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
   const supplierCountryRows = await supabase.from("suppliers").select("country");
   if (supplierCountryRows.error) console.error("Could not load the supplier countries", supplierCountryRows.error);
   const supplierCountries = distinctCities(((supplierCountryRows.data ?? []) as { country: string }[]).map((row) => ({ city: row.country })));
+  // The buyer types, for "Only these buyer types". A failed lookup only leaves the choice out.
+  const typeRows = await supabase.from("buyer_types").select("id, name").order("sort_order").order("name");
+  if (typeRows.error) console.error("Could not load the buyer types", typeRows.error);
+  const buyerTypes = (typeRows.data ?? []) as BuyerTypeOption[];
 
   if (id === "new") {
     return (
@@ -108,7 +141,7 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
         </div>
         <div className="mt-8 max-w-2xl">
           <EntityForm action={saveWhatsappCampaign} listHref="/admin/whatsapp" submitLabel="Save campaign">
-            <CampaignFields campaign={null} supplierCountries={supplierCountries} audience={query.audience === "suppliers" ? "suppliers" : "buyers"} />
+            <CampaignFields campaign={null} supplierCountries={supplierCountries} audience={query.audience === "suppliers" ? "suppliers" : "buyers"} buyerTypes={buyerTypes} />
           </EntityForm>
         </div>
       </>
@@ -137,7 +170,7 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
         All WhatsApp campaigns
       </Link>
       <div className="mt-3">
-        <PageHeader title={campaign.name} intro={campaignAudienceText(campaign, BUYER_STATUS_LABELS)} />
+        <PageHeader title={campaign.name} intro={audienceLine(campaign, buyerTypes)} />
       </div>
 
       <dl className="mt-6 grid grid-cols-3 gap-3 sm:max-w-xl">
@@ -244,7 +277,7 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
         </h2>
         <div className="mt-4">
           <EntityForm action={saveWhatsappCampaign} id={campaign.id} listHref="/admin/whatsapp" submitLabel="Save campaign">
-            <CampaignFields campaign={campaign} supplierCountries={supplierCountries} audience={campaign.audience} />
+            <CampaignFields campaign={campaign} supplierCountries={supplierCountries} audience={campaign.audience} buyerTypes={buyerTypes} />
           </EntityForm>
         </div>
         <DeleteButton id={campaign.id} name={campaign.name} noun="campaign" action={deleteWhatsappCampaign} listHref="/admin/whatsapp" />

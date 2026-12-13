@@ -14,10 +14,12 @@ const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
 
 export default async function WhatsappCampaignsPage() {
   const { supabase } = await requireAdmin("campaigns", "view");
-  const [listed, recipients] = await Promise.all([
+  const [listed, recipients, types] = await Promise.all([
     supabase.from("whatsapp_campaigns").select(WHATSAPP_CAMPAIGN_COLUMNS).order("created_at", { ascending: false }),
     supabase.from("whatsapp_campaign_recipients").select("campaign_id, sent_at"),
+    supabase.from("buyer_types").select("id, name"),
   ]);
+  const typeNames = new Map(((types.data ?? []) as { id: string; name: string }[]).map((type) => [type.id, type.name]));
   if (listed.error) throw new Error(`Could not load WhatsApp campaigns: ${listed.error.message}`);
   if (recipients.error) throw new Error(`Could not load who was messaged: ${recipients.error.message}`);
   const rows = (listed.data ?? []) as WhatsappCampaignRow[];
@@ -68,7 +70,12 @@ export default async function WhatsappCampaignsPage() {
                       <Link href={`/admin/whatsapp/${row.id}`} className="font-semibold text-navy underline underline-offset-4">
                         {row.name}
                       </Link>
-                      <span className="mt-1 block text-xs text-slate-600">{campaignAudienceText(row, BUYER_STATUS_LABELS)}</span>
+                      <span className="mt-1 block text-xs text-slate-600">
+                        {campaignAudienceText(row, BUYER_STATUS_LABELS)}
+                        {row.audience === "buyers" && row.buyer_type_ids.length > 0
+                          ? ` · ${row.buyer_type_ids.map((id) => typeNames.get(id) ?? "deleted type").join(", ")}`
+                          : ""}
+                      </span>
                     </td>
                     <td className={`${cell} text-right tabular-nums`}>
                       {count?.sent ?? 0}

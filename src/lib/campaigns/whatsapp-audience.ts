@@ -10,13 +10,15 @@ export type WhatsappCampaignRow = {
   country: CampaignCountry | null;
   supplier_country: string | null;
   buyer_statuses: string[];
+  /** Only buyers of these types; empty for every type. */
+  buyer_type_ids: string[];
   message: string;
   notes: string;
   created_at: string;
   updated_at: string;
 };
 
-export const WHATSAPP_CAMPAIGN_COLUMNS = "id, name, audience, country, supplier_country, buyer_statuses, message, notes, created_at, updated_at";
+export const WHATSAPP_CAMPAIGN_COLUMNS = "id, name, audience, country, supplier_country, buyer_statuses, buyer_type_ids, message, notes, created_at, updated_at";
 
 const BUYER_COLUMNS = "id, company, country, contact_person, city, whatsapp, mobile";
 const SUPPLIER_COLUMNS = "id, company:name, country, contact_person, city, whatsapp, mobile";
@@ -29,13 +31,13 @@ async function doneIds(supabase: SupabaseClient, campaignId: string, column: "bu
 }
 
 /**
- * The buyers (by country and status) or suppliers (by country) a WhatsApp campaign matches, never
+ * The buyers (by country, status and type) or suppliers (by country) a WhatsApp campaign matches, never
  * one marked as a scam, split into who to message now, who has no number and who is done.
  * Runs with the admin's session, so row level security (and the admin's countries) applies.
  */
 export async function loadWhatsappAudience(
   supabase: SupabaseClient,
-  campaign: Pick<WhatsappCampaignRow, "id" | "audience" | "country" | "supplier_country" | "buyer_statuses" | "message">,
+  campaign: Pick<WhatsappCampaignRow, "id" | "audience" | "country" | "supplier_country" | "buyer_statuses" | "buyer_type_ids" | "message">,
 ): Promise<WhatsappAudience> {
   if (campaign.audience === "suppliers") {
     let query = supabase.from("suppliers").select(SUPPLIER_COLUMNS).eq("is_scam", false).order("name").order("id");
@@ -47,6 +49,7 @@ export async function loadWhatsappAudience(
   let query = supabase.from("wholesale_buyers").select(BUYER_COLUMNS).in("status", campaign.buyer_statuses).eq("is_scam", false).order("company").order("id");
   const countries = campaignBuyerCountries(campaign.country);
   if (countries) query = query.in("country", countries);
+  if (campaign.buyer_type_ids?.length) query = query.in("buyer_type_id", campaign.buyer_type_ids);
   const [buyers, done] = await Promise.all([query, doneIds(supabase, campaign.id, "buyer_id")]);
   if (buyers.error) throw new Error(`Could not load the campaign's buyers: ${buyers.error.message}`);
   return splitWhatsappAudience((buyers.data ?? []) as WhatsappMember[], done, campaign.message);
