@@ -884,7 +884,8 @@ describe("database guards", () => {
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotation_items", "sales_quotations", "site_settings", "spec_models", "spec_properties",
         "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_logs", "wholesale_buyer_notes", "wholesale_buyer_status_backup", "wholesale_buyers",
-      ],
+        "whatsapp_campaign_recipients", "whatsapp_campaigns",
+      ].sort(),
     );
     expect(rows.filter((row) => !row.rowsecurity).map((row) => row.tablename)).toEqual([]);
   });
@@ -904,7 +905,8 @@ describe("database guards", () => {
       `select t.tablename from (${publicTables}) t
        where t.tablename in ('quote_requests', 'quote_recipients', 'admins', 'wholesale_buyers', 'wholesale_buyer_notes',
                              'suppliers', 'purchases', 'purchase_items', 'purchase_costs', 'quote_comparisons', 'supplier_quotes',
-                             'sales_quotations', 'sales_quotation_items', 'ports', 'people')
+                             'sales_quotations', 'sales_quotation_items', 'ports', 'people',
+                             'whatsapp_campaigns', 'whatsapp_campaign_recipients')
          and has_table_privilege('anon', t.oid, 'select')`,
     );
     expect(rows).toEqual([]);

@@ -25,6 +25,7 @@ const GROUPS: readonly { title: string | null; sections: readonly Section[] }[] 
       { label: "Buyer types", href: "/admin/buyer-types" },
       { label: "People", href: "/admin/people" },
       { label: "Campaigns", href: "/admin/campaigns" },
+      { label: "WhatsApp campaigns", href: "/admin/whatsapp" },
       { label: "Quotes", href: "/admin/quotes" },
       { label: "Quote maker", href: "/admin/quotations" },
     ],
