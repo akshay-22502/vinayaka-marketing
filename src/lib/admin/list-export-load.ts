@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyBuyerFilters, loadBuyerFilterIds } from "./buyer-list-query";
 import type { BuyerFilters } from "./buyers";
+import { sortBuyers } from "./buyer-sort";
 import {
   BUYER_EXPORT_COLUMNS,
   SUPPLIER_EXPORT_COLUMNS,
@@ -54,9 +55,11 @@ async function peopleBy(supabase: SupabaseClient, side: "buyer_id" | "supplier_i
 
 export async function loadBuyerExport(supabase: SupabaseClient, filters: BuyerFilters): Promise<ExportTable> {
   const ids = await loadBuyerFilterIds(supabase, filters);
-  const rows = await readAll<BuyerExportRow>("buyers", (from, to) =>
-    applyBuyerFilters(supabase.from("wholesale_buyers").select(BUYER_EXPORT_COLUMNS).order("company").order("id").range(from, to), filters, ids) as unknown as PromiseLike<PageResult<BuyerExportRow>>,
+  const read = await readAll<BuyerExportRow>("buyers", (from, to) =>
+    applyBuyerFilters(supabase.from("wholesale_buyers").select(BUYER_EXPORT_COLUMNS).order("company", { ascending: filters.dir !== "desc" || filters.sort !== "company" }).order("id").range(from, to), filters, ids) as unknown as PromiseLike<PageResult<BuyerExportRow>>,
   );
+  // In the list's own order: Company comes sorted from the database, any other column is sorted here.
+  const rows = filters.sort === "company" ? read : sortBuyers(read, filters.sort, filters.dir);
   const people = await peopleBy(supabase, "buyer_id");
   let campaignName: string | null = null;
   if (filters.campaign && filters.campaign !== "none" && filters.campaign !== "any") {

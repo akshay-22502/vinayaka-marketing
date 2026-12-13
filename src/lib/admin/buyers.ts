@@ -24,6 +24,14 @@ export type BuyerPriority = (typeof BUYER_PRIORITIES)[number];
 
 export const BUYER_PRIORITY_LABELS: Record<BuyerPriority, string> = { high: "High", medium: "Medium", low: "Low" };
 
+/** The Priority filter: "" any buyer, "none" buyers without a priority, or one priority. */
+export type PriorityFilter = "" | "none" | BuyerPriority;
+
+/** The columns the list can be sorted by (?sort=), each with its own order; see buyer-sort.ts. */
+export const BUYER_SORTS = ["company", "country", "type", "priority", "status"] as const;
+export type BuyerSort = (typeof BUYER_SORTS)[number];
+export type SortDirection = "asc" | "desc";
+
 /**
  * The countries a buyer can be in: India, the UAE and the African markets we sell into.
  * The website itself (quote form, projects) still only knows India and the UAE.
@@ -100,7 +108,7 @@ export const whatsappAndScamFields = {
   scam_reason: paragraphs("Why it is a scam", 1000),
 };
 
-// List filters (?country=, ?city=, ?status=, ?q=, ?page=) ----------------------------------
+// List filters and sort (?country=, ?city=, ?status=, ?q=, ?priority=, ?sort=, ?dir=, ?page=) ----------------------------------
 
 export type BuyerFilters = {
   country: BuyerCountry | null;
@@ -126,6 +134,10 @@ export type BuyerFilters = {
   scam: ScamFilter;
   /** A buyer type id, "none" for buyers without a type, or "" for any type. */
   type: string;
+  priority: PriorityFilter;
+  /** The column the list is sorted by, and which way. Company A to Z unless the address says otherwise. */
+  sort: BuyerSort;
+  dir: SortDirection;
   page: number;
 };
 
@@ -176,6 +188,9 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     campaignLog: parseLogFilter("campaign", params.campaign_log),
     scam: parseScamFilter(params.scam),
     type: typeFilter(firstValue(params.type)),
+    priority: firstValue(params.priority) === "none" ? "none" : (oneOf(BUYER_PRIORITIES, firstValue(params.priority)) ?? ""),
+    sort: oneOf(BUYER_SORTS, firstValue(params.sort)) ?? "company",
+    dir: firstValue(params.dir) === "desc" ? "desc" : "asc",
     page: page >= 1 ? page : 1,
   };
 }
@@ -194,6 +209,9 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.campaignLog) query.set("campaign_log", filters.campaignLog);
   if (filters.scam) query.set("scam", filters.scam);
   if (filters.type) query.set("type", filters.type);
+  if (filters.priority) query.set("priority", filters.priority);
+  if (filters.sort && filters.sort !== "company") query.set("sort", filters.sort);
+  if (filters.dir === "desc") query.set("dir", "desc");
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
   return text ? `/admin/buyers?${text}` : "/admin/buyers";

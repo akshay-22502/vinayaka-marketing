@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailedBuyerIds } from "@/lib/campaigns/buyer-campaigns";
 import { containsPattern, type BuyerFilters } from "./buyers";
+import { BUYER_SORT_COLUMNS, sortBuyers, type BuyerSortRow } from "./buyer-sort";
 import { applyContactFilters } from "./contact-filters";
 
 // The filters of Admin > Buyers as a Supabase query, shared by the list page and its Excel/PDF
@@ -39,6 +40,8 @@ export function applyBuyerFilters<Q>(query: Q, filters: BuyerFilters, ids: Buyer
   if (filters.scam) next = next.eq("is_scam", filters.scam === "only");
   if (filters.type === "none") next = next.is("buyer_type_id", null);
   else if (filters.type) next = next.eq("buyer_type_id", filters.type);
+  if (filters.priority === "none") next = next.is("priority", null);
+  else if (filters.priority) next = next.eq("priority", filters.priority);
 
   // Emails: buyers sent a given campaign (or any), or never emailed by one.
   if (filters.campaign === "none") {
@@ -60,4 +63,29 @@ function applyLogFilter(query: Chain, column: string, filter: string): Chain {
   if (filter === "none") return query.is(column, null);
   if (filter === "any") return query.not(column, "is", "null");
   return query.eq(column, filter);
+}
+
+/** Supabase returns at most 1000 rows a request, so the sort keys are read in pages. */
+const SORT_PAGE = 1000;
+/** A safety stop: the list is nowhere near this long. */
+const SORT_MAX_ROWS = 20_000;
+
+/**
+ * Every buyer matching the filters, in the order of a column other than Company, as ids. Only the
+ * few columns the sort needs are read, so this stays light for the few hundred buyers on the list.
+ */
+export async function sortedBuyerIds(supabase: SupabaseClient, filters: BuyerFilters, ids: BuyerFilterIds): Promise<string[]> {
+  const rows: BuyerSortRow[] = [];
+  for (let from = 0; from < SORT_MAX_ROWS; from += SORT_PAGE) {
+    const result = await applyBuyerFilters(
+      supabase.from("wholesale_buyers").select(BUYER_SORT_COLUMNS).order("id").range(from, from + SORT_PAGE - 1),
+      filters,
+      ids,
+    );
+    if (result.error) throw new Error(`Could not sort buyers: ${result.error.message}`);
+    const page = (result.data ?? []) as unknown as BuyerSortRow[];
+    rows.push(...page);
+    if (page.length < SORT_PAGE) break;
+  }
+  return sortBuyers(rows, filters.sort, filters.dir).map((row) => row.id);
 }
