@@ -11,7 +11,7 @@ import { ScamFields, ScamWarning } from "@/components/admin/ScamFlag";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
 import { QuoteStatusBadge } from "@/components/admin/SupplierQuoteBadges";
-import { buyerPlace, companyWhatsapp, websiteHref } from "@/lib/admin/buyers";
+import { BUYER_PRIORITIES, BUYER_PRIORITY_LABELS, buyerPlace, companyWhatsapp, websiteHref, type BuyerPriority } from "@/lib/admin/buyers";
 import { PURCHASE_LIST_COLUMNS, withSums, type PurchaseListRow } from "@/lib/admin/purchase-list";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { PRICE_BASIS_LABELS, deliveryText, formatUnitPrice, type QuotePriceBasis } from "@/lib/admin/supplier-quotes";
@@ -25,6 +25,7 @@ type Props = { params: Promise<{ id: string }> };
 type SupplierRow = {
   id: string;
   name: string;
+  priority: BuyerPriority | null;
   country: string;
   location: string;
   city: string;
@@ -55,7 +56,9 @@ type SupplierQuoteRow = {
   quote_comparisons: { title: string } | null;
 };
 
-const COLUMNS = "id, name, country, city, location, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, makes, payment_terms, notes, updated_at";
+const COLUMNS = "id, name, priority, country, city, location, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, makes, payment_terms, notes, updated_at";
+
+const PRIORITY_OPTIONS = [{ value: "", label: "Not set" }, ...BUYER_PRIORITIES.map((value) => ({ value, label: BUYER_PRIORITY_LABELS[value] }))];
 
 const contactLink =
   "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50";
@@ -70,6 +73,14 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
   return (
     <div key={supplier?.updated_at ?? "new"} className="space-y-6">
       <Field label="Company" name="name" required maxLength={200} defaultValue={supplier?.name} />
+      <Field
+        label="Priority"
+        name="priority"
+        type="select"
+        options={PRIORITY_OPTIONS}
+        defaultValue={supplier?.priority ?? ""}
+        hint="Used to sort and filter Admin > Suppliers."
+      />
       <Field label="Country" name="country" maxLength={100} defaultValue={supplier?.country ?? "China"} />
       <Field label="City" name="city" maxLength={100} defaultValue={supplier?.city} hint="For example Tai'an or Ahmedabad. Used by the City filter." />
       <Field label="Area / address" name="location" maxLength={200} defaultValue={supplier?.location} hint="For example High-tech Zone, Shandong." />
