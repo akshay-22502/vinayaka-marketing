@@ -81,3 +81,30 @@ test("a WhatsApp campaign lists buyers with a number and logs who was messaged",
   await page.getByRole("region", { name: "Messaged" }).getByRole("button", { name: "Not sent? Undo" }).click();
   await expect(page.getByRole("region", { name: "To message" }).getByRole("link", { name: company("wa") })).toBeVisible();
 });
+
+test("a WhatsApp campaign can go only to contractors", async ({ page }) => {
+  const db = service();
+  const types = await db.from("buyer_types").select("id, name").in("name", ["Contractor", "Trader"]);
+  expect(types.error).toBeNull();
+  const contractor = types.data!.find((type) => type.name === "Contractor")!;
+  const trader = types.data!.find((type) => type.name === "Trader")!;
+  const inserted = await db.from("wholesale_buyers").insert([
+    { company: company("contractor"), country: "AE", whatsapp: "+971 50 111 2222", mobile: "", is_scam: false, contact_person: "", buyer_type_id: contractor.id },
+    { company: company("trader"), country: "AE", whatsapp: "+971 50 333 4444", mobile: "", is_scam: false, contact_person: "", buyer_type_id: trader.id },
+    { company: company("no type"), country: "AE", whatsapp: "+971 50 555 6666", mobile: "", is_scam: false, contact_person: "", buyer_type_id: null },
+  ]);
+  expect(inserted.error).toBeNull();
+
+  await page.goto("/admin/whatsapp/new");
+  await page.getByLabel("Campaign name").fill(company("contractors"));
+  await page.getByLabel("Buyer country").selectOption({ label: "UAE" });
+  await page.getByRole("group", { name: "Only these buyer types" }).getByLabel("Contractor").check();
+  await page.getByRole("button", { name: "Save campaign" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: company("contractors") })).toBeVisible();
+  await expect(page.getByText("UAE · Not contacted · Contractor")).toBeVisible();
+
+  const toMessage = page.getByRole("region", { name: "To message" });
+  await expect(toMessage.getByRole("link", { name: company("contractor") })).toBeVisible();
+  await expect(toMessage.getByRole("link", { name: company("trader") })).toHaveCount(0);
+  await expect(toMessage.getByRole("link", { name: company("no type") })).toHaveCount(0);
+});
