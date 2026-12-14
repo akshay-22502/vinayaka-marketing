@@ -43,6 +43,65 @@ export const AFRICA_COUNTRIES = [
 export const BUYER_COUNTRIES = ["IN", "AE", ...AFRICA_COUNTRIES] as const;
 export type BuyerCountry = (typeof BUYER_COUNTRIES)[number];
 
+// The Country filter (?country=): several countries can be ticked at once, and a buyer in any of
+// them is shown. "AF" in the address stands for every African country, as campaigns use it.
+
+/** The address's short word for every African country at once. */
+export const ALL_AFRICA = "AF";
+
+function isAfrican(country: BuyerCountry): boolean {
+  return (AFRICA_COUNTRIES as readonly string[]).includes(country);
+}
+
+/** The ticked countries in the address: "KE,NG", "IN,AF", or repeated ?country= values. Unknown ones are dropped. */
+export function parseBuyerCountries(value: string | string[] | undefined): BuyerCountry[] {
+  const words = (Array.isArray(value) ? value : [value ?? ""]).flatMap((text) => text.split(",")).map((word) => word.trim().toUpperCase());
+  const picked = new Set<string>();
+  for (const word of words) {
+    if (word === ALL_AFRICA) AFRICA_COUNTRIES.forEach((country) => picked.add(country));
+    else picked.add(word);
+  }
+  return BUYER_COUNTRIES.filter((country) => picked.has(country));
+}
+
+/** True when every African country is ticked. */
+export function hasAllAfrica(countries: readonly BuyerCountry[]): boolean {
+  return AFRICA_COUNTRIES.every((country) => countries.includes(country));
+}
+
+/** The countries for the address, with "AF" in place of the whole list of African countries. */
+export function buyerCountriesParam(countries: readonly BuyerCountry[]): string {
+  const ordered = BUYER_COUNTRIES.filter((country) => countries.includes(country));
+  if (!hasAllAfrica(ordered)) return ordered.join(",");
+  return [...ordered.filter((country) => !isAfrican(country)), ALL_AFRICA].join(",");
+}
+
+/** The countries after tapping one: it is unticked if it was ticked, otherwise ticked. */
+export function toggleBuyerCountry(countries: readonly BuyerCountry[], country: BuyerCountry): BuyerCountry[] {
+  if (countries.includes(country)) return countries.filter((other) => other !== country);
+  return BUYER_COUNTRIES.filter((other) => other === country || countries.includes(other));
+}
+
+/** "All Africa" ticks every African country, or unticks them all when they are all ticked already. India and the UAE stay as they were. */
+export function toggleAllAfrica(countries: readonly BuyerCountry[]): BuyerCountry[] {
+  if (hasAllAfrica(countries)) return countries.filter((country) => !isAfrican(country));
+  return BUYER_COUNTRIES.filter((country) => isAfrican(country) || countries.includes(country));
+}
+
+/** The ticked countries by name, with "All Africa" for the whole of Africa: ["India", "All Africa"]. */
+export function buyerCountryNames(countries: readonly BuyerCountry[], name: (country: string) => string): string[] {
+  if (!hasAllAfrica(countries)) return countries.map(name);
+  return [...countries.filter((country) => !isAfrican(country)).map(name), "All Africa"];
+}
+
+/** What the Country button says: "All", "Kenya", "India, All Africa" or "Kenya, Nigeria +2". */
+export function buyerCountryLabel(countries: readonly BuyerCountry[], name: (country: string) => string): string {
+  const names = buyerCountryNames(countries, name);
+  if (names.length === 0) return "All";
+  if (names.length <= 2) return names.join(", ");
+  return `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+}
+
 /** How a buyer was reached, recorded on an update. A plain note has none. */
 export const CONTACT_METHODS = ["call", "whatsapp", "email", "meeting"] as const;
 export type ContactMethod = (typeof CONTACT_METHODS)[number];
@@ -111,7 +170,8 @@ export const whatsappAndScamFields = {
 // List filters and sort (?country=, ?city=, ?status=, ?q=, ?priority=, ?sort=, ?dir=, ?page=) ----------------------------------
 
 export type BuyerFilters = {
-  country: BuyerCountry | null;
+  /** The ticked countries (a buyer in any of them is shown), or none for every country. */
+  country: BuyerCountry[];
   /** A city exactly as stored on buyers, or "" for every city. */
   city: string;
   status: BuyerStatus | null;
@@ -177,7 +237,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
   const rawPage = firstValue(params.page);
   const page = rawPage !== undefined && PAGE_PATTERN.test(rawPage) ? Number(rawPage) : 0;
   return {
-    country: oneOf(BUYER_COUNTRIES, firstValue(params.country)),
+    country: parseBuyerCountries(params.country),
     city: (firstValue(params.city) ?? "").trim().slice(0, CITY_MAX),
     status: oneOf(BUYER_STATUSES, firstValue(params.status)),
     q: (firstValue(params.q) ?? "").trim().slice(0, SEARCH_MAX),
@@ -198,7 +258,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
 /** The address of the list with these filters. Left-out filters and page 1 are not written. */
 export function buyersHref(filters: Partial<BuyerFilters>): string {
   const query = new URLSearchParams();
-  if (filters.country) query.set("country", filters.country);
+  if (filters.country && filters.country.length > 0) query.set("country", buyerCountriesParam(filters.country));
   if (filters.city) query.set("city", filters.city);
   if (filters.status) query.set("status", filters.status);
   if (filters.q) query.set("q", filters.q);

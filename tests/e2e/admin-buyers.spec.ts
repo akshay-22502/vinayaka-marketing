@@ -50,7 +50,7 @@ test("a new buyer gets notes that move its status, can be edited, and is deleted
   await createBuyer(page, name, "United Arab Emirates (UAE)");
 
   await expect(page.getByRole("main").locator("span", { hasText: /^Not contacted$/ }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/971501234567");
+  await expect(page.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute("href", "https://wa.me/971501234567");
   await expect(page.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:buyer@example.com");
 
   // An empty update is refused.
@@ -233,11 +233,27 @@ test("the list searches as you type and filters by a city of the chosen country"
   await expect(rowLink(page, jaipur)).toBeVisible();
   await expect(rowOf(page, jaipur)).toContainText(`Jaipur ${RUN}, Rajasthan, India`);
 
-  // Picking another country clears the city.
-  await (await openFilter(page, "Country")).getByRole("link", { name: "UAE", exact: true }).click();
-  await expect(page).toHaveURL(/country=AE$/);
+  // Ticking another country adds it (buyers in either show) and clears the city.
+  const countries = await openFilter(page, "Country");
+  await countries.getByRole("link", { name: "UAE", exact: true }).click();
+  await expect(page).toHaveURL(/country=IN%2CAE$/);
   await expect(page.getByLabel("City")).toHaveValue("");
   await expect(rowOf(page, dubai)).toContainText(`Deira, Dubai ${RUN}, Dubai`);
+  await expect(rowLink(page, jaipur)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Country: India, UAE", exact: true })).toBeVisible();
+
+  // Unticking India leaves only the UAE.
+  await countries.getByRole("link", { name: "India", exact: true }).click();
+  await expect(page).toHaveURL(/country=AE$/);
+  await expect(rowLink(page, jaipur)).toHaveCount(0);
+
+  // All Africa ticks every African country at once.
+  await countries.getByRole("link", { name: "All Africa", exact: true }).click();
+  await expect(page).toHaveURL(/country=AE%2CAF$/);
+  await expect(countries.getByRole("link", { name: "Kenya", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(countries.getByRole("link", { name: "Cameroon", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(countries.getByRole("link", { name: "India", exact: true })).not.toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Country: UAE, All Africa", exact: true })).toBeVisible();
 });
 
 test("the list shows which campaigns a buyer was sent and filters by them", async ({ page }) => {
@@ -361,7 +377,7 @@ test("a buyer marked as a scam shows a red Scam mark, its own WhatsApp number, a
   const warning = page.getByRole("alert").filter({ hasText: "Marked as a scam company" });
   await expect(warning).toBeVisible();
   await expect(warning).toContainText("Lookalike email domain");
-  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/919999900000");
+  await expect(page.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute("href", "https://wa.me/919999900000");
   await expect(page.getByLabel("Mark as scam")).toBeChecked();
 
   const inserted = await service().from("wholesale_buyers").insert({ company: honest, country: "IN" });

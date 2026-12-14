@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AFRICA_COUNTRIES,
+  buyerCountriesParam,
+  buyerCountryLabel,
+  buyerCountryNames,
+  hasAllAfrica,
+  parseBuyerCountries,
+  toggleAllAfrica,
+  toggleBuyerCountry,
   NOTE_EMPTY_MESSAGE,
   buyerNoteEditSchema,
   buyerNoteSchema,
@@ -77,10 +85,48 @@ describe("sentCampaignsByBuyer", () => {
   });
 });
 
+describe("the Country filter (several countries, All Africa)", () => {
+  const name = (code: string) => ({ IN: "India", AE: "UAE", KE: "Kenya", NG: "Nigeria", GH: "Ghana" })[code] ?? code;
+
+  it("reads several countries, AF for all of Africa, and drops unknown ones", () => {
+    expect(parseBuyerCountries("NG,ke,US")).toEqual(["KE", "NG"]);
+    expect(parseBuyerCountries(["IN", "AE"])).toEqual(["IN", "AE"]);
+    expect(parseBuyerCountries("AF")).toEqual([...AFRICA_COUNTRIES]);
+    expect(parseBuyerCountries("IN,AF")).toEqual(["IN", ...AFRICA_COUNTRIES]);
+    expect(parseBuyerCountries(undefined)).toEqual([]);
+    expect(parseBuyerFilters({ country: "AE,KE" }).country).toEqual(["AE", "KE"]);
+  });
+
+  it("writes AF in the address when every African country is ticked", () => {
+    expect(buyersHref({ country: [...AFRICA_COUNTRIES] })).toBe("/admin/buyers?country=AF");
+    expect(buyersHref({ country: ["IN", ...AFRICA_COUNTRIES] })).toBe("/admin/buyers?country=IN%2CAF");
+    expect(buyersHref({ country: ["NG", "KE"] })).toBe("/admin/buyers?country=KE%2CNG");
+    expect(parseBuyerFilters({ country: buyerCountriesParam(["IN", ...AFRICA_COUNTRIES]) }).country).toEqual(["IN", ...AFRICA_COUNTRIES]);
+  });
+
+  it("ticks and unticks one country, or all of Africa at once", () => {
+    expect(toggleBuyerCountry(["NG"], "KE")).toEqual(["KE", "NG"]);
+    expect(toggleBuyerCountry(["KE", "NG"], "KE")).toEqual(["NG"]);
+    expect(toggleAllAfrica(["IN", "KE"])).toEqual(["IN", ...AFRICA_COUNTRIES]);
+    expect(toggleAllAfrica(["IN", ...AFRICA_COUNTRIES])).toEqual(["IN"]);
+    expect(hasAllAfrica([...AFRICA_COUNTRIES])).toBe(true);
+    expect(hasAllAfrica(toggleBuyerCountry([...AFRICA_COUNTRIES], "KE"))).toBe(false);
+    expect(AFRICA_COUNTRIES).toContain("CM");
+  });
+
+  it("says which countries are ticked", () => {
+    expect(buyerCountryLabel([], name)).toBe("All");
+    expect(buyerCountryLabel(["KE"], name)).toBe("Kenya");
+    expect(buyerCountryLabel(["IN", ...AFRICA_COUNTRIES], name)).toBe("India, All Africa");
+    expect(buyerCountryLabel(["KE", "NG", "GH"], name)).toBe("Kenya, Nigeria +1");
+    expect(buyerCountryNames(["AE", ...AFRICA_COUNTRIES], name)).toEqual(["UAE", "All Africa"]);
+  });
+});
+
 describe("parseBuyerFilters and buyersHref", () => {
   it("reads known values and ignores the rest", () => {
     expect(parseBuyerFilters({ country: "AE", city: " Dubai ", status: "in_discussion", q: "  dutco ", page: "2" })).toEqual({
-      country: "AE",
+      country: ["AE"],
       city: "Dubai",
       status: "in_discussion",
       q: "dutco",
@@ -97,7 +143,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       page: 2,
     });
     expect(parseBuyerFilters({ country: "US", status: "__proto__", page: "-1" })).toEqual({
-      country: null,
+      country: [],
       city: "",
       status: null,
       q: "",
@@ -136,7 +182,7 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ email_log: "opened" }).emailLog).toBe("");
     expect(parseBuyerFilters({ campaign_log: "opened" }).campaignLog).toBe("opened");
     expect(parseBuyerFilters({ campaign_log: "none" }).campaignLog).toBe("none");
-    expect(buyersHref({ country: "IN", callLog: "none" })).toBe("/admin/buyers?country=IN&call_log=none");
+    expect(buyersHref({ country: ["IN"], callLog: "none" })).toBe("/admin/buyers?country=IN&call_log=none");
     expect(buyersHref({ emailLog: "replied", campaignLog: "any" })).toBe("/admin/buyers?email_log=replied&campaign_log=any");
   });
 
@@ -153,13 +199,13 @@ describe("parseBuyerFilters and buyersHref", () => {
 
   it("writes only the filters that are set", () => {
     expect(buyersHref({})).toBe("/admin/buyers");
-    expect(buyersHref({ country: "IN", status: "onboarded", q: "L&T", page: 3 })).toBe(
+    expect(buyersHref({ country: ["IN"], status: "onboarded", q: "L&T", page: 3 })).toBe(
       "/admin/buyers?country=IN&status=onboarded&q=L%26T&page=3",
     );
-    expect(buyersHref({ country: null, page: 1 })).toBe("/admin/buyers");
-    expect(buyersHref({ country: "IN", city: "Jaipur", q: "infra" })).toBe("/admin/buyers?country=IN&city=Jaipur&q=infra");
+    expect(buyersHref({ country: [], page: 1 })).toBe("/admin/buyers");
+    expect(buyersHref({ country: ["IN"], city: "Jaipur", q: "infra" })).toBe("/admin/buyers?country=IN&city=Jaipur&q=infra");
     expect(buyersHref({ city: "" })).toBe("/admin/buyers");
-    expect(buyersHref({ campaign: "none", country: "NG" })).toBe("/admin/buyers?country=NG&campaign=none");
+    expect(buyersHref({ campaign: "none", country: ["NG"] })).toBe("/admin/buyers?country=NG&campaign=none");
   });
 
   it("lists each city once, A to Z, without blanks", () => {

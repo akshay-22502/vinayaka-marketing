@@ -33,7 +33,9 @@ export function applyBuyerFilters<Q>(query: Q, filters: BuyerFilters, ids: Buyer
   // Typed loosely on purpose: matching Supabase's query builder against a self-referencing
   // generic makes TypeScript give up ("excessively deep"). Every method used returns the builder.
   let next = query as unknown as Chain;
-  if (filters.country) next = next.eq("country", filters.country);
+  // Several countries: a buyer in any of them.
+  if (filters.country.length === 1) next = next.eq("country", filters.country[0]);
+  else if (filters.country.length > 1) next = next.in("country", filters.country);
   if (filters.city) next = next.eq("city", filters.city);
   if (filters.status) next = next.eq("status", filters.status);
   if (filters.q) next = next.ilike("company", containsPattern(filters.q));

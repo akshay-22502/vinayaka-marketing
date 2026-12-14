@@ -12,6 +12,10 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import {
   BUYER_COUNTRIES,
+  buyerCountryLabel,
+  hasAllAfrica,
+  toggleAllAfrica,
+  toggleBuyerCountry,
   BUYER_PRIORITIES,
   BUYER_PRIORITY_LABELS,
   BUYER_SORTS,
@@ -79,13 +83,17 @@ function logFilterOptions(kind: "email" | "call" | "campaign", filters: BuyerFil
 }
 
 /** The choices of each filter, shared by the chips above the list and the column headings. */
+const COUNTRY_FILTER_HINT = "Tick several countries to see buyers in any of them.";
+
 function countryOptions(filters: BuyerFilters): FilterOption[] {
+  // Ticking a country (or All Africa) adds it to the others; the city is reset, as it may not be in them.
   return [
-    { href: buyersHref({ ...filters, country: null, city: "", page: 1 }), label: "All countries", active: filters.country === null },
+    { href: buyersHref({ ...filters, country: [], city: "", page: 1 }), label: "All countries", active: filters.country.length === 0 },
+    { href: buyersHref({ ...filters, country: toggleAllAfrica(filters.country), city: "", page: 1 }), label: "All Africa", active: hasAllAfrica(filters.country) },
     ...BUYER_COUNTRIES.map((country) => ({
-      href: buyersHref({ ...filters, country, city: "", page: 1 }),
+      href: buyersHref({ ...filters, country: toggleBuyerCountry(filters.country, country), city: "", page: 1 }),
       label: countryName(country),
-      active: filters.country === country,
+      active: filters.country.includes(country),
     })),
   ];
 }
@@ -201,7 +209,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
   // only leaves the filter with "All cities".
   let cityQuery = supabase.from("wholesale_buyers").select("city").neq("city", "");
-  if (filters.country) cityQuery = cityQuery.eq("country", filters.country);
+  if (filters.country.length > 0) cityQuery = cityQuery.in("country", filters.country);
   const cityRows = await cityQuery;
   if (cityRows.error) console.error("Could not load the buyer cities", cityRows.error);
   const cities = distinctCities((cityRows.data ?? []) as { city: string }[]);
@@ -258,10 +266,10 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows = (listed.data ?? []) as unknown as BuyerListRow[];
   }
 
-  const anyFilter = filters.country !== null || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "" || filters.priority !== "";
+  const anyFilter = filters.country.length > 0 || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "" || filters.priority !== "";
   const sorted = { sort: filters.sort, dir: filters.dir };
 
-  const countryValue = filters.country ? countryName(filters.country) : "All";
+  const countryValue = buyerCountryLabel(filters.country, countryName);
   const typeValue = filters.type === "" ? "All" : filters.type === "none" ? "No type" : (types.find((type) => type.id === filters.type)?.name ?? "One type");
   const priorityValue = filters.priority === "" ? "All" : PRIORITY_FILTER_LABELS[filters.priority];
   const statusValue = filters.status ? BUYER_STATUS_LABELS[filters.status] : "All";
@@ -290,7 +298,7 @@ export default async function BuyersPage({ searchParams }: Props) {
               narrowed={false}
               options={sortOptions(filters)}
             />
-            <FilterMenu label="Country" groupLabel="Filter by country" value={countryValue} narrowed={filters.country !== null} options={countryOptions(filters)} />
+            <FilterMenu label="Country" groupLabel="Filter by country" multi hint={COUNTRY_FILTER_HINT} value={countryValue} narrowed={filters.country.length > 0} options={countryOptions(filters)} />
             <FilterMenu label="Type" groupLabel="Filter by type" value={typeValue} narrowed={filters.type !== ""} options={typeOptions(filters, types)} />
             <FilterMenu label="Priority" groupLabel="Filter by priority" value={priorityValue} narrowed={filters.priority !== ""} options={priorityOptions(filters)} />
             <FilterMenu label="Company status" groupLabel="Filter by company status" value={statusValue} narrowed={filters.status !== null} options={statusOptions(filters)} />
@@ -376,7 +384,7 @@ export default async function BuyersPage({ searchParams }: Props) {
                     filters={filters}
                     column="country"
                     className={`${headCell} hidden sm:table-cell`}
-                    filter={<FilterMenu compact label="Country" groupLabel="Filter by country" value={countryValue} narrowed={filters.country !== null} options={countryOptions(filters)} />}
+                    filter={<FilterMenu compact label="Country" groupLabel="Filter by country" multi hint={COUNTRY_FILTER_HINT} value={countryValue} narrowed={filters.country.length > 0} options={countryOptions(filters)} />}
                   />
                   <SortHeading
                     filters={filters}
