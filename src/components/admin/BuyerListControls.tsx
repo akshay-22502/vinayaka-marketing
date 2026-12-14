@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { buyersHref, type BuyerFilters } from "@/lib/admin/buyers";
+import { buyerCountriesParam, buyersHref, type BuyerFilters } from "@/lib/admin/buyers";
 import { contactFiltersParam } from "@/lib/admin/contact-filters";
 
 // The search box and City filter on the buyers list. The list updates as you type (after a short
@@ -16,7 +16,7 @@ const control =
 
 type Props = {
   filters: BuyerFilters;
-  /** The cities to offer, already narrowed to the chosen country. */
+  /** The cities to offer, already narrowed to the ticked countries. */
   cities: readonly string[];
 };
 
@@ -63,7 +63,7 @@ export function BuyerListControls({ filters, cities }: Props) {
         go({ q: text.trim() });
       }}
     >
-      {filters.country ? <input type="hidden" name="country" value={filters.country} /> : null}
+      {filters.country.length > 0 ? <input type="hidden" name="country" value={buyerCountriesParam(filters.country)} /> : null}
       {filters.status ? <input type="hidden" name="status" value={filters.status} /> : null}
       {filters.campaign ? <input type="hidden" name="campaign" value={filters.campaign} /> : null}
       {filters.has.length > 0 ? <input type="hidden" name="has" value={contactFiltersParam(filters.has)} /> : null}

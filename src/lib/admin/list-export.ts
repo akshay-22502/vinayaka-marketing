@@ -1,7 +1,7 @@
 import { logFilterSummary } from "./buyer-logs";
 import { sortLabel } from "./buyer-sort";
 import { countryName } from "@/lib/format";
-import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
+import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, buyerCountryNames, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
 import { CONTACT_FILTER_LABELS } from "./contact-filters";
 import { supplierSortLabel } from "./supplier-sort";
 import type { SupplierFilters } from "./suppliers";
@@ -293,7 +293,7 @@ function contactSummary(has: BuyerFilters["has"]): string {
 
 export function buyerFilterSummary(filters: BuyerFilters, campaignName: string | null, typeName: string | null = null): string {
   const parts = [
-    filters.country ? `Country: ${countryName(filters.country)}` : "",
+    filters.country.length > 0 ? `Country: ${buyerCountryNames(filters.country, countryName).join(" or ")}` : "",
     filters.type === "none" ? "Type: No type set" : filters.type ? `Type: ${typeName ?? "One type"}` : "",
     filters.city ? `City: ${filters.city}` : "",
     filters.status ? `Company status: ${BUYER_STATUS_LABELS[filters.status]}` : "",

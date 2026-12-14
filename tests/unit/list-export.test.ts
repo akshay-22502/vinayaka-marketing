@@ -190,6 +190,8 @@ describe("export tables", () => {
     const filters = parseBuyerFilters({ country: "IN", status: "contacted", has: "email", called: "no", q: "infra", email_log: "replied" });
     expect(buyerFilterSummary(filters, null)).toBe('Country: India · Company status: Contacted · Search: "infra" · Contact: Has email · Email log: Replied · Call log: Not called yet');
     expect(buyerFilterSummary(parseBuyerFilters({}), null)).toBe("");
+    expect(buyerFilterSummary(parseBuyerFilters({ country: "AE,AF" }), null)).toBe("Country: UAE or All Africa");
+    expect(buyerFilterSummary(parseBuyerFilters({ country: "KE,NG" }), null)).toBe("Country: Kenya or Nigeria");
     expect(buyerFilterSummary(parseBuyerFilters({ scam: "hide" }), null)).toBe("Scam: Hide scam companies");
     expect(buyerFilterSummary(parseBuyerFilters({ type: "11111111-1111-4111-8111-111111111111" }), null, "Trader")).toBe("Type: Trader");
     expect(buyerFilterSummary(parseBuyerFilters({ type: "none" }), null)).toBe("Type: No type set");
@@ -242,6 +244,12 @@ describe("filters as queries", () => {
       ["eq", "campaign_status", "opened"],
       ["neq", "email", ""],
     ]);
+  });
+
+  it("matches a buyer in any of several ticked countries", () => {
+    const { query, calls } = recorder();
+    applyBuyerFilters(query, parseBuyerFilters({ country: "IN,KE" }), { emailed: [] });
+    expect(calls).toEqual([["in", "country", ["IN", "KE"]]]);
   });
 
   it("applies the supplier filters", () => {

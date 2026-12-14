@@ -233,11 +233,27 @@ test("the list searches as you type and filters by a city of the chosen country"
   await expect(rowLink(page, jaipur)).toBeVisible();
   await expect(rowOf(page, jaipur)).toContainText(`Jaipur ${RUN}, Rajasthan, India`);
 
-  // Picking another country clears the city.
-  await (await openFilter(page, "Country")).getByRole("link", { name: "UAE", exact: true }).click();
-  await expect(page).toHaveURL(/country=AE$/);
+  // Ticking another country adds it (buyers in either show) and clears the city.
+  const countries = await openFilter(page, "Country");
+  await countries.getByRole("link", { name: "UAE", exact: true }).click();
+  await expect(page).toHaveURL(/country=IN%2CAE$/);
   await expect(page.getByLabel("City")).toHaveValue("");
   await expect(rowOf(page, dubai)).toContainText(`Deira, Dubai ${RUN}, Dubai`);
+  await expect(rowLink(page, jaipur)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Country: India, UAE" })).toBeVisible();
+
+  // Unticking India leaves only the UAE.
+  await countries.getByRole("link", { name: "India", exact: true }).click();
+  await expect(page).toHaveURL(/country=AE$/);
+  await expect(rowLink(page, jaipur)).toHaveCount(0);
+
+  // All Africa ticks every African country at once.
+  await countries.getByRole("link", { name: "All Africa", exact: true }).click();
+  await expect(page).toHaveURL(/country=AE%2CAF$/);
+  await expect(countries.getByRole("link", { name: "Kenya", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(countries.getByRole("link", { name: "Cameroon", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(countries.getByRole("link", { name: "India", exact: true })).not.toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Country: UAE, All Africa" })).toBeVisible();
 });
 
 test("the list shows which campaigns a buyer was sent and filters by them", async ({ page }) => {
