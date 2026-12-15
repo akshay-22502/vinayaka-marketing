@@ -140,7 +140,15 @@ export type BounceTarget = {
 
 export type BounceRecord = BounceTarget & { email: string };
 
-/** Every address on a record (company emails and people), mapped to who has it. Exact matches only. */
+const FREE_MAIL_DOMAINS = new Set(["gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.co.uk", "hotmail.com", "outlook.com", "live.com", "aol.com", "icloud.com", "rediffmail.com", "protonmail.com", "mail.com", "ymail.com"]);
+
+/** "@example.com" for a company's own domain, or null for free mail providers. Used when a notice names a forwarded address. */
+export function companyDomainKey(address: string): string | null {
+  const domain = address.split("@")[1]?.trim().toLowerCase();
+  return domain && !FREE_MAIL_DOMAINS.has(domain) ? `@${domain}` : null;
+}
+
+/** Every address on a record (company emails and people), mapped to who has it, plus "@domain" keys for company domains. */
 export function buildBounceIndex(records: BounceRecord[]): Map<string, BounceTarget[]> {
   const index = new Map<string, BounceTarget[]>();
   for (const { email, ...target } of records) {
@@ -150,6 +158,12 @@ export function buildBounceIndex(records: BounceRecord[]): Map<string, BounceTar
         list.push(target);
       }
       index.set(address, list);
+      const domainKey = companyDomainKey(address);
+      if (domainKey) {
+        const byDomain = index.get(domainKey) ?? [];
+        if (!byDomain.some((entry) => entry.kind === target.kind && entry.id === target.id)) byDomain.push({ ...target, via: "company", person: undefined });
+        index.set(domainKey, byDomain);
+      }
     }
   }
   return index;
@@ -172,7 +186,9 @@ export function collectBounces(messages: BounceMessageInfo[], index: Map<string,
   const rows = new Map<string, BounceRow>();
   for (const message of messages) {
     for (const failure of message.failures) {
-      const targets = index.get(failure.address) ?? [];
+      // A notice can name an address the mail was forwarded to (info@ -> someone@), so fall back to the company's domain.
+      const domainKey = companyDomainKey(failure.address);
+      const targets = index.get(failure.address) ?? (domainKey ? index.get(domainKey) : undefined) ?? [];
       if (onlyKnown && targets.length === 0) continue;
       const known = rows.get(failure.address);
       if (known && (known.date ?? "") >= (message.date ?? "")) continue;

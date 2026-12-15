@@ -115,4 +115,33 @@ describe("collectBounces", () => {
     ]);
     expect(collectBounces(messages, index, true).map((row) => row.address)).toEqual(["sales@acmeroads.in"]);
   });
+
+  it("falls back to the company domain when a notice names a forwarded address", () => {
+    const messages = [{ uid: 3, date: "2026-12-15T09:00:00Z", subject: "b", failures: [{ address: "itfnecatraining@acmeroads.in", reason: "No such mailbox", permanent: true }, { address: "someone@gmail.com", reason: "r", permanent: true }] }];
+    const rows = collectBounces(messages, index);
+    expect(rows[1].targets).toEqual([]);
+    expect(rows[0].targets[0]).toMatchObject({ kind: "buyer", id: "b1" });
+  });
+});
+
+describe("parseBounce (rzone failure report)", () => {
+  it("reads 'MAIL DELIVERY FAILURE REPORT' notices", () => {
+    const text = `*** MAIL DELIVERY FAILURE REPORT ***
+
+Subject: TerraTechBharat company profile for Dantata & Sawoe Construction Company
+From: info@terratechbharat.com
+
+Mail delivery to the following recipient has finally failed:
+
+itfnecatraining@dantata-sawoe.com
+   Last reason: 550 5.1.2
+   Explanation: host smtpin.rzone.de said: No such mailbox [MSG0031]
+
+   Transcript of session:
+   >>> RCPT TO:<itfnecatraining@dantata-sawoe.com>
+   <<< 550 5.1.2 No such mailbox [MSG0031]`;
+    const failures = parseBounce({ from: "mailer-daemon@smtp.rzone.de", subject: "Mail delivery failed", text }, OWN);
+    expect(failures.map((f) => f.address)).toEqual(["itfnecatraining@dantata-sawoe.com"]);
+    expect(failures[0].permanent).toBe(true);
+  });
 });
