@@ -514,7 +514,7 @@ test("the column headings sort the list (priority high to low) and each one filt
 });
 
 test("the Dashboard shows, per country, how many buyers were called and how many are left", async ({ page }) => {
-  // Cameroon has no other buyers, so its line counts only the buyers made here.
+  // Cameroon has no other buyers in the test database, so the All Africa line counts only the buyers made here.
   const rows = [
     { company: company("calls one"), country: "CM", mobile: "+237 6 1111 1111", is_scam: false },
     { company: company("calls two"), country: "CM", mobile: "+237 6 2222 2222", is_scam: false },
@@ -530,15 +530,25 @@ test("the Dashboard shows, per country, how many buyers were called and how many
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
   const section = page.getByRole("region", { name: "Calls by country" });
-  await expect(section.getByTestId("calls-CM-called")).toHaveText("1");
-  await expect(section.getByTestId("calls-CM-left")).toHaveText("2");
-  await expect(section.getByTestId("calls-CM-left-number")).toHaveText("1");
-  await expect(section.getByRole("progressbar", { name: "Cameroon: 33% called" })).toBeVisible();
+  await expect(section.getByTestId("calls-AF-called")).toHaveText("1");
+  await expect(section.getByTestId("calls-AF-left")).toHaveText("2");
+  await expect(section.getByTestId("calls-AF-left-number")).toHaveText("1");
+  await expect(section.getByTestId("calls-AF-answered")).toHaveText("1");
+  await expect(section.getByTestId("calls-AF-no_answer")).toHaveText("0");
+  await expect(section.getByRole("progressbar", { name: "All Africa: 33% called" })).toBeVisible();
+  await expect(section.getByTestId("calls-CM")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 
-  // "Left to call" opens the list of that country's buyers not called yet, without the scam company.
-  await section.getByTestId("calls-CM").getByRole("link", { name: /left to call/ }).click();
-  await expect(page).toHaveURL(/\/admin\/buyers\?country=CM&call_log=none&scam=hide/);
+  // A call result box opens the buyers whose latest call had that result.
+  await section.getByTestId("calls-AF").getByRole("link", { name: /Answered/ }).click();
+  await expect(page).toHaveURL(/\/admin\/buyers\?country=AF&call_log=answered&scam=hide/);
+  await expect(rowLink(page, rows[0].company)).toBeVisible();
+  await expect(rowLink(page, rows[1].company)).toHaveCount(0);
+
+  // "Left to call" opens the list of Africa's buyers not called yet, without the scam company.
+  await page.goto("/admin");
+  await page.getByRole("region", { name: "Calls by country" }).getByTestId("calls-AF").getByRole("link", { name: /left to call/ }).click();
+  await expect(page).toHaveURL(/\/admin\/buyers\?country=AF&call_log=none&scam=hide/);
   await expect(rowLink(page, rows[1].company)).toBeVisible();
   await expect(rowLink(page, rows[2].company)).toBeVisible();
   await expect(rowLink(page, rows[0].company)).toHaveCount(0);

@@ -1,11 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { countryName } from "@/lib/format";
-import { BUYER_COUNTRIES, buyersHref } from "./buyers";
+import { AFRICA_COUNTRIES, ALL_AFRICA, BUYER_COUNTRIES, buyersHref, type BuyerCountry } from "./buyers";
 import { isCallLogStatus, type CallLogStatus } from "./buyer-logs";
 
 // "Calls by country" on the Dashboard: for each country, how many buyer companies have been called
 // and how many are still left. A buyer counts as called once its call log has an entry (the buyer
 // row's call_status, kept by a trigger), the same rule as the "Not called yet" filter on the list.
+// Every African country is counted on one "All Africa" line (Akshay, 2026-12-15).
 // Scam companies are left out: nobody should call them.
 
 /** The columns read for each buyer. */
@@ -21,6 +22,7 @@ export type CallProgressBuyer = {
 };
 
 export type CallProgressRow = {
+  /** A country code, "AF" for all of Africa, or "" for the total line. */
   country: string;
   name: string;
   total: number;
@@ -51,28 +53,40 @@ function add(row: CallProgressRow, buyer: CallProgressBuyer) {
   }
 }
 
-/** Per-country counts, most buyers left to call first, and a total row. */
+/** The line a buyer is counted on: its country, or "AF" for every African country. */
+export function callProgressGroup(country: string | null): string {
+  if (!country) return "";
+  return (AFRICA_COUNTRIES as readonly string[]).includes(country) ? ALL_AFRICA : country;
+}
+
+function groupName(group: string): string {
+  if (group === ALL_AFRICA) return "All Africa";
+  return group ? countryName(group) : "No country";
+}
+
+/** India, the UAE, then All Africa; anything else after them. */
+const GROUP_ORDER = ["IN", "AE", ALL_AFRICA];
+
+/** Counts for India, the UAE and All Africa, and a total line. */
 export function summarizeCallProgress(buyers: readonly CallProgressBuyer[]): CallProgress {
-  const byCountry = new Map<string, CallProgressRow>();
+  const byGroup = new Map<string, CallProgressRow>();
   const total = emptyRow("", "All countries");
   for (const buyer of buyers) {
     if (buyer.is_scam) continue;
-    const country = buyer.country ?? "";
-    let row = byCountry.get(country);
+    const group = callProgressGroup(buyer.country);
+    let row = byGroup.get(group);
     if (!row) {
-      row = emptyRow(country, country ? countryName(country) : "No country");
-      byCountry.set(country, row);
+      row = emptyRow(group, groupName(group));
+      byGroup.set(group, row);
     }
     add(row, buyer);
     add(total, buyer);
   }
-  const order = (country: string) => {
-    const index = (BUYER_COUNTRIES as readonly string[]).indexOf(country);
-    return index === -1 ? BUYER_COUNTRIES.length : index;
+  const order = (group: string) => {
+    const index = GROUP_ORDER.indexOf(group);
+    return index === -1 ? GROUP_ORDER.length : index;
   };
-  const countries = [...byCountry.values()].sort(
-    (a, b) => b.left - a.left || b.total - a.total || order(a.country) - order(b.country) || a.name.localeCompare(b.name),
-  );
+  const countries = [...byGroup.values()].sort((a, b) => order(a.country) - order(b.country) || a.name.localeCompare(b.name));
   return { countries, total };
 }
 
@@ -81,8 +95,9 @@ export function calledPercent(row: Pick<CallProgressRow, "called" | "total">): n
   return row.total > 0 ? Math.round((row.called / row.total) * 100) : 0;
 }
 
-function countryFilter(country: string) {
-  return (BUYER_COUNTRIES as readonly string[]).includes(country) ? [country as (typeof BUYER_COUNTRIES)[number]] : [];
+function countryFilter(group: string): BuyerCountry[] {
+  if (group === ALL_AFRICA) return [...AFRICA_COUNTRIES];
+  return (BUYER_COUNTRIES as readonly string[]).includes(group) ? [group as BuyerCountry] : [];
 }
 
 /** Admin > Buyers showing that country's buyers still to call (all countries for the total row). */
@@ -90,9 +105,9 @@ export function leftToCallHref(country: string, withNumber = false): string {
   return buyersHref({ country: countryFilter(country), callLog: "none", scam: "hide", has: withNumber ? ["phone", "whatsapp"] : [] });
 }
 
-/** Admin > Buyers showing that country's buyers already called. */
-export function calledHref(country: string): string {
-  return buyersHref({ country: countryFilter(country), callLog: "any", scam: "hide" });
+/** Admin > Buyers showing that country's buyers already called, or only those whose latest call had this result. */
+export function calledHref(country: string, status?: CallLogStatus): string {
+  return buyersHref({ country: countryFilter(country), callLog: status ?? "any", scam: "hide" });
 }
 
 const PAGE = 1000;

@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import { inboxReady, unreadCount } from "@/lib/email/imap";
 import { loadEmailStats } from "@/lib/campaigns/email-stats";
 import { formatRate, type EmailStats } from "@/lib/campaigns/open-tracking";
+import { CALL_LOG_LABELS, CALL_LOG_STATUSES } from "@/lib/admin/buyer-logs";
 import { calledHref, calledPercent, leftToCallHref, loadCallProgress, type CallProgress, type CallProgressRow } from "@/lib/admin/call-progress";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -97,13 +98,23 @@ function CallProgressLine({ row, strong = false }: { row: CallProgressRow; stron
             <span data-testid={`calls-${key}-left-number`} className="tabular-nums">{row.leftWithNumber}</span> with a number
           </Link>
         ) : null}
-        {row.called > 0 ? (
-          <Link href={calledHref(row.country)} prefetch={false} className="text-slate-600 underline-offset-2 hover:underline">
-            {row.outcomes.answered} answered
-            {row.outcomes.call_back > 0 ? `, ${row.outcomes.call_back} call back` : ""}
-          </Link>
-        ) : null}
       </div>
+      <ul aria-label={`${row.name}: results of the latest call`} className="mt-2 grid grid-cols-4 gap-1.5 text-center">
+        {CALL_LOG_STATUSES.map((status) => (
+          <li key={status}>
+            <Link
+              href={calledHref(row.country, status)}
+              prefetch={false}
+              className={`block rounded-md border px-1 py-1.5 hover:border-navy/40 ${row.outcomes[status] > 0 ? "border-[var(--admin-rule)] bg-white" : "border-transparent bg-slate-50"}`}
+            >
+              <span data-testid={`calls-${key}-${status}`} className={`block text-base font-bold tabular-nums ${row.outcomes[status] > 0 ? "text-navy" : "text-slate-500"}`}>
+                {row.outcomes[status]}
+              </span>
+              <span className="block text-[0.7rem] leading-tight text-slate-600">{CALL_LOG_LABELS[status]}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </li>
   );
 }
@@ -211,8 +222,9 @@ export default async function DashboardPage({ searchParams }: Props) {
                 ))}
               </ul>
               <p className="mt-3 max-w-3xl text-sm text-slate-600">
-                A company counts as called once a call or WhatsApp call is logged on it. Countries with the most companies left come
-                first. Scam companies are left out.
+                A company counts as called once a call or WhatsApp call is logged on it. The four boxes count companies by the result
+                of their latest call; tap one to see them. Every African country is counted under All Africa. Scam companies are left
+                out.
               </p>
             </>
           )}
