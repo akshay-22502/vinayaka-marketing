@@ -7,6 +7,8 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import { inboxReady, unreadCount } from "@/lib/email/imap";
 import { loadEmailStats } from "@/lib/campaigns/email-stats";
 import { formatRate, type EmailStats } from "@/lib/campaigns/open-tracking";
+import { CALL_LOG_LABELS, CALL_LOG_STATUSES } from "@/lib/admin/buyer-logs";
+import { calledHref, calledPercent, leftToCallHref, loadCallProgress, type CallProgress, type CallProgressRow } from "@/lib/admin/call-progress";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -55,6 +57,68 @@ async function campaignEmailStats(supabase: Awaited<ReturnType<typeof requireAdm
   }
 }
 
+/** Buyer call counts per country. A failed lookup shows a short message instead of breaking the dashboard. */
+async function buyerCallProgress(supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"]): Promise<CallProgress | null> {
+  try {
+    return await loadCallProgress(supabase);
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+/** One country's line: name, called of total with a bar, and links to the buyers called and left. */
+function CallProgressLine({ row, strong = false }: { row: CallProgressRow; strong?: boolean }) {
+  const percent = calledPercent(row);
+  const key = row.country || "all";
+  return (
+    <li data-testid={`calls-${key}`} className={`px-4 py-3 sm:px-5 ${strong ? "bg-slate-50" : ""}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className={`text-[0.95rem] text-slate-900 ${strong ? "font-bold" : "font-semibold"}`}>{row.name}</span>
+        <span className="text-sm tabular-nums text-slate-600">
+          <span data-testid={`calls-${key}-called`} className="font-semibold text-navy">{row.called}</span> of {row.total} called
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={`${row.name}: ${percent}% called`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+      >
+        <div className="h-full rounded-full bg-orange" style={{ width: `${percent}%` }} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <Link href={leftToCallHref(row.country)} prefetch={false} className="font-semibold text-navy underline-offset-2 hover:underline">
+          <span data-testid={`calls-${key}-left`} className="tabular-nums">{row.left}</span> left to call
+        </Link>
+        {row.left > 0 ? (
+          <Link href={leftToCallHref(row.country, true)} prefetch={false} className="text-slate-600 underline-offset-2 hover:underline">
+            <span data-testid={`calls-${key}-left-number`} className="tabular-nums">{row.leftWithNumber}</span> with a number
+          </Link>
+        ) : null}
+      </div>
+      <ul aria-label={`${row.name}: results of the latest call`} className="mt-2 grid grid-cols-4 gap-1.5 text-center">
+        {CALL_LOG_STATUSES.map((status) => (
+          <li key={status}>
+            <Link
+              href={calledHref(row.country, status)}
+              prefetch={false}
+              className={`block rounded-md border px-1 py-1.5 hover:border-navy/40 ${row.outcomes[status] > 0 ? "border-[var(--admin-rule)] bg-white" : "border-transparent bg-slate-50"}`}
+            >
+              <span data-testid={`calls-${key}-${status}`} className={`block text-base font-bold tabular-nums ${row.outcomes[status] > 0 ? "text-navy" : "text-slate-500"}`}>
+                {row.outcomes[status]}
+              </span>
+              <span className="block text-[0.7rem] leading-tight text-slate-600">{CALL_LOG_LABELS[status]}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
 /** Unread emails in info@, read live from the mailbox (inside Suspense, so a slow server never holds up the page). */
 async function UnreadEmailsCard() {
   let value: number | string = "–";
@@ -79,16 +143,18 @@ export default async function DashboardPage({ searchParams }: Props) {
   const showQuotes = canView(access, "quotes");
   const showProducts = canView(access, "products");
   const showCampaigns = canView(access, "campaigns");
+  const showCalls = canView(access, "buyers");
   // The unread count is of the whole mailbox, so only for those who see every country's emails.
   const showUnread = canView(access, "inbox") && seesAllCountries(access);
   const shortcuts = SHORTCUTS.filter((shortcut) => allows(access, shortcut.section, shortcut.needs));
 
   // Counted with the admin's own session: row level security counts only the rows they may see.
   const none = { count: 0, error: null };
-  const [newQuotes, publishedProducts, emails] = await Promise.all([
+  const [newQuotes, publishedProducts, emails, calls] = await Promise.all([
     showQuotes ? supabase.from("quote_requests").select("id", { count: "exact", head: true }).eq("status", "new") : none,
     showProducts ? supabase.from("products").select("id", { count: "exact", head: true }).eq("published", true) : none,
     showCampaigns ? campaignEmailStats(supabase) : null,
+    showCalls ? buyerCallProgress(supabase) : null,
   ]);
   const untracked = emails ? emails.sent - emails.tracked : 0;
   if (newQuotes.error) throw new Error(`Could not count new quote requests: ${newQuotes.error.message}`);
@@ -137,6 +203,33 @@ export default async function DashboardPage({ searchParams }: Props) {
           />
         ) : null}
       </div>
+
+      {showCalls ? (
+        <section aria-labelledby="calls-heading" className="mt-8">
+          <h2 id="calls-heading" className="text-lg font-semibold text-navy">
+            Calls by country
+          </h2>
+          {calls === null ? (
+            <p className="mt-3 text-slate-600">The call counts could not be loaded. Reload the page to try again.</p>
+          ) : calls.countries.length === 0 ? (
+            <p className="mt-3 text-slate-600">No buyers yet.</p>
+          ) : (
+            <>
+              <ul className="mt-3 divide-y divide-[var(--admin-rule)] overflow-hidden rounded-xl border border-[var(--admin-rule)] bg-white">
+                {calls.countries.length > 1 ? <CallProgressLine row={calls.total} strong /> : null}
+                {calls.countries.map((row) => (
+                  <CallProgressLine key={row.country || "none"} row={row} />
+                ))}
+              </ul>
+              <p className="mt-3 max-w-3xl text-sm text-slate-600">
+                A company counts as called once a call or WhatsApp call is logged on it. The four boxes count companies by the result
+                of their latest call; tap one to see them. Every African country is counted under All Africa. Scam companies are left
+                out.
+              </p>
+            </>
+          )}
+        </section>
+      ) : null}
 
       {showCampaigns ? (
       <section aria-labelledby="emails-heading" className="mt-8">
