@@ -104,6 +104,12 @@ export default async function InboxPage({ searchParams }: Props) {
         ))}
       </nav>
 
+      <p className="mt-3 text-sm">
+        <Link href="/admin/inbox/bounces" className="font-semibold text-navy underline underline-offset-4">
+          Check for bounced emails
+        </Link>
+      </p>
+
       <form role="search" action="/admin/inbox" className="mt-4 flex gap-2">
         {folder !== "inbox" ? <input type="hidden" name="folder" value={folder} /> : null}
         {attach ? <input type="hidden" name="attach" value={attach} /> : null}

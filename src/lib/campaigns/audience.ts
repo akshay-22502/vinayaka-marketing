@@ -60,6 +60,8 @@ export async function loadAudience(
   if (campaign.skip_replied ?? true) {
     query = query.or("campaign_status.is.null,campaign_status.neq.replied").or("email_status.is.null,email_status.neq.replied");
   }
+  // An address that bounced (the latest Email log entry) is not emailed again until that is changed.
+  query = query.or("email_status.is.null,email_status.neq.bounced");
   if (campaign.follows_campaign_id) {
     const followed = await emailedBuyerIds(supabase, campaign.follows_campaign_id);
     query = query.in("id", followed.length > 0 ? followed : ["00000000-0000-0000-0000-000000000000"]);

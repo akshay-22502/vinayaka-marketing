@@ -2,6 +2,7 @@ import "server-only";
 import { ImapFlow, type FetchMessageObject, type MessageAddressObject } from "imapflow";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import { smtpConfig } from "@/lib/email/smtp";
+import { looksLikeBounce, parseBounce, type BounceMessageInfo } from "@/lib/email/bounces";
 import { pageRange, type InboxFolder } from "@/lib/email/inbox";
 
 // Reading the info@ mailbox over IMAP, live, for Admin > Inbox. Nothing is copied into the
@@ -335,4 +336,58 @@ export async function messagesWith(addresses: string[], limit = 20): Promise<Mes
 /** How many emails in the Inbox are unread. */
 export async function unreadCount(): Promise<number> {
   return withMailbox(async (client) => (await client.status("INBOX", { unseen: true })).unseen ?? 0);
+}
+
+/** Failure notices bigger than this are skipped (a real notice is a few kilobytes). */
+const MAX_BOUNCE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Reads the failure notices ("bounces") in the Inbox from the last `days` days and returns the
+ * addresses they say could not be reached. Looks at the newest `maxMessages` emails of that
+ * period; `scanned` says how many that was.
+ */
+export async function scanBounces(days: number, maxMessages = 400): Promise<{ scanned: number; messages: BounceMessageInfo[] }> {
+  return withMailbox(async (client) => {
+    const own = [imapConfig()?.user ?? ""].filter(Boolean);
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    try {
+      const found = await client.search({ since: new Date(Date.now() - days * 24 * 60 * 60 * 1000) }, { uid: true });
+      const uids = (Array.isArray(found) ? found : []).sort((a, b) => b - a).slice(0, maxMessages);
+      if (!uids.length) return { scanned: 0, messages: [] };
+
+      const heads = await client.fetchAll(uids, { uid: true, envelope: true, internalDate: true, size: true }, { uid: true });
+      const candidates = heads
+        .filter((head) => looksLikeBounce(head.envelope?.from?.[0]?.address, head.envelope?.subject) && (head.size ?? 0) <= MAX_BOUNCE_BYTES)
+        .slice(0, 150);
+
+      const messages: BounceMessageInfo[] = [];
+      for (const head of candidates) {
+        const full = await client.fetchOne(String(head.uid), { uid: true, source: true }, { uid: true });
+        if (!full || !full.source) continue;
+        const parsed = await simpleParser(full.source);
+        const header = parsed.headers.get("x-failed-recipients");
+        const subject = head.envelope?.subject?.trim() || "(no subject)";
+        const failures = parseBounce(
+          {
+            from: head.envelope?.from?.[0]?.address ?? null,
+            subject,
+            text: parsed.text ?? "",
+            report: parsed.attachments
+              .filter((attachment) => /delivery-status/i.test(attachment.contentType))
+              .map((attachment) => attachment.content.toString("utf8"))
+              .join("\n\n"),
+            failedRecipients: typeof header === "string" ? header : undefined,
+          },
+          own,
+        );
+        if (failures.length) {
+          const date = head.envelope?.date ?? head.internalDate;
+          messages.push({ uid: head.uid, date: date ? new Date(date).toISOString() : null, subject, failures });
+        }
+      }
+      return { scanned: uids.length, messages };
+    } finally {
+      lock.release();
+    }
+  });
 }
