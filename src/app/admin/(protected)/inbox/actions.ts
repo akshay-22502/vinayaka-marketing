@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdminAccess } from "@/lib/admin/access";
 import { mayOpenMessage } from "@/lib/email/inbox-access";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
+import { companyDomainKey } from "@/lib/email/bounces";
 import { loadContactIndex } from "@/lib/email/contacts";
 import { INBOX_NOT_CONFIGURED_MESSAGE, INBOX_UNREACHABLE_MESSAGE, inboxReady, moveToTrash, readMessage, setSeen } from "@/lib/email/imap";
 import {
@@ -262,12 +263,18 @@ export async function markBounced(itemsValue: unknown): Promise<ActionResult> {
   for (const row of people.data ?? []) {
     for (const address of extractAddresses(row.email as string)) owned.get(row.buyer_id as string)?.add(address);
   }
+  for (const set of owned.values()) {
+    for (const address of [...set]) {
+      const domainKey = companyDomainKey(address);
+      if (domainKey) set.add(domainKey);
+    }
+  }
 
   const seen = new Set<string>();
   const rows = items
     .filter((item) => {
       const key = `${item.buyerId}:${item.address}`;
-      if (seen.has(key) || !owned.get(item.buyerId)?.has(item.address)) return false;
+      if (seen.has(key) || !(owned.get(item.buyerId)?.has(item.address) || owned.get(item.buyerId)?.has(companyDomainKey(item.address) ?? "-"))) return false;
       seen.add(key);
       return true;
     })
