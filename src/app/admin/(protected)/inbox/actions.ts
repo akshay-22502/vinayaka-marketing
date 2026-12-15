@@ -225,3 +225,64 @@ export async function markBuyerReplied(buyerId: unknown, folderKey: unknown, uid
   refresh();
   return { ok: true };
 }
+
+const MAX_BOUNCE_ITEMS = 300;
+
+/**
+ * Marks buyers whose email address bounced: a "Bounced" entry in their Email log, which stops
+ * campaigns from emailing them until a newer email entry replaces it. Each address is checked on
+ * the server: it must be on the buyer's email field or on one of their people.
+ */
+export async function markBounced(itemsValue: unknown): Promise<ActionResult> {
+  const { supabase } = await requireAdmin("inbox", "edit");
+  if (!Array.isArray(itemsValue) || itemsValue.length === 0 || itemsValue.length > MAX_BOUNCE_ITEMS) {
+    return failure({ [FORM_ERROR]: "Choose at least one bounced email to mark." });
+  }
+  const items: { buyerId: string; address: string; reason: string }[] = [];
+  for (const entry of itemsValue as Record<string, unknown>[]) {
+    const buyerId = entry?.buyerId;
+    const address = entry?.address;
+    const reason = entry?.reason;
+    if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId) || typeof address !== "string" || address.length > 320) {
+      return failure({ [FORM_ERROR]: NOT_FOUND_MESSAGE });
+    }
+    items.push({ buyerId, address: address.trim().toLowerCase(), reason: typeof reason === "string" ? reason.replace(/\s+/g, " ").trim().slice(0, 300) : "" });
+  }
+
+  const ids = [...new Set(items.map((item) => item.buyerId))];
+  const [buyers, people] = await Promise.all([
+    supabase.from("wholesale_buyers").select("id, email").in("id", ids),
+    supabase.from("people").select("buyer_id, email").in("buyer_id", ids),
+  ]);
+  if (buyers.error) return dbFailure(buyers.error);
+  if (people.error) return dbFailure(people.error);
+
+  const owned = new Map<string, Set<string>>();
+  for (const row of buyers.data ?? []) owned.set(row.id as string, new Set(extractAddresses(row.email as string)));
+  for (const row of people.data ?? []) {
+    for (const address of extractAddresses(row.email as string)) owned.get(row.buyer_id as string)?.add(address);
+  }
+
+  const seen = new Set<string>();
+  const rows = items
+    .filter((item) => {
+      const key = `${item.buyerId}:${item.address}`;
+      if (seen.has(key) || !owned.get(item.buyerId)?.has(item.address)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((item) => ({
+      buyer_id: item.buyerId,
+      kind: "email" as const,
+      status: "bounced" as const,
+      body: `Bounced: ${item.address}.${item.reason ? ` ${item.reason}` : ""}`.slice(0, 5000),
+    }));
+  if (rows.length === 0) return failure({ [FORM_ERROR]: "None of these addresses is on that buyer any more, so nothing was marked." });
+
+  const logged = await supabase.from("wholesale_buyer_logs").insert(rows);
+  if (logged.error) return dbFailure(logged.error);
+
+  revalidatePath("/admin/buyers", "layout");
+  refresh();
+  return { ok: true };
+}
