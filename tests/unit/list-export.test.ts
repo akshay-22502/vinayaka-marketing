@@ -246,6 +246,19 @@ describe("filters as queries", () => {
     ]);
   });
 
+  it("narrows to buyers with, or without, a Google Maps link", () => {
+    const has = recorder();
+    applyBuyerFilters(has.query, parseBuyerFilters({ maps: "has" }), { emailed: [] });
+    expect(has.calls).toEqual([
+      ["not", "google_maps_url", "is", "null"],
+      ["neq", "google_maps_url", ""],
+    ]);
+    const none = recorder();
+    applyBuyerFilters(none.query, parseBuyerFilters({ maps: "none" }), { emailed: [] });
+    expect(none.calls).toEqual([["or", 'google_maps_url.is.null,google_maps_url.eq.""']]);
+    expect(buyerFilterSummary(parseBuyerFilters({ maps: "has" }), null)).toBe("Google Maps: Has a Google Maps link");
+  });
+
   it("matches a buyer in any of several ticked countries", () => {
     const { query, calls } = recorder();
     applyBuyerFilters(query, parseBuyerFilters({ country: "IN,KE" }), { emailed: [] });

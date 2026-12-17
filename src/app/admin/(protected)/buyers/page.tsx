@@ -19,6 +19,9 @@ import {
   BUYER_PRIORITIES,
   BUYER_PRIORITY_LABELS,
   BUYER_SORTS,
+  MAPS_FILTERS,
+  MAPS_FILTER_LABELS,
+  MAPS_FILTER_SUMMARY,
   BUYER_STATUSES,
   BUYER_STATUS_LABELS,
   SCAM_FILTERS,
@@ -34,6 +37,7 @@ import {
   type BuyerPriority,
   type BuyerSort,
   type BuyerTypeRow,
+  type MapsFilter,
   type PriorityFilter,
   type ScamFilter,
 } from "@/lib/admin/buyers";
@@ -176,6 +180,14 @@ function scamOptions(filters: BuyerFilters): FilterOption[] {
   }));
 }
 
+function mapsOptions(filters: BuyerFilters): FilterOption[] {
+  return (["", ...MAPS_FILTERS] as MapsFilter[]).map((maps) => ({
+    href: buyersHref({ ...filters, maps, page: 1 }),
+    label: MAPS_FILTER_LABELS[maps],
+    active: filters.maps === maps,
+  }));
+}
+
 /** The Sort menu: every column, each way round. A new sort starts again at page 1. */
 function sortOptions(filters: BuyerFilters): FilterOption[] {
   return BUYER_SORTS.flatMap((sort) =>
@@ -303,7 +315,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows = (listed.data ?? []) as unknown as BuyerListRow[];
   }
 
-  const anyFilter = filters.country.length > 0 || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "" || filters.priority !== "";
+  const anyFilter = filters.country.length > 0 || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.maps !== "" || filters.type !== "" || filters.priority !== "";
   const sorted = { sort: filters.sort, dir: filters.dir };
 
   const countryValue = buyerCountryLabel(filters.country, countryName);
@@ -393,6 +405,7 @@ export default async function BuyersPage({ searchParams }: Props) {
               ]}
             />
             <FilterMenu label="Scam" groupLabel="Filter by scam companies" value={SCAM_FILTER_SUMMARY[filters.scam]} narrowed={filters.scam !== ""} options={scamOptions(filters)} />
+            <FilterMenu label="Google Maps" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
           </>
         }
       />
@@ -442,7 +455,10 @@ export default async function BuyersPage({ searchParams }: Props) {
                     filter={<FilterMenu compact label="Status" groupLabel="Filter by company status" value={statusValue} narrowed={filters.status !== null} options={statusOptions(filters)} />}
                   />
                   <th scope="col" className={`${headCell} hidden lg:table-cell`}>
-                    Google listing
+                    <div className="flex items-center gap-1">
+                      Google listing
+                      <FilterMenu compact label="Google listing" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
+                    </div>
                   </th>
                 </tr>
               </thead>

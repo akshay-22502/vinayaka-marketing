@@ -144,6 +144,20 @@ export const SCAM_FILTER_LABELS: Record<ScamFilter, string> = { "": "All compani
 /** What the Scam filter button says: "All", "Hidden" or "Only scams". */
 export const SCAM_FILTER_SUMMARY: Record<ScamFilter, string> = { "": "All", hide: "Hidden", only: "Only scams" };
 
+/** The Google Maps filter: "" every buyer, "has" buyers with a Google Maps link, "none" buyers without one. */
+export const MAPS_FILTERS = ["has", "none"] as const;
+export type MapsFilter = "" | (typeof MAPS_FILTERS)[number];
+
+export const MAPS_FILTER_LABELS: Record<MapsFilter, string> = { "": "All buyers", has: "Has a Google Maps link", none: "No Google Maps link" };
+
+/** What the Google Maps filter button says. */
+export const MAPS_FILTER_SUMMARY: Record<MapsFilter, string> = { "": "All", has: "Has map link", none: "No map link" };
+
+export function parseMapsFilter(value: string | string[] | undefined): MapsFilter {
+  const text = Array.isArray(value) ? value[0] : value;
+  return (MAPS_FILTERS as readonly string[]).includes(text ?? "") ? (text as MapsFilter) : "";
+}
+
 export function parseScamFilter(value: string | string[] | undefined): ScamFilter {
   const text = Array.isArray(value) ? value[0] : value;
   return (SCAM_FILTERS as readonly string[]).includes(text ?? "") ? (text as ScamFilter) : "";
@@ -192,6 +206,8 @@ export type BuyerFilters = {
   campaignLog: LogFilter;
   /** Scam companies: "" shows every buyer, "hide" leaves them out, "only" shows just them. */
   scam: ScamFilter;
+  /** Google Maps link: "" any buyer, "has" buyers with one, "none" buyers without one. */
+  maps: MapsFilter;
   /** A buyer type id, "none" for buyers without a type, or "" for any type. */
   type: string;
   priority: PriorityFilter;
@@ -247,6 +263,7 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
     callLog: parseLogFilter("call", params.call_log) || legacyCalled(firstValue(params.called)),
     campaignLog: parseLogFilter("campaign", params.campaign_log),
     scam: parseScamFilter(params.scam),
+    maps: parseMapsFilter(params.maps),
     type: typeFilter(firstValue(params.type)),
     priority: firstValue(params.priority) === "none" ? "none" : (oneOf(BUYER_PRIORITIES, firstValue(params.priority)) ?? ""),
     sort: oneOf(BUYER_SORTS, firstValue(params.sort)) ?? "company",
@@ -268,6 +285,7 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.callLog) query.set("call_log", filters.callLog);
   if (filters.campaignLog) query.set("campaign_log", filters.campaignLog);
   if (filters.scam) query.set("scam", filters.scam);
+  if (filters.maps) query.set("maps", filters.maps);
   if (filters.type) query.set("type", filters.type);
   if (filters.priority) query.set("priority", filters.priority);
   if (filters.sort && filters.sort !== "company") query.set("sort", filters.sort);

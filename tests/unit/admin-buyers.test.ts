@@ -137,6 +137,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       emailLog: "",
       callLog: "",
       campaignLog: "",
+      maps: "",
       scam: "",
       type: "",
       priority: "",
@@ -154,6 +155,7 @@ describe("parseBuyerFilters and buyersHref", () => {
       emailLog: "",
       callLog: "",
       campaignLog: "",
+      maps: "",
       scam: "",
       type: "",
       priority: "",
@@ -166,6 +168,10 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ scam: "only" }).scam).toBe("only");
     expect(parseBuyerFilters({ scam: "yes" }).scam).toBe("");
     expect(buyersHref({ scam: "only", page: 1 })).toBe("/admin/buyers?scam=only");
+    expect(parseBuyerFilters({ maps: "has" }).maps).toBe("has");
+    expect(parseBuyerFilters({ maps: "none" }).maps).toBe("none");
+    expect(parseBuyerFilters({ maps: "yes" }).maps).toBe("");
+    expect(buyersHref({ maps: "has", page: 1 })).toBe("/admin/buyers?maps=has");
     expect(parseBuyerFilters({ type: "none" }).type).toBe("none");
     expect(parseBuyerFilters({ type: "11111111-1111-4111-8111-11111111111A" }).type).toBe("11111111-1111-4111-8111-11111111111a");
     expect(parseBuyerFilters({ type: "trader" }).type).toBe("");
