@@ -365,6 +365,40 @@ export function websiteHref(website: string): string | null {
   }
 }
 
+/**
+ * A link to the buyer's Google Maps listing, or null. Only an https address on Google's own maps
+ * (google.com/maps, maps.google.com, maps.app.goo.gl or goo.gl/maps) is linked.
+ */
+export function googleMapsHref(url: string | null | undefined): string | null {
+  const text = (url ?? "").trim();
+  if (text === "") return null;
+  try {
+    const parsed = new URL(text);
+    if (parsed.protocol !== "https:") return null;
+    const host = parsed.hostname.toLowerCase();
+    const onMaps =
+      ((host === "google.com" || host === "www.google.com") && parsed.pathname.startsWith("/maps")) ||
+      host === "maps.google.com" ||
+      host === "maps.app.goo.gl" ||
+      (host === "goo.gl" && parsed.pathname.startsWith("/maps"));
+    return onMaps ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Two phone numbers are the same when their digits are (spaces, dashes and a leading 0 aside). */
+export function samePhone(a: string | null | undefined, b: string | null | undefined): boolean {
+  const digits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const left = digits(a);
+  const right = digits(b);
+  if (left === "" || right === "") return false;
+  if (left === right) return true;
+  // One may carry the country code and the other not: compare the ends, when long enough to be a number.
+  const [shorter, longer] = left.length < right.length ? [left, right] : [right, left];
+  return shorter.length >= 7 && longer.endsWith(shorter);
+}
+
 // Forms ------------------------------------------------------------------------------------
 
 const optionalPriority = z

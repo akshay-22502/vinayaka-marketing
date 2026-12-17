@@ -21,6 +21,8 @@ import {
   newBuyerSchema,
   parseBuyerFilters,
   sentCampaignsByBuyer,
+  googleMapsHref,
+  samePhone,
   websiteHref,
 } from "@/lib/admin/buyers";
 import { parseForm, parseInput } from "@/lib/admin/schemas";
@@ -241,6 +243,41 @@ describe("websiteHref", () => {
     expect(websiteHref("javascript:alert(1)")).toBeNull();
     expect(websiteHref("not a site")).toBeNull();
     expect(websiteHref("localhost")).toBeNull();
+  });
+});
+
+describe("googleMapsHref", () => {
+  it("links a Google Maps listing", () => {
+    const listing = "https://www.google.com/maps/search/?api=1&query=GR%20Infraprojects&query_place_id=ChIJsZGeF3geDTkR7nOdYLRF0SI";
+    expect(googleMapsHref(listing)).toBe(listing);
+    expect(googleMapsHref(" https://maps.app.goo.gl/abc123 ")).toBe("https://maps.app.goo.gl/abc123");
+    expect(googleMapsHref("https://maps.google.com/?cid=123")).toBe("https://maps.google.com/?cid=123");
+  });
+
+  it("does not link anything else or an empty field", () => {
+    expect(googleMapsHref(null)).toBeNull();
+    expect(googleMapsHref(undefined)).toBeNull();
+    expect(googleMapsHref("  ")).toBeNull();
+    expect(googleMapsHref("javascript:alert(1)")).toBeNull();
+    expect(googleMapsHref("http://www.google.com/maps/place/x")).toBeNull();
+    expect(googleMapsHref("https://www.google.com/search?q=x")).toBeNull();
+    expect(googleMapsHref("https://google.com.evil.example/maps")).toBeNull();
+    expect(googleMapsHref("not a link")).toBeNull();
+  });
+});
+
+describe("samePhone", () => {
+  it("matches the same number written differently, with or without the country code", () => {
+    expect(samePhone("+91 124 643 5000", "+91 124 643 5000")).toBe(true);
+    expect(samePhone("079-26309789", "+91 79 2630 9789")).toBe(true);
+    expect(samePhone("06 530 0252", "+971 6 530 0252")).toBe(true);
+  });
+
+  it("tells different or missing numbers apart", () => {
+    expect(samePhone("+91 22 6640 4200", "+91 22 6733 6400")).toBe(false);
+    expect(samePhone("", "+971 6 530 0252")).toBe(false);
+    expect(samePhone(null, "+971 6 530 0252")).toBe(false);
+    expect(samePhone("123", "+971 4 123")).toBe(false);
   });
 });
 

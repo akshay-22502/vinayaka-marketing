@@ -28,7 +28,9 @@ import {
   CONTACT_METHOD_LABELS,
   buyerPlace,
   companyWhatsapp,
+  googleMapsHref,
   isContactMethod,
+  samePhone,
   websiteHref,
   type BuyerTypeRow,
 } from "@/lib/admin/buyers";
@@ -98,6 +100,9 @@ type BuyerRow = {
   call_logged_at: string | null;
   call_back_on: string | null;
   campaign_status: string | null;
+  google_maps_url: string | null;
+  google_hours: string | null;
+  google_phone: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -116,7 +121,7 @@ type CampaignEmailRow = {
 type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, legal_name, tax_id, billing_address, created_at, updated_at";
+  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, legal_name, tax_id, billing_address, google_maps_url, google_hours, google_phone, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -175,6 +180,73 @@ function LogCard({ tab, active, href, status, line }: { tab: BuyerTab; active: b
 
 const nothingYet = <span className="text-sm font-medium text-slate-500">Nothing yet</span>;
 
+/**
+ * What the buyer's Google Maps listing says: a link to it, its opening hours and its phone number,
+ * set beside the phone saved on the buyer (which stays as it is). Filled in by a lookup, so any
+ * part may be missing; with none of them the section says so.
+ */
+function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
+  const map = googleMapsHref(buyer.google_maps_url);
+  const hours = buyer.google_hours?.trim() ?? "";
+  const googlePhone = buyer.google_phone?.trim() ?? "";
+  const googleCall = telHref(googlePhone);
+  const savedPhone = [buyer.phone, buyer.mobile].map((value) => value.trim()).filter(Boolean);
+  const matches = savedPhone.some((value) => samePhone(value, googlePhone));
+  const empty = !map && hours === "" && googlePhone === "";
+  return (
+    <section aria-labelledby="google-heading" className="mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <h2 id="google-heading" className="text-base font-semibold text-navy">
+        Google listing
+      </h2>
+      {empty ? (
+        <p className="mt-1 text-sm text-slate-600">No Google Maps listing found for this buyer yet.</p>
+      ) : (
+        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
+          <dt className="font-semibold text-slate-600">Map</dt>
+          <dd className="text-slate-800">
+            {map ? (
+              <a href={map} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
+                Open in Google Maps
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ) : (
+              <span className="text-slate-500">Not found</span>
+            )}
+          </dd>
+          <dt className="font-semibold text-slate-600">Hours</dt>
+          <dd className="text-slate-800 [overflow-wrap:anywhere]">{hours !== "" ? hours : <span className="text-slate-500">Not listed</span>}</dd>
+          <dt className="font-semibold text-slate-600">Phone</dt>
+          <dd className="text-slate-800">
+            <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6">
+              <span>
+                <span className="text-slate-600">On Google: </span>
+                {googlePhone === "" ? (
+                  <span className="text-slate-500">Not listed</span>
+                ) : googleCall ? (
+                  <a href={googleCall} className="font-semibold text-navy underline underline-offset-4">
+                    {googlePhone}
+                  </a>
+                ) : (
+                  <span className="[overflow-wrap:anywhere]">{googlePhone}</span>
+                )}
+              </span>
+              <span>
+                <span className="text-slate-600">Saved: </span>
+                {savedPhone.length > 0 ? <span className="[overflow-wrap:anywhere]">{savedPhone.join(" · ")}</span> : <span className="text-slate-500">None</span>}
+              </span>
+            </div>
+            {googlePhone !== "" && savedPhone.length > 0 ? (
+              <p className={`mt-1 text-xs ${matches ? "text-emerald-800" : "text-amber-800"}`}>
+                {matches ? "Same number as the one saved." : "Different from the saved number. The saved one is kept."}
+              </p>
+            ) : null}
+          </dd>
+        </dl>
+      )}
+    </section>
+  );
+}
+
 /** The details form, shared by "New buyer" and an existing buyer. */
 function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly BuyerTypeRow[] }) {
   return (
@@ -211,7 +283,15 @@ function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly
       <Field label="City" name="city" maxLength={100} defaultValue={buyer?.city} hint="For example Ahmedabad or Dubai. The buyers list filters by it." />
       <Field label="State / emirate" name="state" maxLength={100} defaultValue={buyer?.state} hint="For example Gujarat or Sharjah." />
       <Field label="Area / address" name="location" maxLength={200} defaultValue={buyer?.location} hint="Optional: the area or street address." />
-      <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={buyer?.phone} />
+      <Field
+        label="Phone"
+        name="phone"
+        type="tel"
+        inputMode="tel"
+        maxLength={100}
+        defaultValue={buyer?.phone}
+        hint={buyer?.google_phone?.trim() ? `Google lists ${buyer.google_phone.trim()}.` : undefined}
+      />
       <Field
         label="Mobile"
         name="mobile"
@@ -312,6 +392,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   const whatsapp = whatsappHref(companyWhatsapp(buyer));
   const mailto = safeMailto(buyer.email);
   const website = websiteHref(buyer.website);
+  const mapHref = googleMapsHref(buyer.google_maps_url);
   const canSendTemplate = firstEmail(buyer.email) !== null && !buyer.email_opt_out;
   const query = await searchParams;
   const emailed = query.emailed === "1";
@@ -374,7 +455,14 @@ export default async function BuyerPage({ params, searchParams }: Props) {
             Website
           </a>
         ) : null}
+        {mapHref ? (
+          <a href={mapHref} target="_blank" rel="noopener noreferrer" className={contactLink}>
+            Map
+          </a>
+        ) : null}
       </div>
+
+      <GoogleListingSection buyer={buyer} />
 
       <section id="activity" aria-labelledby="activity-heading" className="mt-8 max-w-3xl scroll-mt-20">
         <h2 id="activity-heading" className="text-lg font-semibold text-navy">
