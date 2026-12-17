@@ -103,6 +103,8 @@ type BuyerRow = {
   google_maps_url: string | null;
   google_hours: string | null;
   google_phone: string | null;
+  google_source: string | null;
+  google_checked_on: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -121,7 +123,7 @@ type CampaignEmailRow = {
 type NoteRow = { id: string; body: string; status: string | null; method: string | null; created_at: string };
 
 const COLUMNS =
-  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, legal_name, tax_id, billing_address, google_maps_url, google_hours, google_phone, created_at, updated_at";
+  "id, company, country, buyer_type, buyer_type_id, buyer_types(name), interested_in, location, city, state, contact_person, phone, mobile, whatsapp, is_scam, scam_reason, email, website, priority, status, source, email_opt_out, email_status, email_logged_at, call_status, call_logged_at, call_back_on, campaign_status, legal_name, tax_id, billing_address, google_maps_url, google_hours, google_phone, google_source, google_checked_on, created_at, updated_at";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "Choose a country" },
@@ -193,6 +195,7 @@ function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
   const savedPhone = [buyer.phone, buyer.mobile].map((value) => value.trim()).filter(Boolean);
   const matches = savedPhone.some((value) => samePhone(value, googlePhone));
   const empty = !map && hours === "" && googlePhone === "";
+  const source = googleSourceLine(buyer);
   return (
     <section aria-labelledby="google-heading" className="mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <h2 id="google-heading" className="text-base font-semibold text-navy">
@@ -243,6 +246,45 @@ function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
           </dd>
         </dl>
       )}
+      {source ? <p className="mt-3 text-xs text-slate-600 [overflow-wrap:anywhere]">Source: {source}</p> : null}
+    </section>
+  );
+}
+
+/** "Google Maps place search, matched by phone, website or name · looked up 17 Dec 2026", or null when not recorded. */
+function googleSourceLine(buyer: Pick<BuyerRow, "google_source" | "google_checked_on">): string | null {
+  const source = buyer.google_source?.trim() ?? "";
+  const day = buyer.google_checked_on ? `looked up ${dayText(buyer.google_checked_on)}` : "";
+  const line = [source, day].filter(Boolean).join(" · ");
+  return line === "" ? null : line;
+}
+
+/**
+ * Where each part of the buyer's record came from, as far as it is recorded: the contact details
+ * (the Source field), the Google listing (its own source and lookup day) and the logs, which date
+ * each entry. Nothing is guessed: a part with no record says so.
+ */
+function DataSourcesSection({ buyer }: { buyer: BuyerRow }) {
+  const contactSource = buyer.source.trim();
+  const google = googleSourceLine(buyer);
+  return (
+    <section aria-labelledby="sources-heading" className="mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <h2 id="sources-heading" className="text-base font-semibold text-navy">
+        Where this data came from
+      </h2>
+      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-[11rem_1fr]">
+        <dt className="font-semibold text-slate-600">Company and contact details</dt>
+        <dd className="text-slate-800 [overflow-wrap:anywhere]">
+          {contactSource !== "" ? contactSource : <span className="text-slate-500">Not recorded</span>}
+          <span className="mt-0.5 block text-xs text-slate-600">Added to the list {formatDateIst(buyer.created_at)}. Change it in the Source field below.</span>
+        </dd>
+        <dt className="font-semibold text-slate-600">Google listing</dt>
+        <dd className="text-slate-800 [overflow-wrap:anywhere]">{google ?? <span className="text-slate-500">Not looked up yet</span>}</dd>
+        <dt className="font-semibold text-slate-600">Notes, calls and emails</dt>
+        <dd className="text-slate-800">Each entry in Activity carries its own date.</dd>
+        <dt className="font-semibold text-slate-600">Campaigns</dt>
+        <dd className="text-slate-800">Recorded by the portal when a campaign is sent.</dd>
+      </dl>
     </section>
   );
 }
@@ -463,6 +505,8 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       </div>
 
       <GoogleListingSection buyer={buyer} />
+
+      <DataSourcesSection buyer={buyer} />
 
       <section id="activity" aria-labelledby="activity-heading" className="mt-8 max-w-3xl scroll-mt-20">
         <h2 id="activity-heading" className="text-lg font-semibold text-navy">
