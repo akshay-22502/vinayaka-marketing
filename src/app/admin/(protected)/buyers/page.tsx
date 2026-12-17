@@ -19,6 +19,9 @@ import {
   BUYER_PRIORITIES,
   BUYER_PRIORITY_LABELS,
   BUYER_SORTS,
+  MAPS_FILTERS,
+  MAPS_FILTER_LABELS,
+  MAPS_FILTER_SUMMARY,
   BUYER_STATUSES,
   BUYER_STATUS_LABELS,
   SCAM_FILTERS,
@@ -26,6 +29,7 @@ import {
   SCAM_FILTER_SUMMARY,
   buyerPlace,
   buyersHref,
+  googleMapsHref,
   distinctCities,
   parseBuyerFilters,
   type BuyerCountry,
@@ -33,6 +37,7 @@ import {
   type BuyerPriority,
   type BuyerSort,
   type BuyerTypeRow,
+  type MapsFilter,
   type PriorityFilter,
   type ScamFilter,
 } from "@/lib/admin/buyers";
@@ -43,6 +48,7 @@ import { sentCampaignOptions } from "@/lib/campaigns/buyer-campaigns";
 import { CALL_LOG_STATUSES, CAMPAIGN_LOG_STATUSES, EMAIL_LOG_STATUSES, logFilterSummary } from "@/lib/admin/buyer-logs";
 import { applyBuyerFilters, loadBuyerFilterIds, sortedBuyerIds } from "@/lib/admin/buyer-list-query";
 import { BUYER_SORT_LABELS, headingSort, sortLabel } from "@/lib/admin/buyer-sort";
+import { telHref } from "@/lib/contact";
 import { countryName, formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Wholesale buyers" };
@@ -65,12 +71,47 @@ type BuyerListRow = {
   call_status: string | null;
   call_back_on: string | null;
   campaign_status: string | null;
+  google_maps_url: string | null;
+  google_hours: string | null;
+  google_phone: string | null;
 };
 
 const LIST_COLUMNS =
-  "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam, email_status, call_status, call_back_on, campaign_status";
+  "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam, email_status, call_status, call_back_on, campaign_status, google_maps_url, google_hours, google_phone";
 const cell = "px-3 py-3 align-top text-sm text-slate-700";
 const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+const mapLink = "font-semibold text-navy underline underline-offset-4 hover:text-navy/80";
+
+/**
+ * The buyer's Google listing in a few lines: a link to the map (in a new tab), the phone it lists
+ * and its hours. Each part is left out when the lookup found nothing; "–" when it found none.
+ */
+function GoogleListing({ row }: { row: BuyerListRow }) {
+  const map = googleMapsHref(row.google_maps_url);
+  const phone = row.google_phone?.trim() ?? "";
+  const call = telHref(phone);
+  const hours = row.google_hours?.trim() ?? "";
+  if (!map && phone === "" && hours === "") return <span className="text-slate-500">–</span>;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {map ? (
+        <a href={map} target="_blank" rel="noopener noreferrer" className={mapLink} aria-label={`${row.company} on Google Maps (opens in a new tab)`}>
+          Map
+        </a>
+      ) : null}
+      {phone !== "" ? (
+        call ? (
+          <a href={call} className="whitespace-nowrap text-slate-700 underline underline-offset-4 hover:text-navy">
+            {phone}
+          </a>
+        ) : (
+          <span className="[overflow-wrap:anywhere]">{phone}</span>
+        )
+      ) : null}
+      {hours !== "" ? <span className="text-xs text-slate-600 [overflow-wrap:anywhere]">{hours}</span> : null}
+    </div>
+  );
+}
 /** The options of a log filter (Email log, Call log, Campaign log): all, none yet, any, then each status. */
 function logFilterOptions(kind: "email" | "call" | "campaign", filters: BuyerFilters, key: "emailLog" | "callLog" | "campaignLog") {
   const statuses: readonly string[] = kind === "email" ? EMAIL_LOG_STATUSES : kind === "call" ? CALL_LOG_STATUSES : CAMPAIGN_LOG_STATUSES;
@@ -136,6 +177,14 @@ function scamOptions(filters: BuyerFilters): FilterOption[] {
     href: buyersHref({ ...filters, scam, page: 1 }),
     label: SCAM_FILTER_LABELS[scam],
     active: filters.scam === scam,
+  }));
+}
+
+function mapsOptions(filters: BuyerFilters): FilterOption[] {
+  return (["", ...MAPS_FILTERS] as MapsFilter[]).map((maps) => ({
+    href: buyersHref({ ...filters, maps, page: 1 }),
+    label: MAPS_FILTER_LABELS[maps],
+    active: filters.maps === maps,
   }));
 }
 
@@ -266,7 +315,7 @@ export default async function BuyersPage({ searchParams }: Props) {
     rows = (listed.data ?? []) as unknown as BuyerListRow[];
   }
 
-  const anyFilter = filters.country.length > 0 || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.type !== "" || filters.priority !== "";
+  const anyFilter = filters.country.length > 0 || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.maps !== "" || filters.type !== "" || filters.priority !== "";
   const sorted = { sort: filters.sort, dir: filters.dir };
 
   const countryValue = buyerCountryLabel(filters.country, countryName);
@@ -356,6 +405,7 @@ export default async function BuyersPage({ searchParams }: Props) {
               ]}
             />
             <FilterMenu label="Scam" groupLabel="Filter by scam companies" value={SCAM_FILTER_SUMMARY[filters.scam]} narrowed={filters.scam !== ""} options={scamOptions(filters)} />
+            <FilterMenu label="Google Maps" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
           </>
         }
       />
@@ -404,10 +454,17 @@ export default async function BuyersPage({ searchParams }: Props) {
                     className={headCell}
                     filter={<FilterMenu compact label="Status" groupLabel="Filter by company status" value={statusValue} narrowed={filters.status !== null} options={statusOptions(filters)} />}
                   />
+                  <th scope="col" className={`${headCell} hidden lg:table-cell`}>
+                    <div className="flex items-center gap-1">
+                      Google listing
+                      <FilterMenu compact label="Google listing" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
                 {rows.map((row) => {
+                  const map = googleMapsHref(row.google_maps_url);
                   return (
                     <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-slate-50"}>
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
@@ -423,6 +480,18 @@ export default async function BuyersPage({ searchParams }: Props) {
                         {row.call_back_on ? (
                           <span className="mt-1 block text-xs font-semibold text-violet-800">Call back {formatDateIst(`${row.call_back_on}T12:00:00+05:30`)}</span>
                         ) : null}
+                        {/* On narrower screens, where the Google listing column is hidden, its map link sits here. */}
+                        {map ? (
+                          <a
+                            href={map}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`mt-1 inline-block text-xs lg:hidden ${mapLink}`}
+                            aria-label={`${row.company} on Google Maps (opens in a new tab)`}
+                          >
+                            Map
+                          </a>
+                        ) : null}
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>
                       <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>
@@ -437,6 +506,9 @@ export default async function BuyersPage({ searchParams }: Props) {
                           <LogStatusBadge kind="call" status={row.call_status} prefix="Call:" />
                           <LogStatusBadge kind="campaign" status={row.campaign_status} prefix="Campaign:" />
                         </div>
+                      </td>
+                      <td className={`${cell} hidden min-w-0 lg:table-cell`}>
+                        <GoogleListing row={row} />
                       </td>
                     </tr>
                   );

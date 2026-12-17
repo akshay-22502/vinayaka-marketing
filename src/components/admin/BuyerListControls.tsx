@@ -71,6 +71,7 @@ export function BuyerListControls({ filters, cities }: Props) {
       {filters.callLog ? <input type="hidden" name="call_log" value={filters.callLog} /> : null}
       {filters.campaignLog ? <input type="hidden" name="campaign_log" value={filters.campaignLog} /> : null}
       {filters.scam ? <input type="hidden" name="scam" value={filters.scam} /> : null}
+      {filters.maps ? <input type="hidden" name="maps" value={filters.maps} /> : null}
       {filters.type ? <input type="hidden" name="type" value={filters.type} /> : null}
       {filters.priority ? <input type="hidden" name="priority" value={filters.priority} /> : null}
       {filters.sort !== "company" ? <input type="hidden" name="sort" value={filters.sort} /> : null}

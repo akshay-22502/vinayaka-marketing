@@ -40,6 +40,9 @@ export function applyBuyerFilters<Q>(query: Q, filters: BuyerFilters, ids: Buyer
   if (filters.status) next = next.eq("status", filters.status);
   if (filters.q) next = next.ilike("company", containsPattern(filters.q));
   if (filters.scam) next = next.eq("is_scam", filters.scam === "only");
+  // Google Maps link: filled in by a lookup, so a buyer without one has null (or "").
+  if (filters.maps === "has") next = next.not("google_maps_url", "is", "null").neq("google_maps_url", "");
+  else if (filters.maps === "none") next = next.or('google_maps_url.is.null,google_maps_url.eq.""');
   if (filters.type === "none") next = next.is("buyer_type_id", null);
   else if (filters.type) next = next.eq("buyer_type_id", filters.type);
   if (filters.priority === "none") next = next.is("priority", null);

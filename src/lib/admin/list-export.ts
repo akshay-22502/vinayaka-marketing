@@ -1,7 +1,7 @@
 import { logFilterSummary } from "./buyer-logs";
 import { sortLabel } from "./buyer-sort";
 import { countryName } from "@/lib/format";
-import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, SCAM_FILTER_LABELS, buyerCountryNames, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
+import { BUYER_PRIORITY_LABELS, BUYER_STATUS_LABELS, MAPS_FILTER_LABELS, SCAM_FILTER_LABELS, buyerCountryNames, companyWhatsapp, type BuyerFilters, type BuyerPriority, type BuyerStatus } from "./buyers";
 import { CONTACT_FILTER_LABELS } from "./contact-filters";
 import { supplierSortLabel } from "./supplier-sort";
 import type { SupplierFilters } from "./suppliers";
@@ -304,6 +304,7 @@ export function buyerFilterSummary(filters: BuyerFilters, campaignName: string |
     filters.callLog ? `Call log: ${logFilterSummary("call", filters.callLog)}` : "",
     filters.campaignLog ? `Campaign log: ${logFilterSummary("campaign", filters.campaignLog)}` : "",
     filters.scam ? `Scam: ${SCAM_FILTER_LABELS[filters.scam]}` : "",
+    filters.maps ? `Google Maps: ${MAPS_FILTER_LABELS[filters.maps]}` : "",
     filters.priority === "none" ? "Priority: No priority set" : filters.priority ? `Priority: ${BUYER_PRIORITY_LABELS[filters.priority]}` : "",
     filters.sort !== "company" || filters.dir !== "asc" ? `Sorted by ${sortLabel(filters.sort, filters.dir)}` : "",
   ];
