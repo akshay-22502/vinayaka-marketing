@@ -65,6 +65,11 @@ const nextConfig: NextConfig = {
         source: "/portal/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      {
+        // And the supplier portal.
+        source: "/supplier/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
     ];
   },
 };

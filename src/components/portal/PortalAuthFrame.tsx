@@ -2,7 +2,18 @@ import Image from "next/image";
 import Link from "next/link";
 
 /** The frame of the portal sign-in pages: navy bar with the logo, and a card. */
-export function PortalAuthFrame({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
+export function PortalAuthFrame({
+  title,
+  intro,
+  children,
+  portalName = "Buyer portal",
+}: {
+  title: string;
+  intro: string;
+  children: React.ReactNode;
+  /** Shown at the right of the bar. */
+  portalName?: string;
+}) {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       <header className="bg-navy text-white">
@@ -11,7 +22,7 @@ export function PortalAuthFrame({ title, intro, children }: { title: string; int
             <Image src="/brand/logo.png" alt="" width={382} height={314} unoptimized className="h-10 w-auto shrink-0" />
             <span className="text-lg font-bold tracking-tight">TerraTechBharat</span>
           </Link>
-          <span className="ml-auto text-sm text-white/80">Buyer portal</span>
+          <span className="ml-auto text-sm text-white/80">{portalName}</span>
         </div>
       </header>
       <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">

@@ -8,19 +8,35 @@ import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/Co
 import { Field } from "@/components/admin/Field";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamFields, ScamWarning } from "@/components/admin/ScamFlag";
+import {
+  SUPPLIER_LOGIN_COLUMNS,
+  SupplierLoginsSection,
+  SupplierProductsSection,
+  type SupplierLoginCard,
+} from "@/components/admin/SupplierPortalSection";
 import { PERSON_CARD_COLUMNS, PeopleSection, type PersonCard } from "@/components/admin/PeopleSection";
 import { PurchaseTable } from "@/components/admin/PurchaseTable";
 import { QuoteStatusBadge } from "@/components/admin/SupplierQuoteBadges";
 import { BUYER_PRIORITIES, BUYER_PRIORITY_LABELS, buyerPlace, companyWhatsapp, websiteHref, type BuyerPriority } from "@/lib/admin/buyers";
 import { PURCHASE_LIST_COLUMNS, withSums, type PurchaseListRow } from "@/lib/admin/purchase-list";
+import { personName } from "@/lib/admin/people";
 import { safeMailto } from "@/lib/admin/quote-view";
 import { PRICE_BASIS_LABELS, deliveryText, formatUnitPrice, type QuotePriceBasis } from "@/lib/admin/supplier-quotes";
+import { canEdit } from "@/lib/admin/access";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { UUID_PATTERN } from "@/lib/admin/schemas";
 import { telHref, whatsappHref } from "@/lib/contact";
+import {
+  SUPPLIER_PRODUCT_COLUMNS,
+  SUPPLIER_RATE_COLUMNS,
+  productItems,
+  ratesByProduct,
+  type SupplierProductRow,
+  type SupplierRateRow,
+} from "@/lib/supplier-portal/rates";
 import { deleteSupplier, saveSupplier } from "../actions";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 type SupplierRow = {
   id: string;
@@ -127,9 +143,10 @@ function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
   );
 }
 
-export default async function SupplierPage({ params }: Props) {
-  const { supabase } = await requireAdmin("suppliers", "view");
+export default async function SupplierPage({ params, searchParams }: Props) {
+  const { supabase, access } = await requireAdmin("suppliers", "view");
   const { id } = await params;
+  const query = await searchParams;
 
   if (id === "new") {
     return (
@@ -150,7 +167,7 @@ export default async function SupplierPage({ params }: Props) {
   }
 
   if (!UUID_PATTERN.test(id)) notFound();
-  const [supplierResult, purchasesResult, quotesResult, peopleResult] = await Promise.all([
+  const [supplierResult, purchasesResult, quotesResult, peopleResult, loginsResult, productsResult, ratesResult, catalogueResult, gradesResult] = await Promise.all([
     supabase.from("suppliers").select(COLUMNS).eq("id", id).maybeSingle(),
     supabase
       .from("purchases")
@@ -164,12 +181,29 @@ export default async function SupplierPage({ params }: Props) {
       .eq("supplier_id", id)
       .order("created_at", { ascending: false }),
     supabase.from("people").select(PERSON_CARD_COLUMNS).eq("supplier_id", id).order("is_primary", { ascending: false }).order("created_at"),
+    supabase.from("supplier_portal_members").select(SUPPLIER_LOGIN_COLUMNS).eq("supplier_id", id).order("status").order("invited_at"),
+    supabase.from("supplier_products").select(SUPPLIER_PRODUCT_COLUMNS).eq("supplier_id", id).order("product_name").order("grade"),
+    supabase.from("supplier_rates").select(SUPPLIER_RATE_COLUMNS).eq("supplier_id", id).order("created_at", { ascending: false }).limit(2000),
+    supabase.from("products").select("id, name").order("name"),
+    supabase.from("spec_models").select("id, product_id, code").order("sort_order"),
   ]);
   if (supplierResult.error) throw new Error(`Could not load the supplier: ${supplierResult.error.message}`);
   if (purchasesResult.error) throw new Error(`Could not load the supplier's purchases: ${purchasesResult.error.message}`);
   if (quotesResult.error) throw new Error(`Could not load the supplier's quotes: ${quotesResult.error.message}`);
   if (peopleResult.error) throw new Error(`Could not load the supplier's people: ${peopleResult.error.message}`);
+  if (loginsResult.error) throw new Error(`Could not load the supplier's logins: ${loginsResult.error.message}`);
+  if (productsResult.error) throw new Error(`Could not load the supplier's products: ${productsResult.error.message}`);
+  if (ratesResult.error) throw new Error(`Could not load the supplier's prices: ${ratesResult.error.message}`);
   if (!supplierResult.data) notFound();
+  const editable = canEdit(access, "suppliers");
+  const portalNote = typeof query.portal === "string" ? query.portal : undefined;
+  const logins = (loginsResult.data ?? []) as SupplierLoginCard[];
+  const supplierProducts = (productsResult.data ?? []) as SupplierProductRow[];
+  const rates = ratesByProduct((ratesResult.data ?? []) as SupplierRateRow[]);
+  const items = productItems(
+    (catalogueResult.data ?? []) as { id: string; name: string }[],
+    (gradesResult.data ?? []) as { id: string; product_id: string; code: string }[],
+  );
   const people = (peopleResult.data ?? []) as PersonCard[];
   const quotes = (quotesResult.data ?? []) as unknown as SupplierQuoteRow[];
   const supplier = supplierResult.data as SupplierRow;
@@ -227,6 +261,19 @@ export default async function SupplierPage({ params }: Props) {
       ) : null}
 
       <PeopleSection company={{ kind: "supplier", id: supplier.id }} people={people} />
+
+      <SupplierProductsSection supplierId={supplier.id} products={supplierProducts} rates={rates} items={items} note={portalNote} editable={editable} />
+
+      <SupplierLoginsSection
+        supplierId={supplier.id}
+        logins={logins}
+        people={people.map((person) => ({
+          id: person.id,
+          label: `${personName(person)} (${person.email || "no email"})`,
+        }))}
+        note={portalNote}
+        editable={editable}
+      />
 
       <section aria-labelledby="emails-heading" className="mt-8 max-w-2xl">
         <h2 id="emails-heading" className="text-lg font-semibold text-navy">

@@ -158,6 +158,8 @@ export function allowedPaths(access: AdminAccess): string[] {
     if (path && canView(access, section)) paths.push(path);
     // WhatsApp campaigns are part of the Campaigns section.
     if (section === "campaigns" && canView(access, section)) paths.push("/admin/whatsapp");
+    // Supplier rates are part of the Suppliers section.
+    if (section === "suppliers" && canView(access, section)) paths.push("/admin/supplier-rates");
   }
   if (access.isSuper) paths.push("/admin/team", "/admin/team/roles", "/admin/team/log");
   return paths;

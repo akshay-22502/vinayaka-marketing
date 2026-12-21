@@ -883,7 +883,7 @@ describe("database guards", () => {
         "email_campaigns", "email_templates", "people", "portal_login_codes", "portal_members", "ports", "price_rates", "product_applications",
         "products", "project_products", "projects", "purchase_costs", "purchase_documents", "purchase_items", "purchases",
         "quote_comparisons", "quote_recipients", "quote_requests", "rate_limits", "sales_quotation_items", "sales_quotations", "site_settings", "spec_models", "spec_properties",
-        "spec_values", "supplier_quotes", "suppliers", "wholesale_buyer_logs", "wholesale_buyer_notes", "wholesale_buyer_status_backup", "wholesale_buyers",
+        "spec_values", "supplier_portal_events", "supplier_portal_members", "supplier_products", "supplier_quotes", "supplier_rates", "suppliers", "wholesale_buyer_logs", "wholesale_buyer_notes", "wholesale_buyer_status_backup", "wholesale_buyers",
         "whatsapp_campaign_recipients", "whatsapp_campaigns",
       ].sort(),
     );
