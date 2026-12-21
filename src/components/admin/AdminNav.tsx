@@ -35,6 +35,7 @@ const GROUPS: readonly { title: string | null; sections: readonly Section[] }[] 
     title: "Buying",
     sections: [
       { label: "Suppliers", href: "/admin/suppliers" },
+      { label: "Supplier rates", href: "/admin/supplier-rates" },
       { label: "Supplier quotes", href: "/admin/supplier-quotes" },
       { label: "Purchases", href: "/admin/purchases" },
       { label: "Ports", href: "/admin/ports" },

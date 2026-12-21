@@ -2,6 +2,15 @@
 
 import { useActionState, useState } from "react";
 import { requestPortalCode, resendPortalCode, verifyPortalCode, type PortalFormState } from "@/app/portal/actions";
+import { requestSupplierCode, resendSupplierCode, verifySupplierCode } from "@/app/supplier/actions";
+
+/** Which portal the forms sign in to: the buyer portal (/portal) or the supplier portal (/supplier). */
+export type PortalKind = "buyer" | "supplier";
+
+const ACTIONS = {
+  buyer: { request: requestPortalCode, resend: resendPortalCode, verify: verifyPortalCode },
+  supplier: { request: requestSupplierCode, resend: resendSupplierCode, verify: verifySupplierCode },
+} as const;
 
 function Message({ error, notice }: { error?: string; notice?: string }) {
   if (error) {
@@ -22,8 +31,18 @@ function Message({ error, notice }: { error?: string; notice?: string }) {
 }
 
 /** Step 1: the email address. */
-export function PortalEmailForm({ defaultEmail, initialError, initialNotice }: { defaultEmail?: string; initialError?: string; initialNotice?: string }) {
-  const [state, action, pending] = useActionState<PortalFormState, FormData>(requestPortalCode, null);
+export function PortalEmailForm({
+  defaultEmail,
+  initialError,
+  initialNotice,
+  kind = "buyer",
+}: {
+  defaultEmail?: string;
+  initialError?: string;
+  initialNotice?: string;
+  kind?: PortalKind;
+}) {
+  const [state, action, pending] = useActionState<PortalFormState, FormData>(ACTIONS[kind].request, null);
   return (
     <form action={action} className="space-y-5">
       <Message error={state ? state.error : initialError} notice={state ? state.notice : initialNotice} />
@@ -51,9 +70,9 @@ export function PortalEmailForm({ defaultEmail, initialError, initialNotice }: {
 }
 
 /** Step 2: the 6-digit code, and a button that emails a new one. */
-export function PortalCodeForm({ initialNotice }: { initialNotice?: string }) {
-  const [state, verifyAction, verifying] = useActionState<PortalFormState, FormData>(verifyPortalCode, null);
-  const [resent, resendAction, resending] = useActionState<PortalFormState, FormData>(resendPortalCode, null);
+export function PortalCodeForm({ initialNotice, kind = "buyer" }: { initialNotice?: string; kind?: PortalKind }) {
+  const [state, verifyAction, verifying] = useActionState<PortalFormState, FormData>(ACTIONS[kind].verify, null);
+  const [resent, resendAction, resending] = useActionState<PortalFormState, FormData>(ACTIONS[kind].resend, null);
   const [last, setLast] = useState<"verify" | "resend" | null>(null);
   const latest = last === "verify" ? state : last === "resend" ? resent : null;
 

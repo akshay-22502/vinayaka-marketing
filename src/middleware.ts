@@ -27,7 +27,7 @@ type CookieToSet = { name: string; value: string; options?: Parameters<NextRespo
  * Prefetches do not count as activity.
  *
  * It does not decide who may enter: `requireAdmin()` does that in each page and action. And it
- * only runs for /admin and the buyer portal /portal (see the matcher). Public pages must stay static, so they must never go
+ * only runs for /admin, the buyer portal /portal and the supplier portal /supplier (see the matcher). Public pages must stay static, so they must never go
  * through here.
  */
 export async function middleware(request: NextRequest) {
@@ -106,5 +106,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/portal/:path*"],
+  matcher: ["/admin/:path*", "/portal/:path*", "/supplier/:path*"],
 };
