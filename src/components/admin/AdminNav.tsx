@@ -28,6 +28,7 @@ const GROUPS: readonly { title: string | null; sections: readonly Section[] }[] 
       { label: "WhatsApp campaigns", href: "/admin/whatsapp" },
       { label: "Quotes", href: "/admin/quotes" },
       { label: "Quote maker", href: "/admin/quotations" },
+      { label: "Price tracker", href: "/admin/prices" },
     ],
   },
   {

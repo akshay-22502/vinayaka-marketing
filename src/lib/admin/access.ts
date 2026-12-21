@@ -16,6 +16,7 @@ export const ADMIN_SECTIONS = [
   "campaigns",
   "quotes",
   "quotations",
+  "prices",
   "suppliers",
   "supplier_quotes",
   "purchases",
@@ -40,6 +41,7 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   campaigns: "Campaigns",
   quotes: "Quote requests",
   quotations: "Quote maker",
+  prices: "Price tracker",
   suppliers: "Suppliers",
   supplier_quotes: "Supplier quotes",
   purchases: "Purchases",
@@ -56,7 +58,7 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
 /** The sections in the order and groups the role and person forms show them. */
 export const SECTION_GROUPS: readonly { title: string; sections: readonly AdminSection[] }[] = [
   { title: "General", sections: ["inbox", "analytics", "exports"] },
-  { title: "Selling", sections: ["buyers", "buyer_types", "people", "campaigns", "quotes", "quotations"] },
+  { title: "Selling", sections: ["buyers", "buyer_types", "people", "campaigns", "quotes", "quotations", "prices"] },
   { title: "Buying", sections: ["suppliers", "supplier_quotes", "purchases", "ports", "document_categories"] },
   { title: "Website", sections: ["products", "categories", "applications", "certifications", "projects", "settings"] },
 ];
@@ -134,6 +136,7 @@ export const SECTION_PATHS: Partial<Record<AdminSection, string>> = {
   campaigns: "/admin/campaigns",
   quotes: "/admin/quotes",
   quotations: "/admin/quotations",
+  prices: "/admin/prices",
   suppliers: "/admin/suppliers",
   supplier_quotes: "/admin/supplier-quotes",
   purchases: "/admin/purchases",

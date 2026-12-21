@@ -204,3 +204,37 @@ describe("the team itself", () => {
     expect(forged.error).not.toBeNull();
   });
 });
+
+describe("price tracker (20261221000001_price_tracker.sql)", () => {
+  it("is a section of its own: Quote maker users read rates, only Price tracker editors change them", async () => {
+    const rate = { product_name: `Geogrid ${run}`, grade: "BX3030", price: 61, currency: "INR", incoterm: "FOB", place: "Mundra" };
+    const added = await superAdmin.from("price_rates").insert(rate).select("id").single();
+    expect(added.error).toBeNull();
+    cleanup.push(() => service.from("price_rates").delete().eq("id", added.data!.id));
+
+    // uaeSales has Quote maker (view): reads, cannot add or change.
+    expect(await ids(uaeSales, "price_rates")).toContain(added.data!.id);
+    expect((await uaeSales.from("price_rates").insert(rate)).error).not.toBeNull();
+    const changed = await uaeSales.from("price_rates").update({ price: 1 }).eq("id", added.data!.id).select();
+    expect(changed.data ?? []).toEqual([]);
+
+    // viewer has only Buyers: sees nothing.
+    expect(await ids(viewer, "price_rates")).not.toContain(added.data!.id);
+
+    // Given Price tracker (edit), the viewer can add a rate.
+    const level = await service.from("admin_user_sections").insert({ user_id: viewerId, section: "prices", level: 2 });
+    expect(level.error).toBeNull();
+    const own = await viewer.from("price_rates").insert({ ...rate, price: 62 }).select("id").single();
+    expect(own.error).toBeNull();
+    cleanup.push(() => service.from("price_rates").delete().eq("id", own.data!.id));
+    await service.from("admin_user_sections").delete().eq("user_id", viewerId).eq("section", "prices");
+  });
+
+  it("refuses a price of 0, an unknown currency or unit", async () => {
+    const bad = async (row: Record<string, unknown>) =>
+      (await service.from("price_rates").insert({ product_name: "x", price: 1, currency: "INR", ...row })).error?.code;
+    expect(await bad({ price: 0 })).toBe("23514");
+    expect(await bad({ currency: "GBP" })).toBe("23514");
+    expect(await bad({ unit: "bag" })).toBe("23514");
+  });
+});

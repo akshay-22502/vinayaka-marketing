@@ -92,7 +92,7 @@ function FieldLabel({ id, label, required, hint }: { id: string; label: string; 
 }
 
 /** A controlled text input with the same look, label, hint and error as Field. */
-function Input({
+export function Input({
   label,
   name,
   value,
@@ -157,7 +157,7 @@ function Input({
   );
 }
 
-function Select({
+export function Select({
   label,
   name,
   value,
