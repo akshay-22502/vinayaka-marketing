@@ -50,9 +50,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Scroll-story frames: without this Vercel revalidates every one of the 72 frames on each
-        // visit. They change only when re-rendered, so a day fresh and a week stale is safe.
-        source: "/hero/:path*",
+        // Films and ground textures change only with a deploy under a new name or a redraw, so a day
+        // fresh and a week stale is safe and spares repeat visitors the round trips.
+        source: "/:dir(footage|ground)/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
       {

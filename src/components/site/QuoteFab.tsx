@@ -44,7 +44,7 @@ export function QuoteFab() {
       data-testid="quote-fab"
       aria-hidden={heroInView || undefined}
       tabIndex={heroInView ? -1 : undefined}
-      className={`fixed bottom-4 right-4 z-50 inline-flex min-h-12 items-center gap-2 rounded-md bg-orange px-5 py-3 text-[15px] font-bold text-on-orange shadow-[0_10px_30px_-10px_rgba(27,47,85,0.55)] transition-[background-color,opacity,translate] duration-300 ease-out hover:bg-orange-hover sm:bottom-6 sm:right-6 ${heroInView ? "pointer-events-none translate-y-4 opacity-0" : ""}`}
+      className={`fixed bottom-4 right-4 z-50 inline-flex min-h-12 items-center gap-2 rounded-[3px] bg-copper px-5 py-3 text-[15px] font-bold text-white shadow-[0_10px_30px_-10px_rgba(27,47,85,0.55)] transition-[background-color,opacity,translate] duration-300 ease-out hover:bg-copper-deep sm:bottom-6 sm:right-6 ${heroInView ? "pointer-events-none translate-y-4 opacity-0" : ""}`}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 3h7l5 5v13H7z" />

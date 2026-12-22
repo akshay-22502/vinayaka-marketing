@@ -7,13 +7,17 @@ import { Markdown } from "@/components/site/Markdown";
 import { ProductGallery } from "@/components/site/ProductGallery";
 import { ProductJsonLd } from "@/components/site/ProductJsonLd";
 import { QuoteCta } from "@/components/site/QuoteCta";
-import { SpecTable } from "@/components/site/SpecTable";
+import { GradeButtons, GradeProvider, GradeQuoteLink, GradeTable, RollLabel } from "@/components/site/GradePicker";
+import { GroundCut } from "@/components/site/GroundCut";
+import { APPLICATION_BUILD_UPS, buildUpsWith, layerProducts } from "@/lib/build-ups";
 import {
   getCategories,
   getCategoryWithProducts,
   getProduct,
+  getProductOptions,
 } from "@/lib/content/queries";
 import { productPlaceholder } from "@/lib/media";
+import { quoteHref } from "@/lib/quote/link";
 import { metaDescription, pageMetadata } from "@/lib/seo";
 import { publicMediaUrl } from "@/lib/storage";
 
@@ -58,7 +62,7 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
 
   // The product only knows its category's slug; the breadcrumb shows the name.
-  const categories = await getCategories();
+  const [categories, options] = await Promise.all([getCategories(), getProductOptions()]);
   const categoryName =
     categories.find((category) => category.slug === product.categorySlug)?.name ?? product.categorySlug;
 
@@ -66,130 +70,131 @@ export default async function ProductPage({ params }: Props) {
   const datasheetUrl = publicMediaUrl(product.datasheetPath);
   const hasSpecs = product.specGrid.rows.length > 0;
 
+  const links = layerProducts(options);
+  // The build-ups this product appears in come first; the rest stay as links.
+  const [shown] = buildUpsWith([product.slug]).filter((slug) => product.applications.some((item) => item.slug === slug));
+  const shownName = product.applications.find((item) => item.slug === shown)?.name;
+
   return (
-    <div className="container-page py-8 sm:py-12">
+    <GradeProvider slug={product.slug} name={product.name} grid={product.specGrid}>
       <ProductJsonLd product={product} categoryName={categoryName} />
-      <Breadcrumb
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Products", href: "/products" },
-          { label: categoryName, href: `/products/${product.categorySlug}` },
-          { label: product.name },
-        ]}
-      />
+      <div className="container-page pb-16 pt-7 sm:pt-10 lg:pb-24">
+        <Breadcrumb
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Products", href: "/products" },
+            { label: categoryName, href: `/products/${product.categorySlug}` },
+            { label: product.name },
+          ]}
+        />
 
-      <div className="mt-6 max-w-3xl">
-        <h1 className="text-3xl font-bold tracking-tight text-navy sm:text-4xl">{product.name}</h1>
-        {product.summary ? (
-          <p className="mt-3 text-lg leading-relaxed text-slate-600">{product.summary}</p>
-        ) : null}
-      </div>
-
-      {/* grid-cols-1 is minmax(0, 1fr), and min-w-0 lets each item shrink below its content,
-          so a long unbroken URL in the Markdown wraps instead of widening the page. */}
-      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
-        <div className="min-w-0">
-          <ProductGallery
-            productName={product.name}
-            images={images}
-            placeholder={productPlaceholder(product.slug, product.categorySlug)}
-          />
-        </div>
-        <div className="min-w-0">
-          <section aria-labelledby="overview-heading">
-            <h2 id="overview-heading" className="text-2xl font-bold tracking-tight text-navy">
-              Overview
-            </h2>
-            <Markdown className="mt-4">{product.overview}</Markdown>
-          </section>
-
-          {product.features.length > 0 ? (
-            <section aria-labelledby="features-heading" className="mt-10">
-              <h2 id="features-heading" className="text-2xl font-bold tracking-tight text-navy">
-                Features
-              </h2>
-              <ul className="mt-4 space-y-2.5">
-                {product.features.map((feature, index) => (
-                  <li key={`${index}-${feature}`} className="flex gap-3 text-slate-700">
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 20 20"
-                      className="mt-1 size-5 shrink-0 text-orange"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M4 10.5l4 4 8-9" />
-                    </svg>
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
-      </div>
-
-      <section aria-labelledby="specs-heading" className="mt-14">
-        <h2 id="specs-heading" className="text-2xl font-bold tracking-tight text-navy">
-          Specifications
-        </h2>
-        {hasSpecs ? (
-          <>
-            <div className="mt-5">
-              <SpecTable grid={product.specGrid} caption={`${product.name} specifications`} />
+        {/* grid-cols-1 is minmax(0, 1fr), and min-w-0 lets each item shrink below its content,
+            so a long unbroken URL in the Markdown wraps instead of widening the page. */}
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:mt-10 lg:grid-cols-2 lg:gap-16">
+          <div className="min-w-0">
+            <h1 className="t-h2 lg:text-[4rem]">{product.name}</h1>
+            {product.summary ? <p className="t-lead mt-5">{product.summary}</p> : null}
+            <div className="mt-8">
+              <GradeButtons />
             </div>
-            <p className="mt-3 text-sm text-slate-600">
-              Typical values. Contact us to confirm the specification for your project.
+            <div data-hero-cta="" className="mt-8 flex flex-wrap gap-3">
+              <GradeQuoteLink />
+              {datasheetUrl ? (
+                <a href={datasheetUrl} target="_blank" rel="noopener noreferrer" className="btn-site btn-site-outline">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+                  </svg>
+                  Download datasheet (PDF)
+                </a>
+              ) : null}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <ProductGallery
+              productName={product.name}
+              images={images}
+              placeholder={productPlaceholder(product.slug, product.categorySlug)}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-tint">
+        <div className="container-page grid grid-cols-1 gap-12 py-16 lg:grid-cols-2 lg:gap-16 lg:py-24">
+          <div className="min-w-0">
+            <section aria-labelledby="overview-heading">
+              <h2 id="overview-heading" className="t-h3">
+                Overview
+              </h2>
+              <Markdown className="mt-4 max-w-[64ch]">{product.overview}</Markdown>
+            </section>
+            {product.features.length > 0 ? (
+              <section aria-labelledby="features-heading" className="mt-12">
+                <h2 id="features-heading" className="t-h3">
+                  Features
+                </h2>
+                <ul className="mt-5 max-w-[64ch] list-disc space-y-2 pl-5 leading-relaxed marker:text-copper">
+                  {product.features.map((feature, index) => (
+                    <li key={`${index}-${feature}`}>{feature}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+          <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
+            <RollLabel />
+          </div>
+        </div>
+      </div>
+
+      <section aria-labelledby="specs-heading" className="sec">
+        <div className="container-page">
+          <h2 id="specs-heading" className="t-h2">
+            Specifications
+          </h2>
+          {hasSpecs ? (
+            <>
+              <div className="mt-8 lg:mt-10">
+                <GradeTable />
+              </div>
+              <p className="mt-3 text-[15px] text-mute">Typical values. Contact us to confirm the specification for your project.</p>
+            </>
+          ) : (
+            <p className="mt-5 max-w-[60ch] text-lg text-mute">
+              The specification table for this product is being prepared. Request a quote and we will send the details.
             </p>
-          </>
-        ) : (
-          <p className="mt-4 text-slate-700">
-            The specification table for this product is being prepared. Request a quote and we will send the details.
-          </p>
-        )}
+          )}
+        </div>
       </section>
 
       {product.applications.length > 0 ? (
-        <section aria-labelledby="applications-heading" className="mt-14">
-          <h2 id="applications-heading" className="text-2xl font-bold tracking-tight text-navy">
-            Applications
-          </h2>
-          <ul className="mt-4 flex flex-wrap gap-3">
-            {product.applications.map((application) => (
-              <li key={application.slug}>
-                <Link
-                  href={`/applications/${application.slug}`}
-                  className="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-navy hover:border-navy hover:bg-slate-50"
-                >
-                  {application.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section aria-labelledby="applications-heading">
+          <div className="container-page pb-10">
+            <h2 id="applications-heading" className="t-h2">
+              Applications
+            </h2>
+            <ul className="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-lg">
+              {product.applications.map((application) => (
+                <li key={application.slug}>
+                  <Link href={`/applications/${application.slug}`} className="link-site">
+                    {application.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {shown && shownName ? <p className="mt-8 text-mute">A typical build-up for {shownName.toLowerCase()}, from the top down:</p> : null}
+          </div>
+          {shown && shownName ? (
+            <GroundCut layers={APPLICATION_BUILD_UPS[shown]} products={links} title={`${shownName}, from the top down`} />
+          ) : null}
         </section>
       ) : null}
 
-      {datasheetUrl ? (
-        <div className="mt-10">
-          <a href={datasheetUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
-            </svg>
-            Download datasheet (PDF)
-          </a>
-        </div>
-      ) : null}
-
-      <div className="mt-14">
-        <QuoteCta
-          heading={`Need ${product.name} for your project?`}
-          text="Tell us the quantity and delivery location. We reply with a quotation and, where useful, the technical datasheet."
-          href={`/quote?product=${encodeURIComponent(product.slug)}`}
-        />
-      </div>
-    </div>
+      <QuoteCta
+        heading={`Need ${product.name} for your project?`}
+        text="Tell us the quantity and delivery location. We reply with a quotation and, where useful, the technical datasheet."
+        href={quoteHref(product.slug)}
+      />
+    </GradeProvider>
   );
 }

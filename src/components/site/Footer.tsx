@@ -1,17 +1,20 @@
 import Link from "next/link";
-import { mainNavLinks } from "@/lib/nav";
+import { BROCHURE_HREF, mainNavLinks } from "@/lib/nav";
 import type { SiteSettings } from "@/lib/content/types";
+import { allFootage } from "@/lib/footage";
 import { Logo } from "./Logo";
 import { OfficeDetails } from "./OfficeDetails";
+import { officeTitle } from "./home/Presence";
 
 type Props = {
   settings: SiteSettings;
   nav: { certifications: boolean; projects: boolean };
 };
 
-/** Deep navy footer on every page: the brand, quick links, and both offices. */
+/** Deep navy footer on every page: the brand, quick links, and both countries' contact details. */
 export function Footer({ settings, nav }: Props) {
   const links = [...mainNavLinks(nav), { href: "/quote", label: "Request a quote" }, { href: "/portal/login", label: "Buyer login" }];
+  const pictures = allFootage().length > 0;
 
   return (
     // Bottom padding keeps the last lines clear of the floating quote button.
@@ -32,13 +35,18 @@ export function Footer({ settings, nav }: Props) {
                 </Link>
               </li>
             ))}
+            <li>
+              <a href={BROCHURE_HREF} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-sm hover:text-white hover:underline">
+                Brochure (PDF)
+              </a>
+            </li>
           </ul>
         </nav>
 
         <OfficeDetails
           tone="dark"
           headingLevel={2}
-          title="India office"
+          title={officeTitle("India", settings.indiaAddress)}
           address={settings.indiaAddress}
           phone={settings.indiaPhone}
           whatsapp={settings.indiaWhatsapp}
@@ -47,7 +55,7 @@ export function Footer({ settings, nav }: Props) {
         <OfficeDetails
           tone="dark"
           headingLevel={2}
-          title="UAE office"
+          title={officeTitle("UAE", settings.uaeAddress)}
           address={settings.uaeAddress}
           phone={settings.uaePhone}
           whatsapp={settings.uaeWhatsapp}
@@ -56,9 +64,14 @@ export function Footer({ settings, nav }: Props) {
       </div>
 
       <div className="container-page mt-12">
-        <p className="border-t border-navy-rule pt-6 text-[13px]">
-          &copy; {new Date().getFullYear()} TerraTechBharat. Wholesale supply only.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-navy-rule pt-6 text-[13px]">
+          <p>&copy; {new Date().getFullYear()} TerraTechBharat. Wholesale supply only.</p>
+          {pictures ? (
+            <Link href="/credits" className="hover:text-white hover:underline">
+              Photo and film credits
+            </Link>
+          ) : null}
+        </div>
       </div>
     </footer>
   );

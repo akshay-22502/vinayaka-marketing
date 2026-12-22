@@ -13,7 +13,6 @@ import {
   checkQuoteForm,
   firstInvalidField,
   interpretQuoteResponse,
-  teamName,
   type FieldErrors,
   type QuoteField,
   type QuoteFormValues,
@@ -28,6 +27,8 @@ type Props = {
   options: Option[];
   /** Slugs to tick when the form opens. Slugs that are not in `options` are ignored. */
   preselected: string[];
+  /** Text the message starts with, e.g. the product and grade the visitor came from. */
+  opening?: string;
   /** Cloudflare Turnstile site key; no captcha is shown without one. */
   siteKey: string | undefined;
 };
@@ -98,6 +99,7 @@ type TextFieldProps = {
   maxLength: number;
   /** A textarea instead of a one-line input. */
   rows?: number;
+  defaultValue?: string;
 };
 
 /** A labelled text field with an optional hint and an error message next to it. */
@@ -113,6 +115,7 @@ function TextField({
   inputMode,
   maxLength,
   rows,
+  defaultValue,
 }: TextFieldProps) {
   const id = `${prefix}-${name}`;
   const shared = {
@@ -120,6 +123,7 @@ function TextField({
     name,
     required: !optional,
     maxLength,
+    defaultValue: defaultValue || undefined,
     minLength: optional ? undefined : FIELD_LIMITS.requiredMin,
     className: inputClass,
     "aria-invalid": error ? (true as const) : undefined,
@@ -199,7 +203,7 @@ function feedbackFor(outcome: Exclude<QuoteOutcome, { kind: "sent" }>): Feedback
 
 // The form ----------------------------------------------------------------------------------------
 
-export function QuoteForm({ options, preselected, siteKey }: Props) {
+export function QuoteForm({ options, preselected, opening = "", siteKey }: Props) {
   const prefix = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -332,7 +336,7 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
     return (
       <section
         aria-labelledby={`${prefix}-thanks`}
-        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8"
+        className="border-t-4 border-copper bg-white p-6 sm:p-10"
       >
         <h2
           id={`${prefix}-thanks`}
@@ -340,13 +344,13 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
           tabIndex={-1}
           className="text-2xl font-bold tracking-tight text-navy focus:outline-none"
         >
-          Thank you. Our {teamName(team)} team will reply to your request.
+          Thank you. We will reply to your request.
         </h2>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-slate-600">
-          We have your details. The team will email you with recommendations and a quotation.
+          We have your details. We will email you with recommendations and a quotation.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/products" className="btn btn-primary">
+          <Link href="/products" className="btn-site btn-site-primary">
             Browse products
           </Link>
           <Link href="/" className="btn btn-secondary">
@@ -369,13 +373,13 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
       noValidate
       onSubmit={handleSubmit}
       onChange={handleChange}
-      className="rounded-xl border border-slate-200 bg-white p-4 sm:p-8"
+      className="border-t-4 border-copper bg-white p-4 sm:p-8 lg:p-12"
     >
       <p className="mb-6 text-base text-slate-600">All fields are required unless marked optional.</p>
 
       <div className="grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2">
         <div className="min-w-0 space-y-5">
-          <p className="text-sm font-semibold uppercase tracking-wider text-orange-dark">Your details</p>
+          <p className="t-h4">Your details</p>
           <TextField prefix={prefix} name="name" label="Name" error={errors.name} autoComplete="name" maxLength={FIELD_LIMITS.name} />
           <TextField
             prefix={prefix}
@@ -429,14 +433,14 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
               ))}
             </div>
             <p id={`${prefix}-country-hint`} className={hintClass}>
-              Our team in the country you choose will reply.
+              So we can plan delivery to the right port or site.
             </p>
             <FieldError id={`${prefix}-country-error`} message={errors.country} />
           </fieldset>
         </div>
 
         <div className="min-w-0 space-y-5">
-          <p className="text-sm font-semibold uppercase tracking-wider text-orange-dark">Your project</p>
+          <p className="t-h4">Your project</p>
 
           {options.length > 0 ? (
             <fieldset
@@ -495,6 +499,7 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
             hint="What are you building, and what do you need from us?"
             error={errors.message}
             maxLength={FIELD_LIMITS.message}
+            defaultValue={opening}
           />
 
           <div>
@@ -539,7 +544,7 @@ export function QuoteForm({ options, preselected, siteKey }: Props) {
           type="submit"
           disabled={sendingNow}
           aria-busy={sendingNow}
-          className="btn btn-primary min-h-12 w-full px-8 text-lg disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+          className="btn-site btn-site-primary min-h-12 w-full px-8 text-lg disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
         >
           {sendingNow ? (
             <>

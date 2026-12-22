@@ -12,6 +12,8 @@ type Props = {
   email: string;
   /** "dark" for navy backgrounds, "light" for white or slate ones. */
   tone?: "dark" | "light";
+  /** "large" where the contact details are the point of the section. */
+  size?: "normal" | "large";
 };
 
 function Row({
@@ -28,7 +30,7 @@ function Row({
   if (value.trim() === "") return null;
   return (
     <div className="flex gap-2">
-      <dt className="w-20 shrink-0 opacity-80">{label}</dt>
+      <dt className="w-[5.5em] shrink-0 opacity-80">{label}</dt>
       <dd className="min-w-0 break-words">
         {href ? (
           <a href={href} className={linkClass}>
@@ -53,6 +55,7 @@ export function OfficeDetails({
   whatsapp,
   email,
   tone = "light",
+  size = "normal",
 }: Props) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const dark = tone === "dark";
@@ -62,11 +65,11 @@ export function OfficeDetails({
 
   return (
     <div className={dark ? "text-on-navy" : "text-ink"}>
-      <Heading id={headingId} className={dark ? "text-sm font-semibold text-white" : "text-lg font-semibold text-navy"}>
+      <Heading id={headingId} className={dark ? "text-sm font-semibold text-white" : size === "large" ? "t-h3" : "text-lg font-semibold text-navy"}>
         {title}
       </Heading>
       {address.trim() !== "" ? <p className="mt-2 whitespace-pre-line break-words">{address}</p> : null}
-      <dl className="mt-3 space-y-1 text-sm">
+      <dl className={size === "large" ? "mt-5 space-y-2 text-lg" : "mt-3 space-y-1 text-sm"}>
         <Row label="Phone" value={phone} href={telHref(phone)} linkClass={linkClass} />
         <Row label="WhatsApp" value={whatsapp} href={whatsappHref(whatsapp)} linkClass={linkClass} />
         <Row label="Email" value={email} href={mailtoHref(email)} linkClass={linkClass} />

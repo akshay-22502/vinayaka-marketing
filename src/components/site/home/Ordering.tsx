@@ -14,21 +14,24 @@ const STEPS = [
 /** How a wholesale order runs, in four steps. */
 export function Ordering() {
   return (
-    <section aria-labelledby="ordering-heading" className="sec bg-tint">
+    <section aria-labelledby="ordering-heading" className="sec">
       <div className="container-page">
         <SectionHead
           id="ordering-heading"
           title="How ordering works."
           lead="Wholesale only. We quote for full rolls and project quantities, delivered to your site in India or the UAE."
         />
-        <ol className="mt-10 grid sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="flex flex-col gap-2.5 border-t-[1.5px] border-navy pb-6 pt-5 sm:pr-7 sm:pt-7">
-              <span aria-hidden="true" className="text-[44px] font-extrabold leading-none tracking-[-0.03em] text-orange-dark tabular-nums">
+            <li key={step.title} className="grid grid-cols-[2.75rem_minmax(0,1fr)] content-start gap-x-3 gap-y-2 lg:grid-cols-1 lg:gap-y-4">
+              <span
+                aria-hidden="true"
+                className="row-span-2 grid size-11 place-items-center rounded-full bg-navy text-lg font-extrabold text-white tabular-nums lg:row-span-1"
+              >
                 {index + 1}
               </span>
-              <h3 className="t-h4">{step.title}</h3>
-              <p className="text-[15.5px] leading-relaxed text-mute">{step.text}</p>
+              <h3 className="t-h4 self-center lg:self-start">{step.title}</h3>
+              <p className="col-start-2 leading-relaxed text-mute lg:col-start-1">{step.text}</p>
             </li>
           ))}
         </ol>

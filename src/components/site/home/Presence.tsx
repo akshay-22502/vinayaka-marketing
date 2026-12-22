@@ -1,36 +1,37 @@
 import type { SiteSettings } from "@/lib/content/types";
 import { OfficeDetails } from "../OfficeDetails";
+import { SectionHead } from "./SectionHead";
 
-/** Both offices side by side, each under a navy rule. */
+/** How to reach us from India and from the UAE. A block is an "office" only when it has an address. */
 export function Presence({ settings }: { settings: SiteSettings }) {
   return (
-    <section aria-labelledby="presence-heading" className="sec">
+    <section aria-labelledby="presence-heading" className="sec pt-0 sm:pt-0 lg:pt-0">
       <div className="container-page">
-        <h2 id="presence-heading" className="t-h2">
-          India and the UAE.
-        </h2>
-        <p className="t-lead mt-5">Talk to the office closest to your project.</p>
-        <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-12">
-          <div className="border-t-[1.5px] border-navy pt-5">
-            <OfficeDetails
-              title="India"
-              address={settings.indiaAddress}
-              phone={settings.indiaPhone}
-              whatsapp={settings.indiaWhatsapp}
-              email={settings.indiaEmail}
-            />
-          </div>
-          <div className="border-t-[1.5px] border-navy pt-5">
-            <OfficeDetails
-              title="UAE"
-              address={settings.uaeAddress}
-              phone={settings.uaePhone}
-              whatsapp={settings.uaeWhatsapp}
-              email={settings.uaeEmail}
-            />
-          </div>
+        <SectionHead id="presence-heading" title="India and the UAE." lead="Call, message or write. Use whichever number is easier for you." />
+        <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-16">
+          <OfficeDetails
+            size="large"
+            title={officeTitle("India", settings.indiaAddress)}
+            address={settings.indiaAddress}
+            phone={settings.indiaPhone}
+            whatsapp={settings.indiaWhatsapp}
+            email={settings.indiaEmail}
+          />
+          <OfficeDetails
+            size="large"
+            title={officeTitle("UAE", settings.uaeAddress)}
+            address={settings.uaeAddress}
+            phone={settings.uaePhone}
+            whatsapp={settings.uaeWhatsapp}
+            email={settings.uaeEmail}
+          />
         </div>
       </div>
     </section>
   );
+}
+
+/** "India office" when there is an address to visit, "UAE contact" when there is only a number. */
+export function officeTitle(country: string, address: string): string {
+  return `${country} ${address.trim() === "" ? "contact" : "office"}`;
 }

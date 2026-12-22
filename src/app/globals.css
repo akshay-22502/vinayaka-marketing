@@ -25,6 +25,14 @@
   /* Dark text on orange fills (white on #d97a3a is only about 3:1). */
   --color-on-orange: #1d1308;
 
+  /* The brown half of the logo, for the public site: copper deep enough to carry white text (5:1),
+     its hover and wash, and the earth browns of everything below ground. */
+  --color-copper: #ad5520;
+  --color-copper-deep: #8c4216;
+  --color-copper-wash: #f8ece3;
+  --color-earth: #3a2416;
+  --color-on-earth: #e6d5c5;
+
   /* Slate scale (neutral base) */
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
@@ -103,45 +111,52 @@ html {
     @apply border border-white/60 text-white hover:bg-white/10;
   }
 
-  /* Public site type scale and pieces (Direction A). One family, heavy display weights, tight but
-     never tighter than -0.04em. */
+  /* The public site runs wider than the portals, which share .container-page. */
+  .site .container-page {
+    @apply max-w-[84rem] lg:px-12;
+  }
+
+  /* Public site type scale. One family: heavy, tight display sizes against a quiet text size. */
   .t-display {
-    @apply text-[2.75rem] leading-[0.98] font-extrabold tracking-[-0.04em] text-navy sm:text-6xl lg:text-[5.25rem];
+    @apply text-[2.875rem] leading-[0.95] font-extrabold tracking-[-0.045em] sm:text-7xl lg:text-[6rem];
   }
   .t-display-long {
-    @apply text-[2.5rem] leading-[1] font-extrabold tracking-[-0.035em] text-navy sm:text-[3.25rem] lg:text-[4rem];
+    @apply text-[2.375rem] leading-[0.98] font-extrabold tracking-[-0.04em] sm:text-6xl lg:text-[4.75rem];
+  }
+  .t-h1 {
+    @apply text-[2.75rem] leading-[0.96] font-extrabold tracking-[-0.045em] text-navy sm:text-6xl lg:text-[5rem];
   }
   .t-h2 {
-    @apply text-[2.125rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-navy sm:text-5xl lg:text-[3.25rem];
+    @apply text-[2.125rem] leading-[1.02] font-extrabold tracking-[-0.04em] text-navy sm:text-5xl lg:text-[3.5rem];
   }
   .t-h3 {
-    @apply text-2xl leading-[1.12] font-bold tracking-[-0.02em] text-navy lg:text-[1.875rem];
+    @apply text-2xl leading-[1.12] font-bold tracking-[-0.025em] text-navy lg:text-[1.875rem];
   }
   .t-h4 {
-    @apply text-xl leading-[1.25] font-bold tracking-[-0.01em] text-navy;
+    @apply text-xl leading-[1.25] font-bold tracking-[-0.015em] text-navy;
   }
   .t-lead {
     @apply max-w-[52ch] text-[1.0625rem] leading-[1.55] text-mute sm:text-xl;
   }
   .sec {
-    @apply py-16 sm:py-24 lg:py-28;
+    @apply py-16 sm:py-24 lg:py-32;
   }
-  /* The site's square-cornered buttons: orange for the main action, navy outline for the rest. */
+  /* The site's buttons: copper for the main action, navy outline for the rest. */
   .btn-site {
-    @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-5 text-[15px] font-bold whitespace-nowrap transition-colors;
+    @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-[3px] px-6 text-[15px] font-bold whitespace-nowrap transition-colors;
   }
   .btn-site-primary {
-    @apply bg-orange text-on-orange hover:bg-orange-hover;
+    @apply bg-copper text-white hover:bg-copper-deep;
   }
   .btn-site-outline {
-    @apply border-[1.5px] border-navy text-navy hover:bg-tint;
+    @apply border-[1.5px] border-navy text-navy hover:bg-navy hover:text-white;
   }
   .btn-site-outline-dark {
-    @apply border-[1.5px] border-navy-outline text-white hover:bg-white/10;
+    @apply border-[1.5px] border-white/70 text-white hover:bg-white hover:text-navy;
   }
-  /* Text link with an orange underline. */
+  /* Text link with a copper underline. */
   .link-site {
-    @apply font-semibold text-navy underline decoration-orange decoration-[1.5px] underline-offset-[5px] hover:decoration-2;
+    @apply font-semibold text-navy underline decoration-copper decoration-[1.5px] underline-offset-[5px] hover:decoration-2;
   }
 
   /* Hidden until it takes keyboard focus, then drops in at the top left. */
@@ -191,78 +206,224 @@ html {
   }
 }
 
-/* The home road section is laid like a real one (components/site/CrossSection.tsx, `animate`):
-   the fill settles layer by layer from the top, each of our geosynthetics unrolls across it from
-   the left, then every leader line draws out to its label. About 1.8 s in all, once, on load.
-   With reduced motion nothing moves: the layers and labels fade in place, quicker. */
-.site {
-  --ease-lay: cubic-bezier(0.16, 1, 0.3, 1);
+/* The ground cut open (components/site/GroundCut.tsx). Fills are photographic textures from
+   public/ground; our layers are thin copper strips that lap over the fills above and below, so each
+   strip sits exactly on the joint. Sizes come from --k (1 on a full page, less on phones, in panels
+   and in listings). */
+.cut {
+  --k: 1;
+  --lap: calc(38px * var(--k));
+  position: relative;
+  overflow: hidden;
+  background: var(--color-earth);
+}
+@media (max-width: 39.99rem) {
+  .cut {
+    --k: 0.8;
+  }
+}
+.cut[data-cut="panel"] {
+  --k: 0.72;
+}
+.cut-mini {
+  --k: 0.3;
+}
+/* Under the home film the top layers are shallower, so our first strip lands on the opening screen. */
+.cut-opening > .cut-fill {
+  --depth: 66 !important;
+}
+.cut-opening > .cut-fill:last-child {
+  --depth: 210 !important;
+}
+.cut-fill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: calc(var(--depth) * 1px * var(--k));
+  background-repeat: repeat-x;
+  background-position: center top;
+  background-size: auto calc(260px * max(var(--k), 0.55));
+}
+.cut-fill > div {
+  width: 100%;
+}
+.cut-fill:has(+ .cut-ours) {
+  height: calc(var(--depth) * 1px * var(--k) + var(--lap));
+  padding-bottom: var(--lap);
+}
+.cut-ours + .cut-fill {
+  height: calc(var(--depth) * 1px * var(--k) + var(--lap));
+  padding-top: var(--lap);
+}
+.cut-ours + .cut-fill:has(+ .cut-ours) {
+  height: calc(var(--depth) * 1px * var(--k) + 2 * var(--lap));
+}
+.cut-fill-asphalt { background-image: url("/ground/asphalt.webp"); background-size: auto calc(120px * max(var(--k), 0.7)); background-color: #30343b; }
+.cut-fill-aggregate { background-image: url("/ground/aggregate.webp"); background-color: #a39b8f; }
+.cut-fill-ballast { background-image: url("/ground/ballast.webp"); background-color: #85837f; }
+.cut-fill-fill { background-image: url("/ground/fill.webp"); background-color: #a08261; }
+.cut-fill-soil { background-image: url("/ground/soil.webp"); background-size: auto calc(420px * max(var(--k), 0.5)); background-color: #60402a; }
+.cut-fill-clay { background-image: url("/ground/clay.webp"); background-size: auto calc(200px * max(var(--k), 0.6)); background-color: #935631; }
+.cut-fill-topsoil { background-image: url("/ground/topsoil.webp"); background-size: auto calc(110px * max(var(--k), 0.5)); background-color: #573a25; background-repeat: repeat; }
+.cut-fill-water { background-image: url("/ground/water.webp"); background-size: auto 100%; background-color: #2f5f80; }
+.cut-fill-waste { background-image: url("/ground/waste.webp"); background-size: auto calc(200px * max(var(--k), 0.55)); background-color: #6f6a60; }
+.cut-fill-blocks { background-image: url("/ground/blocks.webp"); background-size: auto calc(200px * max(var(--k), 0.6)); background-color: #8f9399; }
+.cut-ours {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: calc(2 * var(--lap));
+  margin-block: calc(-1 * var(--lap));
+}
+.cut-ours > div:last-child {
+  width: 100%;
+}
+.cut-strips {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-50%);
+  box-shadow: 0 2px 10px rgb(30 14 4 / 0.55);
+}
+.cut-strip {
+  height: calc(14px * max(var(--k), 0.4));
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+}
+.cut-strip-geogrid { background-image: url("/ground/geogrid.webp"); }
+.cut-strip-geotextile { background-image: url("/ground/geotextile.webp"); }
+.cut-strip-geomembrane { background-image: url("/ground/geomembrane.webp"); }
+.cut-strip-geocell { height: calc(64px * max(var(--k), 0.4)); background-image: url("/ground/geocell.webp"); }
+
+/* Labels are solid plates, so they read on stone as well as on soil. */
+.cut-tag {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6rem;
+  border-radius: 2px;
+  background: #fff;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.cut-tag-ours {
+  background: var(--color-copper);
+  padding: 0.5rem 0.8rem;
+  color: #fff;
+  box-shadow: 0 3px 12px rgb(30 14 4 / 0.4);
+}
+a.cut-tag-ours {
+  transition: background-color 150ms ease-out;
+}
+a.cut-tag-ours:hover {
+  background: var(--color-navy);
+}
+.cut-role {
+  font-weight: 500;
+  color: #fbe6d8;
+}
+@media (min-width: 40rem) {
+  .cut[data-cut="page"] .cut-tag {
+    font-size: 0.9375rem;
+  }
+  .cut[data-cut="page"] .cut-tag-ours {
+    font-size: 1.0625rem;
+  }
 }
 
+/* Our layers are rolled out across the fill once, when the cut first comes into view. */
 @media (prefers-reduced-motion: no-preference) {
-  .xs-band {
-    animation: xs-settle 600ms var(--ease-lay) both;
-    animation-delay: calc(var(--i, 0) * 120ms);
-  }
-  .xs-roll {
-    transform-box: fill-box;
+  [data-reveal-cut] .cut-strip {
     transform-origin: left center;
-    animation: xs-unroll 750ms var(--ease-lay) both;
-    animation-delay: calc(var(--i, 0) * 120ms + 120ms);
+    animation: cut-lay 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: 350ms;
   }
-  .xs-label {
-    animation: xs-fade 400ms ease-out both;
-    animation-delay: calc(700ms + var(--i, 0) * 120ms);
+  [data-reveal-cut] .cut-strip + .cut-strip {
+    animation-delay: 600ms;
   }
-  .xs-leader {
-    stroke-dasharray: 1;
-    animation: xs-draw 500ms var(--ease-lay) both;
-    animation-delay: calc(700ms + var(--i, 0) * 120ms);
+  [data-reveal-cut] .cut-tag-ours {
+    animation: cut-tag 450ms ease-out both;
+    animation-delay: 1000ms;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .xs-band,
-  .xs-roll,
-  .xs-label {
-    animation: xs-fade 300ms ease-out both;
-    animation-delay: calc(var(--i, 0) * 60ms);
-  }
-}
-
-@keyframes xs-settle {
-  from {
-    opacity: 0;
-    transform: translateY(-14px);
-  }
-}
-
-@keyframes xs-unroll {
+@keyframes cut-lay {
   from {
     transform: scaleX(0);
   }
 }
-
-@keyframes xs-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-@keyframes xs-fade {
+@keyframes cut-tag {
   from {
     opacity: 0;
   }
 }
 
-/* Pointing at (or tabbing to) a product name in a drawing outlines its layer. */
-.xs-hl {
-  opacity: 0;
-  transition: opacity 150ms ease-out;
+/* Author and licence on a picture, and the film's pause button. */
+.film-credit {
+  border-radius: 2px;
+  background: rgb(16 28 54 / 0.72);
+  padding: 0.25rem 0.5rem;
 }
-a:hover > .xs-hl,
-a:focus-visible > .xs-hl {
-  opacity: 1;
+.film-credit:hover {
+  text-decoration: underline;
+}
+.film-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 2px;
+  background: rgb(16 28 54 / 0.72);
+}
+.film-button:hover {
+  background: var(--color-navy);
+}
+
+/* Text over a film: navy rising from the foot of the picture, no more than the words need. */
+.film-shade {
+  background: linear-gradient(to top, rgb(16 28 54 / 0.9) 0%, rgb(16 28 54 / 0.62) 38%, rgb(16 28 54 / 0.08) 78%);
+}
+
+/* The closing call to action stands in the subgrade. */
+.on-earth {
+  background: linear-gradient(rgb(45 27 16 / 0.8), rgb(45 27 16 / 0.88)), url("/ground/soil.webp") center top / auto 420px repeat, var(--color-earth);
+}
+
+/* The label off a roll, and the grade buttons that change it. */
+.roll-label {
+  overflow: hidden;
+  border: 1.5px solid var(--color-navy);
+  border-radius: 4px;
+  background: #fff;
+}
+.grade-option {
+  display: inline-flex;
+  min-height: 2.75rem;
+  cursor: pointer;
+  align-items: center;
+  border: 1.5px solid var(--color-rule-strong);
+  border-radius: 3px;
+  background: #fff;
+  padding-inline: 0.9rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+.grade-option:hover {
+  border-color: var(--color-navy);
+}
+.grade-option:has(:checked) {
+  border-color: var(--color-copper);
+  background: var(--color-copper);
+  color: #fff;
+}
+.grade-option:has(:focus-visible) {
+  outline: 3px solid var(--color-orange);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------------------------------------------

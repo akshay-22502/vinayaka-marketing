@@ -77,7 +77,7 @@ async function mockQuote(page: Page, status: number, body: unknown): Promise<{ c
 test.describe("opening the form", () => {
   test("a product page's Request a quote opens /quote with that product's category checked", async ({ page }) => {
     await page.goto(PRODUCT_PATH);
-    await page.getByRole("main").getByRole("link", { name: "Request a quote" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Request a quote", exact: true }).click();
 
     await expect(page).toHaveURL(/\/quote\?product=pp-biaxial-geogrid$/);
     await expect(page.getByRole("heading", { level: 1, name: "Request a quote" })).toBeVisible();
@@ -86,6 +86,13 @@ test.describe("opening the form", () => {
     // The form offers categories, not single products; the others are unchecked.
     await expect(page.getByRole("checkbox", { name: "Geomembrane" })).not.toBeChecked();
     await expect(page.getByRole("checkbox", { name: "PP Biaxial Geogrid" })).toHaveCount(0);
+  });
+
+  test("a chosen grade is carried into the message, and a made-up one is not", async ({ page }) => {
+    await page.goto("/quote?product=pp-biaxial-geogrid&grade=BX3030");
+    await expect(page.getByLabel("Message")).toHaveValue(/PP Biaxial Geogrid, grade BX3030/);
+    await page.goto("/quote?product=pp-biaxial-geogrid&grade=NOPE");
+    await expect(page.getByLabel("Message")).toHaveValue("");
   });
 
   test("a category parameter checks that category", async ({ page }) => {
@@ -183,7 +190,7 @@ test.describe("opening the form", () => {
 });
 
 test.describe("sending a request", () => {
-  test("a UAE request shows a thank-you naming the UAE team and is saved with country AE", async ({ page }) => {
+  test("a UAE request shows a thank-you and is saved with country AE", async ({ page }) => {
     // The buyer first lands from a campaign email link; the quote request remembers that campaign.
     await page.goto("/?utm_source=email&utm_medium=email&utm_campaign=e2e-intro");
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem("tt-source"))).toContain("e2e-intro");
@@ -196,7 +203,7 @@ test.describe("sending a request", () => {
 
     await submitButton(page).click();
 
-    const thanks = page.getByRole("heading", { level: 2, name: /Thank you.*UAE team/ });
+    const thanks = page.getByRole("heading", { level: 2, name: /Thank you/ });
     await expect(thanks).toBeVisible();
     await expect(thanks).toBeFocused();
     await expect(page.getByRole("main")).not.toContainText("India team");
@@ -241,7 +248,7 @@ test.describe("sending a request", () => {
     });
     await submitButton(page).click();
 
-    await expect(page.getByRole("heading", { level: 2, name: /Thank you.*India team/ })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 2, name: /Thank you/ })).toBeFocused();
 
     const db = service();
     const row = await db.from("quote_requests").select("country, attachment_path, products, categories, source").eq("email", buyerEmail("india")).single();
@@ -370,7 +377,7 @@ test.describe("a refused attachment", () => {
     expect(bodies).toHaveLength(0);
 
     await submitButton(page).click();
-    await expect(page.getByRole("heading", { level: 2, name: /Thank you.*UAE team/ })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 2, name: /Thank you/ })).toBeFocused();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).not.toContain("notes.txt");
   });
@@ -387,7 +394,7 @@ test.describe("a refused attachment", () => {
     await field(page, "Attachment (optional)").setInputFiles({ name: "site.png", mimeType: "image/png", buffer: Buffer.from("png") });
 
     await submitButton(page).click();
-    await expect(page.getByRole("heading", { level: 2, name: /Thank you.*UAE team/ })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 2, name: /Thank you/ })).toBeFocused();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toContain("site.png");
   });
@@ -450,7 +457,7 @@ test.describe("what the server says", () => {
     await page.unroute("**/api/quote");
     await mockQuote(page, 200, { ok: true, id: "11111111-1111-4111-8111-111111111111", team: "AE" });
     await submitButton(page).click();
-    await expect(page.getByRole("heading", { level: 2, name: /Thank you.*UAE team/ })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 2, name: /Thank you/ })).toBeFocused();
   });
 
   test("the button is disabled and busy while the request is in flight, and one click sends one request", async ({ page }) => {
@@ -472,7 +479,7 @@ test.describe("what the server says", () => {
     await field(page, "Name").press("Enter");
     release();
 
-    await expect(page.getByRole("heading", { level: 2, name: /Thank you.*India team/ })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 2, name: /Thank you/ })).toBeFocused();
     expect(posted).toBe(1);
   });
 });
