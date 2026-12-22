@@ -87,8 +87,9 @@ test.describe("applications", () => {
 
   test("a product card leads to the product page", async ({ page }) => {
     await page.goto(APPLICATION_PATH);
+    // The layer label in the ground picture links there too, so look only at the product cards.
     await page
-      .getByRole("main")
+      .locator('section[aria-labelledby="products-used-heading"]')
       .getByRole("link", { name: "PP Biaxial Geogrid" })
       .click();
     await expect(page).toHaveURL(/\/products\/geogrid\/pp-biaxial-geogrid$/);
