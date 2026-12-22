@@ -272,7 +272,21 @@ export function parseBuyerFilters(params: SearchParams): BuyerFilters {
   };
 }
 
-/** The address of the list with these filters. Left-out filters and page 1 are not written. */
+/** The countries ticked when Buyers is opened from the menu (Akshay, 2026-12-22): the UAE is the market being worked now. */
+const OPENING_COUNTRIES: readonly BuyerCountry[] = ["AE"];
+
+/**
+ * The filters of the page as it is opened. An address with nothing in it starts on the opening
+ * countries; any filter in the address, or country=all, is taken as it is. `allowed` is the
+ * countries a team member may see (null: every country), who never starts on a list they can't see.
+ */
+export function openingBuyerFilters(params: SearchParams, allowed: readonly string[] | null): BuyerFilters {
+  const filters = parseBuyerFilters(params);
+  if (Object.values(params).some((value) => value !== undefined)) return filters;
+  return { ...filters, country: OPENING_COUNTRIES.filter((country) => allowed === null || allowed.includes(country)) };
+}
+
+/** The address of the list with these filters. Left-out filters and page 1 are not written; no filter at all is country=all. */
 export function buyersHref(filters: Partial<BuyerFilters>): string {
   const query = new URLSearchParams();
   if (filters.country && filters.country.length > 0) query.set("country", buyerCountriesParam(filters.country));
@@ -292,7 +306,7 @@ export function buyersHref(filters: Partial<BuyerFilters>): string {
   if (filters.dir === "desc") query.set("dir", "desc");
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
   const text = query.toString();
-  return text ? `/admin/buyers?${text}` : "/admin/buyers";
+  return `/admin/buyers?${text || "country=all"}`;
 }
 
 /** A campaign email a buyer was sent, for the list and the buyer page. */

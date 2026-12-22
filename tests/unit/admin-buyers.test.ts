@@ -19,6 +19,7 @@ import {
   containsPattern,
   distinctCities,
   newBuyerSchema,
+  openingBuyerFilters,
   parseBuyerFilters,
   sentCampaignsByBuyer,
   googleMapsHref,
@@ -202,17 +203,27 @@ describe("parseBuyerFilters and buyersHref", () => {
     expect(parseBuyerFilters({ sort: "email", dir: "sideways" })).toMatchObject({ sort: "company", dir: "asc" });
     expect(buyersHref({ priority: "high", sort: "priority", dir: "asc" })).toBe("/admin/buyers?priority=high&sort=priority");
     expect(buyersHref({ sort: "company", dir: "desc", page: 2 })).toBe("/admin/buyers?dir=desc&page=2");
-    expect(buyersHref({ sort: "company", dir: "asc" })).toBe("/admin/buyers");
+    expect(buyersHref({ sort: "company", dir: "asc" })).toBe("/admin/buyers?country=all");
+  });
+
+  it("opens on the UAE when the address is empty, unless the admin may not see it", () => {
+    expect(openingBuyerFilters({}, null).country).toEqual(["AE"]);
+    expect(openingBuyerFilters({ country: undefined }, ["AE", "IN"]).country).toEqual(["AE"]);
+    expect(openingBuyerFilters({}, ["IN"]).country).toEqual([]);
+    // Anything chosen is left alone: all countries, another country, or a link from the dashboard.
+    expect(openingBuyerFilters({ country: "all" }, null).country).toEqual([]);
+    expect(openingBuyerFilters({ country: "IN" }, null).country).toEqual(["IN"]);
+    expect(openingBuyerFilters({ call_log: "call_back" }, null).country).toEqual([]);
   });
 
   it("writes only the filters that are set", () => {
-    expect(buyersHref({})).toBe("/admin/buyers");
+    expect(buyersHref({})).toBe("/admin/buyers?country=all");
     expect(buyersHref({ country: ["IN"], status: "onboarded", q: "L&T", page: 3 })).toBe(
       "/admin/buyers?country=IN&status=onboarded&q=L%26T&page=3",
     );
-    expect(buyersHref({ country: [], page: 1 })).toBe("/admin/buyers");
+    expect(buyersHref({ country: [], page: 1 })).toBe("/admin/buyers?country=all");
     expect(buyersHref({ country: ["IN"], city: "Jaipur", q: "infra" })).toBe("/admin/buyers?country=IN&city=Jaipur&q=infra");
-    expect(buyersHref({ city: "" })).toBe("/admin/buyers");
+    expect(buyersHref({ city: "" })).toBe("/admin/buyers?country=all");
     expect(buyersHref({ campaign: "none", country: ["NG"] })).toBe("/admin/buyers?country=NG&campaign=none");
   });
 

@@ -47,7 +47,7 @@ export default async function BuyerTypesPage() {
   return (
     <>
       <Link href="/admin/buyers" className="back-link">
-        All buyers
+        Buyers
       </Link>
       <div className="mt-3">
         <PageHeader title="Buyer types" intro="The kinds of buyer you can pick on a buyer, such as Trader or Contractor. The buyers list filters by them." />

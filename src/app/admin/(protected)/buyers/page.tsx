@@ -33,7 +33,7 @@ import {
   buyersHref,
   googleMapsHref,
   distinctCities,
-  parseBuyerFilters,
+  openingBuyerFilters,
   type BuyerCountry,
   type BuyerFilters,
   type BuyerPriority,
@@ -259,7 +259,7 @@ export default async function BuyersPage({ searchParams }: Props) {
   const { supabase, access } = await requireAdmin("buyers", "view");
   const params = await searchParams;
   // No list code here (Akshay, 2026-12-10): only the Excel/PDF downloads need an emailed code.
-  const filters = parseBuyerFilters(params);
+  const filters = openingBuyerFilters(params, access.countries);
 
   // The City filter offers the cities of the chosen country (or of every buyer). A failed lookup
   // only leaves the filter with "All cities".
@@ -426,9 +426,14 @@ export default async function BuyersPage({ searchParams }: Props) {
       />
 
       {rows.length === 0 ? (
-        <p className="admin-empty">
-          {anyFilter ? "No buyers match these filters." : "There are no buyers yet. Add the first one."}
-        </p>
+        <div className="admin-empty">
+          <p>{anyFilter ? "No buyers match these filters." : "There are no buyers yet. Add the first one."}</p>
+          {filters.country.length > 0 ? (
+            <Link href={buyersHref({ ...filters, country: [], city: "", page: 1 })} className="btn-sm mt-4">
+              Look in all countries
+            </Link>
+          ) : null}
+        </div>
       ) : (
         <>
           <ListSummary actions={canView(access, "exports") && <ExportLinks listHref={buyersHref({ ...filters, page: 1 })} total={total} noun="buyers" />}>
