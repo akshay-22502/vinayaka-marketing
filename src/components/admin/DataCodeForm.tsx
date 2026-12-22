@@ -60,7 +60,7 @@ export function DataCodeForm({ next, purpose, what, alreadyUnlocked }: Props) {
         <form action={verifyAction} onSubmit={() => setLast("verify")} className="space-y-5">
           <input type="hidden" name="next" value={next} />
           <div>
-            <label htmlFor="code" className="block text-sm font-semibold text-slate-800">
+            <label htmlFor="code" className="block text-sm font-semibold text-ink">
               Code
             </label>
             <input
@@ -72,7 +72,7 @@ export function DataCodeForm({ next, purpose, what, alreadyUnlocked }: Props) {
               maxLength={7}
               required
               autoFocus
-              className="mt-1.5 block min-h-12 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-center font-mono text-2xl tracking-[0.4em] text-slate-900 shadow-sm"
+              className="mt-1.5 block min-h-12 w-full rounded-md border border-rule-strong bg-white px-3 py-2 text-center font-mono text-2xl tracking-[0.4em] text-ink shadow-sm"
             />
           </div>
           <button type="submit" disabled={verifying} className="btn btn-primary w-full disabled:cursor-wait disabled:opacity-70">

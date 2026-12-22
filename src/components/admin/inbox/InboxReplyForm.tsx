@@ -66,13 +66,13 @@ export function InboxReplyForm({ folder, uid, to, subject, quotations = [], init
           {errors[FORM_ERROR]}
         </p>
       ) : null}
-      <p className="text-sm text-slate-700 [overflow-wrap:anywhere]">
+      <p className="text-sm text-ink [overflow-wrap:anywhere]">
         <span className="font-semibold">To:</span> {to}
         <br />
         <span className="font-semibold">Subject:</span> {subject}
       </p>
       <div>
-        <label htmlFor="reply-body" className="block font-semibold text-slate-900">
+        <label htmlFor="reply-body" className="block font-semibold text-ink">
           Your reply
         </label>
         <textarea
@@ -83,14 +83,14 @@ export function InboxReplyForm({ folder, uid, to, subject, quotations = [], init
           onChange={(event) => setBody(event.target.value)}
           aria-invalid={errors.body ? true : undefined}
           aria-describedby={errors.body ? "reply-body-error" : "reply-body-hint"}
-          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base"
+          className="mt-1 block w-full rounded-md border border-rule-strong px-3 py-2 text-base"
         />
         {errors.body ? (
           <p id="reply-body-error" className="mt-1 text-sm font-medium text-red-700">
             {errors.body}
           </p>
         ) : (
-          <p id="reply-body-hint" className="mt-1 text-sm text-slate-600">
+          <p id="reply-body-hint" className="mt-1 text-sm text-mute">
             Sent from info@terratechbharat.com. Their email is quoted below your reply.
           </p>
         )}

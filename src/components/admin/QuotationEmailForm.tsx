@@ -19,7 +19,7 @@ type Props = {
   action: (quotationId: string, to: string, cc: string, subject: string, body: string, attachments: EmailAttachmentRef[]) => Promise<ActionResult>;
 };
 
-const field = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base";
+const field = "mt-1 block w-full rounded-md border border-rule-strong px-3 py-2 text-base";
 
 /** Email a quotation to any address: to, copy, subject, message, attachments, then confirm and send. */
 export function QuotationEmailForm({ quotationId, from, initialTo, suggestions, initialSubject, initialBody, quotations, initialAttachments, action }: Props) {
@@ -68,7 +68,7 @@ export function QuotationEmailForm({ quotationId, from, initialTo, suggestions, 
 
   const input = (id: string, label: string, value: string, set: (next: string) => void, extra: { type?: string; hint?: string; maxLength?: number; list?: string } = {}) => (
     <div>
-      <label htmlFor={id} className="block font-semibold text-slate-900">
+      <label htmlFor={id} className="block font-semibold text-ink">
         {label}
       </label>
       <input
@@ -89,7 +89,7 @@ export function QuotationEmailForm({ quotationId, from, initialTo, suggestions, 
           {errors[id]}
         </p>
       ) : extra.hint ? (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-slate-600">
+        <p id={`${id}-hint`} className="mt-1 text-sm text-mute">
           {extra.hint}
         </p>
       ) : null}
@@ -116,7 +116,7 @@ export function QuotationEmailForm({ quotationId, from, initialTo, suggestions, 
       {input("cc", "Copy to (optional)", cc, setCc, { hint: "Separate several addresses with commas." })}
       {input("subject", "Subject", subject, setSubject, { maxLength: 200 })}
       <div>
-        <label htmlFor="body" className="block font-semibold text-slate-900">
+        <label htmlFor="body" className="block font-semibold text-ink">
           Message
         </label>
         <textarea
@@ -134,7 +134,7 @@ export function QuotationEmailForm({ quotationId, from, initialTo, suggestions, 
             {errors.body}
           </p>
         ) : (
-          <p id="body-hint" className="mt-1 text-sm text-slate-600">
+          <p id="body-hint" className="mt-1 text-sm text-mute">
             Sent from {from}. A copy goes into Inbox &gt; Sent.
           </p>
         )}
@@ -149,7 +149,7 @@ export function QuotationEmailForm({ quotationId, from, initialTo, suggestions, 
 
       {confirming ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-          <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+          <p className="font-semibold text-ink [overflow-wrap:anywhere]">
             Send this email with {count === 1 ? "1 attachment" : `${count} attachments`} to {to.trim()}
             {cc.trim() ? ` (copy to ${cc.trim()})` : ""} now? Sent emails cannot be called back.
           </p>

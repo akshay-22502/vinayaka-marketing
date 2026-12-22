@@ -334,21 +334,21 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   }
 
   await page.goto(`/admin/buyers?q=${encodeURIComponent("E2E contact")}`);
-  await expect(page.getByRole("link", { name: without })).toBeVisible();
+  await expect(page.getByRole("link", { name: without, exact: true })).toBeVisible();
 
   await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email or phone" }).click();
   await expect(page).toHaveURL(/has=contact$/);
-  await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
-  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
-  await expect(page.getByRole("link", { name: without })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: withEmail, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: withMobile, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: without, exact: true })).toHaveCount(0);
 
   // Tapping a picked pill switches it off; "No email or phone" finds the buyers to research.
   await (await openFilter(page, "Contact")).getByRole("link", { name: "Has email or phone" }).click();
   await expect(page).not.toHaveURL(/has=/);
   await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
   await expect(page).toHaveURL(/has=no-contact$/);
-  await expect(page.getByRole("link", { name: without })).toBeVisible();
-  await expect(page.getByRole("link", { name: withEmail })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: without, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail, exact: true })).toHaveCount(0);
   await (await openFilter(page, "Contact")).getByRole("link", { name: "No email or phone" }).click();
   await expect(page).not.toHaveURL(/has=/);
 
@@ -357,11 +357,11 @@ test("the Contact filter lists only buyers with the chosen contact details", asy
   await expect(page).toHaveURL(/has=no-email$/);
   await (await openFilter(page, "Contact")).getByRole("link", { name: "No phone", exact: true }).click();
   await expect(page).toHaveURL(/has=no-email%2Cno-phone$/);
-  await expect(page.getByRole("link", { name: without })).toBeVisible();
-  await expect(page.getByRole("link", { name: withEmail })).toBeVisible();
-  await expect(page.getByRole("link", { name: withMobile })).toBeVisible();
+  await expect(page.getByRole("link", { name: without, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: withEmail, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: withMobile, exact: true })).toBeVisible();
   // A buyer with both an email and a phone is not missing either.
-  await expect(page.getByRole("link", { name: withBoth })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: withBoth, exact: true })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
 
@@ -389,13 +389,13 @@ test("a buyer marked as a scam shows a red Scam mark, its own WhatsApp number, a
 
   await (await openFilter(page, "Scam")).getByRole("link", { name: "Hide scam companies" }).click();
   await expect(page).toHaveURL(/scam=hide/);
-  await expect(page.getByRole("link", { name: honest })).toBeVisible();
-  await expect(page.getByRole("link", { name: scam })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: honest, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: scam, exact: true })).toHaveCount(0);
 
   await (await openFilter(page, "Scam")).getByRole("link", { name: "Only scam companies" }).click();
   await expect(page).toHaveURL(/scam=only/);
-  await expect(page.getByRole("link", { name: scam })).toBeVisible();
-  await expect(page.getByRole("link", { name: honest })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: scam, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: honest, exact: true })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
 

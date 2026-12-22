@@ -51,7 +51,7 @@ function CampaignFields({
   buyerTypes: readonly BuyerTypeOption[];
 }) {
   return (
-    <div key={campaign?.updated_at ?? "new"} className="space-y-6">
+    <div key={campaign?.updated_at ?? "new"} className="form-fields">
       <Field label="Campaign name" name="name" required maxLength={120} defaultValue={campaign?.name} hint="For example UAE contractors, December 2026." />
       <AudienceSwitch
         initial={campaign?.audience ?? audience}
@@ -133,13 +133,13 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
   if (id === "new") {
     return (
       <>
-        <Link href="/admin/whatsapp" className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href="/admin/whatsapp" className="back-link">
           All WhatsApp campaigns
         </Link>
         <div className="mt-3">
           <PageHeader title="New WhatsApp campaign" intro="Choose who it goes to and write the message. After saving you get the list of contacts to message." />
         </div>
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-3xl">
           <EntityForm action={saveWhatsappCampaign} listHref="/admin/whatsapp" submitLabel="Save campaign">
             <CampaignFields campaign={null} supplierCountries={supplierCountries} audience={query.audience === "suppliers" ? "suppliers" : "buyers"} buyerTypes={buyerTypes} />
           </EntityForm>
@@ -166,22 +166,22 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
 
   return (
     <>
-      <Link href="/admin/whatsapp" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/whatsapp" className="back-link">
         All WhatsApp campaigns
       </Link>
       <div className="mt-3">
         <PageHeader title={campaign.name} intro={audienceLine(campaign, buyerTypes)} />
       </div>
 
-      <dl className="mt-6 grid grid-cols-3 gap-3 sm:max-w-xl">
+      <dl className="figures mt-6 grid-cols-3 sm:max-w-xl">
         {[
           ["To message", audience.ready.length],
           ["Messaged", recipients.length],
           ["No WhatsApp number", audience.noNumber.length],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
-            <dt className="text-[13px] font-semibold text-slate-600">{label}</dt>
-            <dd className="mt-1 text-2xl font-bold tabular-nums text-navy">{value}</dd>
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>
@@ -193,30 +193,30 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
       ) : null}
 
       <section aria-labelledby="to-message-heading" className="mt-8">
-        <h2 id="to-message-heading" className="text-lg font-semibold text-navy">
+        <h2 id="to-message-heading" className="admin-h2">
           To message
         </h2>
-        <p className="mt-1 max-w-2xl text-sm text-slate-700">
+        <p className="mt-1 max-w-2xl text-sm text-ink">
           Tap Open WhatsApp, check the message and tap Send in WhatsApp. Then come back here for the next one. The contact moves to Messaged when you tap the button.
         </p>
         {audience.ready.length === 0 ? (
-          <p className="mt-4 text-slate-600">{recipients.length > 0 ? "Everyone in this campaign with a WhatsApp number has been messaged." : "Nobody in this campaign has a WhatsApp number."}</p>
+          <p className="mt-4 text-mute">{recipients.length > 0 ? "Everyone in this campaign with a WhatsApp number has been messaged." : "Nobody in this campaign has a WhatsApp number."}</p>
         ) : (
-          <ul className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+          <ul className="mt-4 row-list text-sm">
             {audience.ready.map((member) => (
               <li key={member.id} className="flex flex-wrap items-start justify-between gap-3 px-3 py-3">
                 <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <Link href={`${memberPath}/${member.id}`} className="font-semibold text-navy underline underline-offset-4">
                     {member.company}
                   </Link>
-                  <span className="block text-xs text-slate-600">
+                  <span className="block text-xs text-mute">
                     {displayNumber(member.number)}
                     {member.contact_person ? ` · ${member.contact_person}` : ""}
                     {member.city ? ` · ${member.city}` : ""}
                   </span>
                   <details className="mt-1">
                     <summary className="cursor-pointer text-xs font-semibold text-navy">Show message</summary>
-                    <p className="mt-1 whitespace-pre-wrap rounded-md bg-[#e7f7ec] p-2 text-xs text-slate-800">{member.text}</p>
+                    <p className="mt-1 whitespace-pre-wrap rounded-md bg-[#e7f7ec] p-2 text-xs text-ink">{member.text}</p>
                   </details>
                 </div>
                 <WhatsAppSendButton campaignId={campaign.id} memberId={member.id} link={member.link} action={markWhatsappSent} />
@@ -228,10 +228,10 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
 
       {recipients.length > 0 ? (
         <section aria-labelledby="messaged-heading" className="mt-10">
-          <h2 id="messaged-heading" className="text-lg font-semibold text-navy">
+          <h2 id="messaged-heading" className="admin-h2">
             Messaged
           </h2>
-          <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+          <ul className="mt-3 row-list text-sm">
             {recipients.map((row) => (
               <li key={row.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5 [overflow-wrap:anywhere]">
                 <div className="min-w-0">
@@ -240,9 +240,9 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
                       {row.company}
                     </Link>
                   ) : (
-                    <span className="font-semibold text-slate-800">{row.company}</span>
+                    <span className="font-semibold text-ink">{row.company}</span>
                   )}
-                  <span className="text-slate-600"> · {displayNumber(row.phone)}</span>
+                  <span className="text-mute"> · {displayNumber(row.phone)}</span>
                   <span className="mt-0.5 block text-xs text-slate-500">{formatDateTimeIst(row.sent_at)}</span>
                 </div>
                 <WhatsAppUndoButton recipientId={row.id} action={undoWhatsappSent} />
@@ -257,22 +257,22 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
           <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-navy">
             Show the {audience.noNumber.length} with no WhatsApp or mobile number
           </summary>
-          <p className="text-sm text-slate-600">Add a WhatsApp number (or mobile) on the company page and they show above.</p>
-          <ul className="mt-2 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white text-sm">
+          <p className="text-sm text-mute">Add a WhatsApp number (or mobile) on the company page and they show above.</p>
+          <ul className="mt-2 row-list text-sm">
             {audience.noNumber.map((member) => (
               <li key={member.id} className="px-3 py-2 [overflow-wrap:anywhere]">
                 <Link href={`${memberPath}/${member.id}`} className="font-semibold text-navy underline underline-offset-4">
                   {member.company}
                 </Link>
-                {member.whatsapp || member.mobile ? <span className="text-slate-600"> · {member.whatsapp || member.mobile} (not a usable number)</span> : null}
+                {member.whatsapp || member.mobile ? <span className="text-mute"> · {member.whatsapp || member.mobile} (not a usable number)</span> : null}
               </li>
             ))}
           </ul>
         </details>
       ) : null}
 
-      <section aria-labelledby="details-heading" className="mt-10 max-w-2xl">
-        <h2 id="details-heading" className="text-lg font-semibold text-navy">
+      <section aria-labelledby="details-heading" className="mt-10 max-w-3xl">
+        <h2 id="details-heading" className="admin-h2">
           Details
         </h2>
         <div className="mt-4">

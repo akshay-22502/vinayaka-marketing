@@ -23,7 +23,7 @@ function days(value: string | string[] | undefined): number {
   return (DAY_CHOICES as readonly number[]).includes(number) ? number : 7;
 }
 
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
+const pill = "inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold";
 
 /** The buyer records on a bounced address that can still be marked. */
 function markable(row: BounceRow): BounceItem[] {
@@ -63,7 +63,7 @@ export default async function BouncesPage({ searchParams }: Props) {
 
   return (
     <>
-      <Link href="/admin/inbox" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/inbox" className="back-link">
         Back to Inbox
       </Link>
       <div className="mt-3">
@@ -76,7 +76,7 @@ export default async function BouncesPage({ searchParams }: Props) {
             key={choice}
             href={`/admin/inbox/bounces?days=${choice}`}
             aria-current={choice === period ? "page" : undefined}
-            className={`${pill} ${choice === period ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"}`}
+            className={`${pill} ${choice === period ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-ink hover:bg-slate-100"}`}
           >
             Last {choice} days
           </Link>
@@ -88,12 +88,12 @@ export default async function BouncesPage({ searchParams }: Props) {
           {INBOX_UNREACHABLE_MESSAGE}
         </p>
       ) : rows.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           No bounced emails found in the last {period} days ({scanned} emails checked).
         </p>
       ) : (
         <>
-          <p className="mt-5 text-sm text-slate-700" data-testid="bounce-summary">
+          <p className="mt-5 text-sm text-ink" data-testid="bounce-summary">
             {rows.length} {rows.length === 1 ? "address" : "addresses"} bounced in the last {period} days ({scanned} emails checked).
             Marking a buyer as bounced adds “Bounced” to their Email log and keeps campaigns from emailing them again.
           </p>
@@ -103,18 +103,18 @@ export default async function BouncesPage({ searchParams }: Props) {
             </div>
           ) : null}
 
-          <ul className="mt-5 divide-y divide-slate-200 border-y border-slate-200" data-testid="bounce-list">
+          <ul className="mt-5 divide-y divide-rule border-y border-rule" data-testid="bounce-list">
             {rows.map((row) => {
               const items = markable(row);
               return (
                 <li key={row.address} className="py-4">
-                  <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{row.address}</p>
-                  <p className="mt-0.5 text-sm text-slate-600 [overflow-wrap:anywhere]">
+                  <p className="font-semibold text-ink [overflow-wrap:anywhere]">{row.address}</p>
+                  <p className="mt-0.5 text-sm text-mute [overflow-wrap:anywhere]">
                     {row.permanent ? "Permanent failure" : "Temporary failure"} · {shortDate(row.date)} · {row.reason}
                   </p>
                   <ul className="mt-2 flex flex-wrap gap-2 text-sm">
                     {row.targets.length === 0 ? (
-                      <li className="text-slate-600">Not on any buyer or supplier</li>
+                      <li className="text-mute">Not on any buyer or supplier</li>
                     ) : (
                       row.targets.map((target) => (
                         <li key={`${target.kind}-${target.id}-${target.person ?? ""}`}>
@@ -124,7 +124,7 @@ export default async function BouncesPage({ searchParams }: Props) {
                           >
                             {target.kind === "buyer" ? "Buyer" : "Supplier"}: {target.company}
                           </Link>
-                          {target.person ? <span className="text-slate-600"> ({target.person})</span> : null}
+                          {target.person ? <span className="text-mute"> ({target.person})</span> : null}
                           {target.alreadyBounced ? <span className="ml-1 font-semibold text-red-800">· marked bounced</span> : null}
                         </li>
                       ))

@@ -92,7 +92,7 @@ test.describe("admin sign-in", () => {
     await expect(page).toHaveURL(`${BASE_URL}/admin`);
     await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
     await expect(page.getByText("New quote requests")).toBeVisible();
-    await expect(page.getByText("Published products")).toBeVisible();
+    await expect(page.getByText(/products are published on the website/)).toBeVisible();
     await expect(page).toHaveTitle("Dashboard | Admin | TerraTechBharat");
 
     // The session is a cookie: it survives a reload.
@@ -208,6 +208,9 @@ test.describe("dashboard", () => {
       Projects: "/admin/projects",
       Settings: "/admin/settings",
     };
+    // The pages used once in a while are folded away until opened.
+    await expect(nav.getByRole("link", { name: "Settings", exact: true })).toBeHidden();
+    await nav.getByRole("button", { name: "Setup and team" }).click();
     for (const [name, href] of Object.entries(sections)) {
       await expect(nav.getByRole("link", { name, exact: true }), name).toHaveAttribute("href", href);
     }

@@ -76,7 +76,7 @@ export function EntityForm({ action, id, listHref, submitLabel = "Save", onCance
 
   return (
     <FormErrorsContext.Provider value={errors}>
-      <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={pending} className="space-y-6">
+      <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={pending} className="entity-form space-y-6">
         {id ? <input type="hidden" name="id" value={id} /> : null}
 
         {formError ? (
@@ -92,7 +92,7 @@ export function EntityForm({ action, id, listHref, submitLabel = "Save", onCance
 
         {children}
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
+        <div className={onCancel ? "flex flex-wrap items-center gap-3 border-t border-rule pt-5" : "save-bar"}>
           <button type="submit" disabled={pending} className="btn btn-primary disabled:cursor-wait disabled:opacity-70">
             {pending ? "Saving…" : submitLabel}
           </button>

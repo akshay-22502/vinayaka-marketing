@@ -49,16 +49,16 @@ export default async function ApplicationPage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/applications" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/applications" className="back-link">
         All applications
       </Link>
       <div className="mt-3">
         <PageHeader title={application ? "Edit application" : "New application"} />
       </div>
 
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-3xl">
         <EntityForm action={saveApplication} id={application?.id} listHref="/admin/applications">
-          <div key={application?.updated_at ?? "new"} className="space-y-6">
+          <div key={application?.updated_at ?? "new"} className="form-fields">
             <Field label="Name" name="name" required maxLength={120} defaultValue={application?.name} />
             <Field
               label="URL slug"

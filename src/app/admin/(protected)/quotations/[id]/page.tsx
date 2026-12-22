@@ -118,13 +118,13 @@ export default async function QuotationPage({ params, searchParams }: Props) {
     const initialBuyer = buyers.find((buyer) => buyer.id === buyerParam) ?? null;
     return (
       <>
-        <Link href="/admin/quotations" className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href="/admin/quotations" className="back-link">
           All quotations
         </Link>
         <div className="mt-3">
           <PageHeader title="New quotation" intro="Fill this in, save, then download the PDF. It gets a number like TTB-QT-261207-01." />
         </div>
-        <div className="mt-6 max-w-2xl">
+        <div className="mt-8 max-w-5xl">
           <EntityForm action={saveQuotation} listHref="/admin/quotations" submitLabel="Save and make PDF">
             <QuotationFields quote={null} buyers={buyers} products={products} ports={ports} today={today} validUntil={validUntil} initialBuyer={initialBuyer} />
           </EntityForm>
@@ -161,7 +161,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href="/admin/quotations" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/quotations" className="back-link">
         All quotations
       </Link>
       <div className="mt-3">
@@ -171,7 +171,9 @@ export default async function QuotationPage({ params, searchParams }: Props) {
         </p>
       </div>
 
-      <section aria-labelledby="pdf-heading" className="mt-6 max-w-2xl rounded-lg border border-navy/20 bg-slate-50 p-4">
+      <div className="record">
+      <div className="record-side space-y-10">
+      <section aria-labelledby="pdf-heading" className="border-t-2 border-navy pt-4">
         {query.emailed === "1" ? (
           <p role="status" className="mb-3 text-sm font-semibold text-green-800">
             Email sent with the quotation attached. A copy is in Inbox &gt; Sent.
@@ -182,12 +184,12 @@ export default async function QuotationPage({ params, searchParams }: Props) {
             Saved as {quote.quote_number}. Your PDF is ready.
           </p>
         ) : null}
-        <h2 id="pdf-heading" className="text-sm font-semibold text-slate-600">
+        <h2 id="pdf-heading" className="text-sm font-semibold text-mute">
           Total
         </h2>
-        <p className="text-2xl font-bold tabular-nums text-navy">{moneyText(sums.total, quote.currency)}</p>
-        {sums.tax === null ? <p className="text-sm text-slate-600">Before tax</p> : null}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <p className="font-site text-[1.75rem] leading-tight font-extrabold tracking-[-0.03em] text-navy">{moneyText(sums.total, quote.currency)}</p>
+        {sums.tax === null ? <p className="text-sm text-mute">Before tax</p> : null}
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1 [&_.btn]:w-full">
           <a href={`${pdfHref}?download=1`} className="btn btn-primary">
             Download PDF
           </a>
@@ -206,11 +208,11 @@ export default async function QuotationPage({ params, searchParams }: Props) {
             </button>
           </form>
         </div>
-        <p className="mt-3 text-sm text-slate-600">Change anything below and save; the PDF always shows the saved quotation.</p>
+        <p className="mt-3 text-sm text-mute">Change anything in the form and save; the PDF always shows the saved quotation.</p>
       </section>
 
-      <section aria-labelledby="portal-heading" className="mt-6 max-w-2xl rounded-lg border border-slate-200 p-4">
-        <h2 id="portal-heading" className="font-semibold text-navy">
+      <section aria-labelledby="portal-heading">
+        <h2 id="portal-heading" className="admin-h2">
           Buyer portal
         </h2>
         {portalNote ? (
@@ -227,9 +229,9 @@ export default async function QuotationPage({ params, searchParams }: Props) {
             {portal.buyer_comment ? <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{portal.buyer_comment}</p> : null}
           </div>
         ) : null}
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-ink">
           {!quote.buyer_id
-            ? "Not linked to a buyer, so it is not in any portal. Pick the company from your buyers below to link it."
+            ? "Not linked to a buyer, so it is not in any portal. Pick the company from your buyers in the form to link it."
             : inPortal
               ? `The buyer can see this quotation in their portal${portal?.sent_at ? ` (sent ${formatDateTimeIst(portal.sent_at)})` : ""}.`
               : "The buyer cannot see this quotation: only Sent and Accepted quotations show in the portal."}
@@ -240,18 +242,20 @@ export default async function QuotationPage({ params, searchParams }: Props) {
             <button type="submit" className="btn btn-primary">
               {inPortal ? "Send again to the buyer's portal" : "Send to the buyer's portal"}
             </button>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-mute">
               Marks it Sent and emails a link to the {portalMembers} {portalMembers === 1 ? "person" : "people"} with portal access. Save your changes first.
             </p>
           </form>
         ) : null}
       </section>
 
-      <div className="mt-8 max-w-2xl">
+      </div>
+      <div className="record-main">
         <EntityForm action={saveQuotation} id={quote.id} listHref="/admin/quotations">
           <QuotationFields key={quote.updated_at} quote={quote} items={items} buyers={options.buyers} products={options.products} ports={options.ports} today={today} validUntil={validUntil} />
         </EntityForm>
         <DeleteButton id={quote.id} name={quote.quote_number} noun="quotation" action={deleteQuotation} listHref="/admin/quotations" />
+      </div>
       </div>
     </>
   );

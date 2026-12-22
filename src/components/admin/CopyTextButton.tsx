@@ -25,7 +25,7 @@ export function CopyTextButton({ text, label = "Copy", copiedLabel = "Copied" }:
       >
         {state === "copied" ? copiedLabel : label}
       </button>
-      <span role="status" className="text-sm text-slate-600">
+      <span role="status" className="text-sm text-mute">
         {state === "failed" ? "Could not copy. Select the text below and copy it." : ""}
       </span>
     </span>

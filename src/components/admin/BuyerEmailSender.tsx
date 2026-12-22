@@ -31,7 +31,7 @@ type Props = Common &
       }
   );
 
-const field = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base";
+const field = "mt-1 block w-full rounded-md border border-rule-strong px-3 py-2 text-base";
 
 /**
  * The last step of emailing a buyer: (for their own email) subject and message, attachments, then
@@ -101,7 +101,7 @@ export function BuyerEmailSender(props: Props) {
       {props.mode === "own" ? (
         <>
           <div>
-            <label htmlFor="own-subject" className="block font-semibold text-slate-900">
+            <label htmlFor="own-subject" className="block font-semibold text-ink">
               Subject
             </label>
             <input
@@ -121,7 +121,7 @@ export function BuyerEmailSender(props: Props) {
             ) : null}
           </div>
           <div>
-            <label htmlFor="own-body" className="block font-semibold text-slate-900">
+            <label htmlFor="own-body" className="block font-semibold text-ink">
               Message
             </label>
             <textarea
@@ -139,7 +139,7 @@ export function BuyerEmailSender(props: Props) {
                 {errors.body}
               </p>
             ) : (
-              <p id="own-body-hint" className="mt-1 text-sm text-slate-600">
+              <p id="own-body-hint" className="mt-1 text-sm text-mute">
                 Sent as you wrote it, from info@terratechbharat.com. A copy goes into Inbox &gt; Sent.
               </p>
             )}
@@ -162,7 +162,7 @@ export function BuyerEmailSender(props: Props) {
 
       {confirming ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-          <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+          <p className="font-semibold text-ink [overflow-wrap:anywhere]">
             Send this email{withFiles} to {to} now, from {from}? Sent emails cannot be called back.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">

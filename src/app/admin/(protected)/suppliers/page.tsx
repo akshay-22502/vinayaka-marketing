@@ -41,16 +41,16 @@ const SORT_MAX_ROWS = 20_000;
 
 // Same look as the admin form fields (Field.tsx is a client module, so its class is not imported here).
 const searchInput =
-  "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+  "block min-h-11 w-full rounded-lg border border-rule-strong bg-white py-2 text-base text-ink placeholder:text-slate-500 focus:border-navy";
+const cell = "px-3 py-3 align-top text-sm text-ink";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-mute";
 
 const PRIORITY_FILTER_LABELS: Record<PriorityFilter, string> = { "": "All priorities", ...BUYER_PRIORITY_LABELS, none: "No priority set" };
 
 const PRIORITY_BADGE: Record<BuyerPriority, string> = {
   high: "bg-orange-100 text-orange-900 ring-orange-300",
-  medium: "bg-slate-100 text-slate-800 ring-slate-300",
-  low: "bg-white text-slate-600 ring-slate-200",
+  medium: "bg-slate-100 text-ink ring-slate-300",
+  low: "bg-white text-mute ring-slate-200",
 };
 
 /** The Sort menu: every sort, each way round. A new sort starts again at page 1. */
@@ -279,7 +279,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           {anyFilter ? "No suppliers match these filters." : "There are no suppliers yet. Add the first one."}
         </p>
       ) : (
@@ -290,7 +290,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
           <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Suppliers, sorted by {supplierSortLabel(filters.sort, filters.dir)}</caption>
-              <thead className="border-b border-slate-200 bg-slate-50">
+              <thead className="border-b border-rule bg-tint">
                 <tr>
                   <SortHeading filters={filters} column="name" className={headCell} />
                   <SortHeading filters={filters} column="priority" className={headCell} />
@@ -302,9 +302,9 @@ export default async function SuppliersPage({ searchParams }: Props) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
+              <tbody className="divide-y divide-rule bg-white">
                 {rows.map((row) => (
-                  <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-slate-50"}>
+                  <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-tint"}>
                     <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
                       {row.is_scam ? (
                         <span className="mr-2 align-middle">
@@ -314,11 +314,11 @@ export default async function SuppliersPage({ searchParams }: Props) {
                       <Link href={`/admin/suppliers/${row.id}`} className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                         {row.name}
                       </Link>
-                      <span className="mt-1 block text-xs text-slate-600">{buyerPlace({ location: row.location, city: row.city, state: "" }, row.country)}</span>
+                      <span className="mt-1 block text-xs text-mute">{buyerPlace({ location: row.location, city: row.city, state: "" }, row.country)}</span>
                     </td>
                     <td className={cell}>
                       {row.priority ? (
-                        <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${PRIORITY_BADGE[row.priority]}`}>{BUYER_PRIORITY_LABELS[row.priority]}</span>
+                        <span className={`badge ring-1 ring-inset ${PRIORITY_BADGE[row.priority]}`}>{BUYER_PRIORITY_LABELS[row.priority]}</span>
                       ) : (
                         <span className="text-slate-500">–</span>
                       )}
@@ -342,7 +342,7 @@ export default async function SuppliersPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-ink">
             Page {page} of {pages}
           </p>
           {page < pages ? (

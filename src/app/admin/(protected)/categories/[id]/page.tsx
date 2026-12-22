@@ -48,17 +48,17 @@ export default async function CategoryPage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/categories" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/categories" className="back-link">
         All categories
       </Link>
       <div className="mt-3">
         <PageHeader title={category ? "Edit category" : "New category"} />
       </div>
 
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-3xl">
         <EntityForm action={saveCategory} id={category?.id} listHref="/admin/categories">
           {/* Keyed by the last save, so the fields show what was stored (a slug made from the name, say). */}
-          <div key={category?.updated_at ?? "new"} className="space-y-6">
+          <div key={category?.updated_at ?? "new"} className="form-fields">
             <Field label="Name" name="name" required maxLength={120} defaultValue={category?.name} />
             <Field
               label="URL slug"

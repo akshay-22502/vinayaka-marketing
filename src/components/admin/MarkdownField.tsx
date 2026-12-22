@@ -17,7 +17,7 @@ type Props = {
 };
 
 const tabClass =
-  "min-h-11 px-4 text-sm font-semibold aria-pressed:bg-navy aria-pressed:text-white aria-[pressed=false]:bg-white aria-[pressed=false]:text-slate-800 aria-[pressed=false]:hover:bg-slate-100";
+  "min-h-11 px-4 text-sm font-semibold aria-pressed:bg-navy aria-pressed:text-white aria-[pressed=false]:bg-white aria-[pressed=false]:text-ink aria-[pressed=false]:hover:bg-slate-100";
 
 /**
  * A Markdown textarea with a Write / Preview switch. The textarea stays in the page while the
@@ -34,20 +34,20 @@ export function MarkdownField({ label, name, defaultValue, hint, rows = 12, maxL
 
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-semibold text-slate-800">
+      <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
       </label>
       {hint ? (
-        <p id={hintId} className="mt-0.5 text-sm text-slate-600">
+        <p id={hintId} className="mt-0.5 text-sm text-mute">
           {hint}
         </p>
       ) : null}
 
-      <div role="group" aria-label={`${label}: write or preview`} className="mt-2 inline-flex overflow-hidden rounded-md border border-slate-300">
+      <div role="group" aria-label={`${label}: write or preview`} className="mt-2 inline-flex overflow-hidden rounded-md border border-rule-strong">
         <button type="button" aria-pressed={mode === "write"} onClick={() => setMode("write")} className={tabClass}>
           Write
         </button>
-        <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")} className={`${tabClass} border-l border-slate-300`}>
+        <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")} className={`${tabClass} border-l border-rule-strong`}>
           Preview
         </button>
       </div>
@@ -67,8 +67,8 @@ export function MarkdownField({ label, name, defaultValue, hint, rows = 12, maxL
       />
 
       {mode === "preview" ? (
-        <div role="region" aria-label={previewLabel} className="mt-1.5 min-h-24 rounded-md border border-slate-300 bg-white p-4">
-          {text.trim() ? <Markdown>{text}</Markdown> : <p className="text-sm text-slate-600">Nothing to preview yet.</p>}
+        <div role="region" aria-label={previewLabel} className="mt-1.5 min-h-24 rounded-md border border-rule-strong bg-white p-4">
+          {text.trim() ? <Markdown>{text}</Markdown> : <p className="text-sm text-mute">Nothing to preview yet.</p>}
         </div>
       ) : null}
 

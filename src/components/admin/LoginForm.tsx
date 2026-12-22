@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { signIn, type SignInState } from "@/app/admin/actions";
 
 const fieldClass =
-  "mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm placeholder:text-slate-500";
+  "mt-1.5 block min-h-11 w-full rounded-md border border-rule-strong bg-white px-3 py-2 text-base text-ink shadow-sm placeholder:text-slate-500";
 
 /**
  * Email and password. The form posts to the signIn Server Action; a failed attempt comes back
@@ -24,7 +24,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       ) : null}
 
       <div>
-        <label htmlFor="email" className="block text-sm font-semibold text-slate-800">
+        <label htmlFor="email" className="block text-sm font-semibold text-ink">
           Email
         </label>
         <input
@@ -39,7 +39,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       </div>
 
       <div>
-        <label htmlFor="password" className="block text-sm font-semibold text-slate-800">
+        <label htmlFor="password" className="block text-sm font-semibold text-ink">
           Password
         </label>
         <input

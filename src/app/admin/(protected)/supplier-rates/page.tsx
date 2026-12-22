@@ -78,7 +78,7 @@ export default async function SupplierRatesPage({ searchParams }: Props) {
           <Link
             href="/admin/supplier-rates"
             aria-current={!productFilter ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-full border px-3 font-semibold ${!productFilter ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-navy"}`}
+            className={`inline-flex min-h-11 items-center rounded-md border px-3 font-semibold ${!productFilter ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-navy"}`}
           >
             All products
           </Link>
@@ -89,7 +89,7 @@ export default async function SupplierRatesPage({ searchParams }: Props) {
                 key={group.productId}
                 href={`/admin/supplier-rates?product=${group.productId}`}
                 aria-current={productFilter === group.productId ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full border px-3 font-semibold ${productFilter === group.productId ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-navy"}`}
+                className={`inline-flex min-h-11 items-center rounded-md border px-3 font-semibold ${productFilter === group.productId ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-navy"}`}
               >
                 {group.title}
               </Link>
@@ -98,7 +98,7 @@ export default async function SupplierRatesPage({ searchParams }: Props) {
       ) : null}
 
       {shown.length === 0 ? (
-        <p className="mt-6 max-w-2xl text-slate-600">
+        <p className="mt-6 max-w-2xl text-mute">
           No supplier products yet. Open a supplier in{" "}
           <Link href="/admin/suppliers" className="font-semibold text-navy underline underline-offset-4">
             Suppliers
@@ -109,8 +109,8 @@ export default async function SupplierRatesPage({ searchParams }: Props) {
         <div className="mt-6 space-y-8">
           {shown.map((group) => (
             <section key={group.productId ?? group.title} aria-label={group.title}>
-              <h2 className="text-lg font-semibold text-navy">{group.title}</h2>
-              <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+              <h2 className="admin-h2">{group.title}</h2>
+              <ul className="mt-2 row-list">
                 {group.rows.map(({ product, supplier, latest }) => {
                   const stale = latest ? daysSince(latest.created_at, now) > STALE_AFTER_DAYS : false;
                   return (
@@ -122,15 +122,15 @@ export default async function SupplierRatesPage({ searchParams }: Props) {
                         >
                           {supplier}
                         </Link>
-                        <p className="text-slate-700">{product.grade || "All grades"}</p>
+                        <p className="text-ink">{product.grade || "All grades"}</p>
                       </div>
                       <div className="min-w-0 sm:text-right">
                         {latest ? (
                           <>
-                            <p className="text-base font-semibold text-slate-900">{supplierPriceText(latest)}</p>
-                            {supplierTermsText(latest) ? <p className="text-slate-700">{supplierTermsText(latest)}</p> : null}
-                            <p className="text-slate-600 [overflow-wrap:anywhere]">
-                              <span className={stale ? "font-semibold text-red-700" : "font-semibold text-slate-900"}>{ageInWords(latest.created_at, now)}</span> ·{" "}
+                            <p className="text-base font-semibold text-ink">{supplierPriceText(latest)}</p>
+                            {supplierTermsText(latest) ? <p className="text-ink">{supplierTermsText(latest)}</p> : null}
+                            <p className="text-mute [overflow-wrap:anywhere]">
+                              <span className={stale ? "font-semibold text-red-700" : "font-semibold text-ink"}>{ageInWords(latest.created_at, now)}</span> ·{" "}
                               {formatDateTimeIst(latest.created_at)} · by {enteredByText(latest)}
                             </p>
                             <Link
@@ -141,7 +141,7 @@ export default async function SupplierRatesPage({ searchParams }: Props) {
                             </Link>
                           </>
                         ) : (
-                          <p className="text-slate-600">No price yet</p>
+                          <p className="text-mute">No price yet</p>
                         )}
                       </div>
                     </li>

@@ -49,16 +49,16 @@ export default async function CertificationPage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/certifications" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/certifications" className="back-link">
         All certifications
       </Link>
       <div className="mt-3">
         <PageHeader title={certification ? "Edit certification" : "New certification"} />
       </div>
 
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-3xl">
         <EntityForm action={saveCertification} id={certification?.id} listHref="/admin/certifications">
-          <div key={certification?.updated_at ?? "new"} className="space-y-6">
+          <div key={certification?.updated_at ?? "new"} className="form-fields">
             <Field label="Name" name="name" required maxLength={200} defaultValue={certification?.name} hint="For example ISO 9001:2015." />
             <Field label="Issuer" name="issuer" maxLength={200} defaultValue={certification?.issuer} hint="The body that issued it." />
             <Field

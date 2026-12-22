@@ -32,7 +32,7 @@ export function PublishConfirm() {
           className="mt-0.5 size-5 shrink-0 accent-navy"
         />
         <div>
-          <label htmlFor={id} className="block text-base font-semibold text-slate-900">
+          <label htmlFor={id} className="block text-base font-semibold text-ink">
             Publish anyway, with the datasheet reminder still in the overview
           </label>
           {error ? (

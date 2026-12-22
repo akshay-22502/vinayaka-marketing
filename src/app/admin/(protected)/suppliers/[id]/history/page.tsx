@@ -63,7 +63,7 @@ export default async function SupplierHistoryPage({ params, searchParams }: Prop
 
   return (
     <>
-      <Link href={`/admin/suppliers/${id}`} className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href={`/admin/suppliers/${id}`} className="back-link">
         {name}
       </Link>
       <div className="mt-3">
@@ -75,7 +75,7 @@ export default async function SupplierHistoryPage({ params, searchParams }: Prop
           <Link
             href={base}
             aria-current={!productFilter ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-full border px-3 font-semibold ${!productFilter ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-navy"}`}
+            className={`inline-flex min-h-11 items-center rounded-md border px-3 font-semibold ${!productFilter ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-navy"}`}
           >
             Everything
           </Link>
@@ -84,7 +84,7 @@ export default async function SupplierHistoryPage({ params, searchParams }: Prop
               key={product.id}
               href={`${base}?product=${product.id}`}
               aria-current={productFilter === product.id ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 font-semibold ${productFilter === product.id ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-navy"}`}
+              className={`inline-flex min-h-11 items-center rounded-md border px-3 font-semibold ${productFilter === product.id ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-navy"}`}
             >
               {supplierProductName(product)}
               {product.active ? "" : " (off the list)"}
@@ -94,9 +94,9 @@ export default async function SupplierHistoryPage({ params, searchParams }: Prop
       ) : null}
 
       {timeline.length === 0 ? (
-        <p className="mt-6 text-slate-600">Nothing has happened yet.</p>
+        <p className="mt-6 text-mute">Nothing has happened yet.</p>
       ) : (
-        <ol className="mt-6 max-w-3xl divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ol className="mt-6 max-w-3xl row-list">
           {timeline.map((entry) => {
             if (entry.kind === "rate") {
               const { rate, previous } = entry;
@@ -104,13 +104,13 @@ export default async function SupplierHistoryPage({ params, searchParams }: Prop
               const change = priceChange(rate, previous);
               return (
                 <li key={`rate-${rate.id}`} className="p-3 text-sm">
-                  <p className="text-slate-600">{formatDateTimeIst(rate.created_at)}</p>
+                  <p className="text-mute">{formatDateTimeIst(rate.created_at)}</p>
                   <p className="mt-0.5">
-                    <span className="font-semibold text-slate-900">Price · {product ? supplierProductName(product) : "Product"}:</span>{" "}
-                    <span className="font-semibold text-slate-900">{supplierPriceText(rate)}</span>
-                    {supplierTermsText(rate) ? <span className="text-slate-700"> · {supplierTermsText(rate)}</span> : null}
+                    <span className="font-semibold text-ink">Price · {product ? supplierProductName(product) : "Product"}:</span>{" "}
+                    <span className="font-semibold text-ink">{supplierPriceText(rate)}</span>
+                    {supplierTermsText(rate) ? <span className="text-ink"> · {supplierTermsText(rate)}</span> : null}
                   </p>
-                  <p className="text-slate-700">
+                  <p className="text-ink">
                     {previous
                       ? change === null
                         ? `Was ${supplierPriceText(previous)}`
@@ -121,19 +121,19 @@ export default async function SupplierHistoryPage({ params, searchParams }: Prop
                     {" · by "}
                     {enteredByText(rate)}
                   </p>
-                  {rate.notes ? <p className="text-slate-700 [overflow-wrap:anywhere]">{rate.notes}</p> : null}
+                  {rate.notes ? <p className="text-ink [overflow-wrap:anywhere]">{rate.notes}</p> : null}
                 </li>
               );
             }
             const { event } = entry;
             return (
               <li key={`event-${event.id}`} className="p-3 text-sm">
-                <p className="text-slate-600">{formatDateTimeIst(event.created_at)}</p>
+                <p className="text-mute">{formatDateTimeIst(event.created_at)}</p>
                 <p className="mt-0.5">
-                  <span className="font-semibold text-slate-900">{SUPPLIER_EVENT_LABELS[event.action] ?? event.action}:</span>{" "}
-                  <span className="text-slate-800 [overflow-wrap:anywhere]">{event.detail}</span>
+                  <span className="font-semibold text-ink">{SUPPLIER_EVENT_LABELS[event.action] ?? event.action}:</span>{" "}
+                  <span className="text-ink [overflow-wrap:anywhere]">{event.detail}</span>
                 </p>
-                <p className="text-slate-600 [overflow-wrap:anywhere]">
+                <p className="text-mute [overflow-wrap:anywhere]">
                   by {event.actor_name || (event.actor_kind === "admin" ? "Admin" : "Supplier")}
                   {event.actor_kind === "admin" ? " (TerraTechBharat)" : ""}
                 </p>

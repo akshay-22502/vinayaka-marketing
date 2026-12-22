@@ -10,7 +10,7 @@ import { deletePort, savePort } from "./actions";
 export const metadata: Metadata = { title: "Ports" };
 
 const LIST_HREF = "/admin/ports";
-const editToggle = "inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
+const editToggle = "-ml-3 inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
 
 const GROUPS: { role: PortRole; title: string; intro: string }[] = [
   { role: "loading", title: "Ports we ship from", intro: "Ports of loading only, for example where a supplier ships from." },
@@ -55,27 +55,27 @@ export default async function PortsPage() {
         const headingId = `ports-${group.role}`;
         return (
           <section key={group.role} aria-labelledby={headingId} className="mt-8 max-w-2xl">
-            <h2 id={headingId} className="text-lg font-semibold text-navy">
-              {group.title} <span className="text-base font-normal text-slate-600">({list.length})</span>
+            <h2 id={headingId} className="admin-h2">
+              {group.title} <span className="text-base font-normal text-mute">({list.length})</span>
             </h2>
-            {group.intro ? <p className="mt-1 text-sm text-slate-600">{group.intro}</p> : null}
+            {group.intro ? <p className="mt-1 text-sm text-mute">{group.intro}</p> : null}
             {list.length === 0 ? (
-              <p className="mt-3 text-slate-600">None yet.</p>
+              <p className="mt-3 text-mute">None yet.</p>
             ) : (
-              <ul className="mt-3 space-y-3">
+              <ul className="mt-3 row-list">
                 {list.map((port) => (
-                  <li key={port.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                  <li key={port.id} className="px-3 py-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-ink">
                           {port.name}, {port.country}
-                          {port.code ? <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">{port.code}</span> : null}
+                          {port.code ? <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-ink">{port.code}</span> : null}
                         </p>
-                        {port.notes ? <p className="text-sm text-slate-600">{port.notes}</p> : null}
+                        {port.notes ? <p className="text-sm text-mute">{port.notes}</p> : null}
                       </div>
                       <NoteDeleteButton id={port.id} action={deletePort} noun="port" />
                     </div>
-                    <details className="mt-2">
+                    <details>
                       <summary className={editToggle}>Edit</summary>
                       <div className="mt-3">
                         <EntityForm key={`${port.id}-${port.name}-${port.role}-${port.sort_order}`} action={savePort} id={port.id} listHref={LIST_HREF}>
@@ -91,8 +91,8 @@ export default async function PortsPage() {
         );
       })}
 
-      <section aria-labelledby="add-port-heading" className="mt-10 max-w-2xl rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <h2 id="add-port-heading" className="font-semibold text-slate-900">
+      <section aria-labelledby="add-port-heading" className="mt-10 max-w-2xl rounded-md bg-tint p-4 sm:p-5">
+        <h2 id="add-port-heading" className="font-semibold text-ink">
           Add a port
         </h2>
         <div className="mt-4" role="region" aria-labelledby="add-port-heading">

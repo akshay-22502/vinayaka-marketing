@@ -33,9 +33,9 @@ const SELECT =
   "id, title, name, position, phone, mobile, whatsapp, email, is_primary, buyer:wholesale_buyers(id, company, country), supplier:suppliers(id, name, country)";
 
 const searchInput =
-  "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+  "block min-h-11 w-full rounded-lg border border-rule-strong bg-white py-2 text-base text-ink placeholder:text-slate-500 focus:border-navy";
+const cell = "px-3 py-3 align-top text-sm text-ink";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-mute";
 const smallLink = "font-semibold text-navy underline underline-offset-4";
 const KIND_OPTIONS = [
   { value: "", label: "Everyone" },
@@ -138,7 +138,7 @@ export default async function PeoplePage({ searchParams }: Props) {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           {anyFilter ? "No people match this search." : "There are no people yet. Open a buyer or supplier and tap Add a person."}
         </p>
       ) : (
@@ -149,7 +149,7 @@ export default async function PeoplePage({ searchParams }: Props) {
           <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">People, by name</caption>
-              <thead className="border-b border-slate-200 bg-slate-50">
+              <thead className="border-b border-rule bg-tint">
                 <tr>
                   <th scope="col" className={headCell}>
                     Person
@@ -162,7 +162,7 @@ export default async function PeoplePage({ searchParams }: Props) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
+              <tbody className="divide-y divide-rule bg-white">
                 {rows.map((row) => {
                   const company = row.buyer
                     ? { href: `/admin/buyers/${row.buyer.id}`, name: row.buyer.company, line: `Buyer, ${countryName(row.buyer.country)}` }
@@ -173,12 +173,12 @@ export default async function PeoplePage({ searchParams }: Props) {
                   const whatsapp = whatsappHref(row.whatsapp || row.mobile);
                   const mailto = safeMailto(row.email);
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50">
+                    <tr key={row.id} className="hover:bg-tint">
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
                         <Link href={`/admin/people/${row.id}`} className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                           {personName(row)}
                         </Link>
-                        {row.position ? <span className="mt-1 block text-xs text-slate-600">{row.position}</span> : null}
+                        {row.position ? <span className="mt-1 block text-xs text-mute">{row.position}</span> : null}
                         {row.is_primary ? <span className="mt-1 block text-xs font-semibold text-navy">Main contact</span> : null}
                       </td>
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
@@ -187,7 +187,7 @@ export default async function PeoplePage({ searchParams }: Props) {
                             <Link href={company.href} className="text-navy underline underline-offset-4">
                               {company.name}
                             </Link>
-                            <span className="mt-1 block text-xs text-slate-600">{company.line}</span>
+                            <span className="mt-1 block text-xs text-mute">{company.line}</span>
                           </>
                         ) : (
                           "–"
@@ -226,7 +226,7 @@ export default async function PeoplePage({ searchParams }: Props) {
                   Previous
                 </Link>
               ) : null}
-              <span className="text-sm text-slate-600">
+              <span className="text-sm text-mute">
                 Page {page} of {pages}
               </span>
               {page < pages ? (

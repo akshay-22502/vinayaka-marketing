@@ -28,6 +28,7 @@ import {
 import { INCOTERMS } from "@/lib/admin/purchases";
 import { portLabel, portsFor, type PortRow } from "@/lib/admin/ports";
 import { useFormErrors } from "./EntityForm";
+import { FormSection, FormSections } from "./FormSection";
 import { Field, controlClass } from "./Field";
 
 // The quote maker's form: company (picked from the buyers or typed), one or more product lines
@@ -73,7 +74,7 @@ function FieldLabel({ id, label, required, hint }: { id: string; label: string; 
   return (
     <>
       <div className="flex items-baseline gap-1">
-        <label htmlFor={id} className="text-sm font-semibold text-slate-800">
+        <label htmlFor={id} className="text-sm font-semibold text-ink">
           {label}
         </label>
         {required ? (
@@ -83,11 +84,21 @@ function FieldLabel({ id, label, required, hint }: { id: string; label: string; 
         ) : null}
       </div>
       {hint ? (
-        <p id={`${id}-hint`} className="mt-0.5 text-sm text-slate-600">
+        <p id={`${id}-hint`} className="mt-0.5 text-sm text-mute">
           {hint}
         </p>
       ) : null}
     </>
+  );
+}
+
+/** The help under a control. */
+function Hint({ id, text }: { id: string; text?: string }) {
+  if (!text) return null;
+  return (
+    <p id={`${id}-hint`} className="mt-1.5 text-sm text-mute">
+      {text}
+    </p>
   );
 }
 
@@ -130,7 +141,7 @@ export function Input({
   const id = useId();
   return (
     <div>
-      <FieldLabel id={id} label={label} required={required} hint={hint} />
+      <FieldLabel id={id} label={label} required={required} />
       <input
         id={id}
         name={name}
@@ -148,6 +159,7 @@ export function Input({
         aria-describedby={[hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined}
         className={readOnly ? `${controlClass} bg-slate-100 font-semibold` : controlClass}
       />
+      <Hint id={id} text={hint} />
       {error ? (
         <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-medium text-red-700">
           {error}
@@ -181,7 +193,7 @@ export function Select({
   const id = useId();
   return (
     <div>
-      <FieldLabel id={id} label={label} required={required} hint={hint} />
+      <FieldLabel id={id} label={label} required={required} />
       <select
         id={id}
         name={name}
@@ -198,6 +210,7 @@ export function Select({
           </option>
         ))}
       </select>
+      <Hint id={id} text={hint} />
       {error ? (
         <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-medium text-red-700">
           {error}
@@ -280,20 +293,20 @@ function LineFields({
   const gradeOptions = [{ value: "", label: "No grade (no specification table)" }, ...grades.map((grade) => ({ value: grade.id, label: grade.code }))];
   if (line.gradeId && !grades.some((grade) => grade.id === line.gradeId)) gradeOptions.push({ value: line.gradeId, label: "Saved grade" });
   return (
-    <div className="space-y-4 rounded-md border border-slate-200 p-3 sm:p-4" data-testid="quotation-line">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">{count > 1 ? `Product ${index + 1}` : "Product"}</p>
-        {count > 1 ? (
+    <div className="space-y-4 bg-tint p-4 sm:p-5" data-testid="quotation-line">
+      {count > 1 ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-navy">Product {index + 1}</p>
           <button
             type="button"
             onClick={onRemove}
-            className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-red-700 underline-offset-4 hover:underline"
             aria-label={`Remove product ${index + 1}${product ? ` (${product.name})` : ""}`}
           >
             Remove
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       <Select
         label="Product"
         name={itemFieldName("product_id")}
@@ -366,7 +379,7 @@ function LineFields({
           placeholder="for example 9000"
         />
       </div>
-      <p className="-mt-2 text-sm text-slate-600">
+      <p className="-mt-2 text-sm text-mute">
         {inContainers ? "Total m² below is worked out: containers × m² per container." : "Optional. Fill in containers and m² per container to work out the total m², or type the m² below."}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -395,7 +408,7 @@ function LineFields({
         />
       </div>
       {count > 1 ? (
-        <p className="flex justify-between gap-3 text-sm text-slate-700">
+        <p className="flex justify-between gap-3 text-sm text-ink">
           <span>Amount for this product</span>
           <span className="tabular-nums font-semibold">{amount !== null ? moneyText(amount, currency) : "-"}</span>
         </p>
@@ -404,8 +417,6 @@ function LineFields({
   );
 }
 
-const section = "space-y-5 rounded-lg border border-slate-200 bg-white p-4 sm:p-5";
-const legend = "text-base font-semibold text-navy";
 
 export function QuotationFields({ quote, items = [], buyers, products, ports, today, validUntil, initialBuyer = null }: Props) {
   const listId = useId();
@@ -483,9 +494,8 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
   }
 
   return (
-    <div className="space-y-6">
-      <fieldset className={section}>
-        <legend className={legend}>1. Company</legend>
+    <FormSections>
+      <FormSection title="1. Company">
         <input type="hidden" name="buyer_id" value={buyerId} />
         <Input
           label="Company"
@@ -504,26 +514,25 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
             </option>
           ))}
         </datalist>
-        <details className="rounded-md border border-slate-200">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-slate-800">
+        <details className="rounded-md border border-rule">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-ink">
             Contact details on the quotation{contact || email || phone ? `: ${[contact, email || phone].filter(Boolean).join(", ")}` : ""}
           </summary>
-          <div className="space-y-4 border-t border-slate-200 p-3">
+          <div className="space-y-4 border-t border-rule p-3">
             <Input label="Contact person" name="contact_person" value={contact} onChange={setContact} maxLength={200} autoComplete="off" />
             <Input label="Email" name="email" type="email" inputMode="email" value={email} onChange={setEmail} maxLength={254} />
             <Input label="Phone" name="phone" type="tel" inputMode="tel" value={phone} onChange={setPhone} maxLength={100} />
             <div>
-              <label htmlFor={`${listId}-address`} className="block text-sm font-semibold text-slate-800">
+              <label htmlFor={`${listId}-address`} className="block text-sm font-semibold text-ink">
                 Address
               </label>
               <textarea id={`${listId}-address`} name="address" rows={3} maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className={controlClass} />
             </div>
           </div>
         </details>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>2. Products, quantity and price</legend>
+      <FormSection title="2. Products, quantity and price">
         {lines.map((line, index) => (
           <LineFields
             key={line.key}
@@ -545,7 +554,7 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
           <button
             type="button"
             onClick={() => setLines((current) => [...current, newLine()])}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-dashed border-navy px-4 text-sm font-semibold text-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-dashed border-navy px-4 text-sm font-semibold text-navy hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:w-auto"
           >
             + Add another product
           </button>
@@ -569,7 +578,7 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
             hint="Optional. Leave empty to quote before tax."
           />
         </div>
-        <div aria-live="polite" className="rounded-md bg-slate-50 p-3 text-sm text-slate-800">
+        <div aria-live="polite" className="border-t-2 border-navy pt-3 text-sm text-ink">
           {sums ? (
             <>
               {sums.tax !== null ? (
@@ -588,16 +597,15 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
                 <span>{sums.tax !== null ? "Total" : "Total before tax"}</span>
                 <span className="tabular-nums">{moneyText(sums.total, currency)}</span>
               </p>
-              <p className="mt-1 text-xs text-slate-600">{amountInWords(sums.total, currency)}</p>
+              <p className="mt-1 text-xs text-mute">{amountInWords(sums.total, currency)}</p>
             </>
           ) : (
             <p>The total shows here once every product has its m² and price filled in.</p>
           )}
         </div>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>3. Shipping and timing</legend>
+      <FormSection title="3. Shipping and timing">
         <Select
           label="Incoterm"
           name="incoterm"
@@ -622,7 +630,7 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
             options={portOptions(portsFor(ports, "discharge"), quote?.port_of_discharge_id ?? null, quote?.port_of_discharge ?? "")}
           />
         </div>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-mute">
           Missing a port? Add it in{" "}
           <a href="/admin/ports" className="font-semibold text-navy underline underline-offset-4">
             Ports
@@ -639,10 +647,9 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
             <option key={value} value={value} />
           ))}
         </datalist>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>4. Payment and terms</legend>
+      <FormSection title="4. Payment and terms">
         <Input
           label="Payment terms"
           name="payment_terms"
@@ -672,10 +679,9 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
           defaultValue={quote ? quote.terms : DEFAULT_TERMS}
           hint="One term per line. They are numbered on the PDF."
         />
-      </fieldset>
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>5. For you only</legend>
+      <FormSection title="5. For you only" note="Never printed on the PDF.">
         <Field
           label="Status"
           name="status"
@@ -683,8 +689,8 @@ export function QuotationFields({ quote, items = [], buyers, products, ports, to
           options={QUOTATION_STATUSES.map((value) => ({ value, label: QUOTATION_STATUS_LABELS[value] }))}
           defaultValue={quote?.status ?? "draft"}
         />
-        <Field label="Private notes" name="notes" type="textarea" rows={3} maxLength={5000} spellCheck defaultValue={quote?.notes} hint="Never printed on the PDF." />
-      </fieldset>
-    </div>
+        <Field label="Private notes" name="notes" type="textarea" rows={3} maxLength={5000} spellCheck defaultValue={quote?.notes}  />
+      </FormSection>
+    </FormSections>
   );
 }

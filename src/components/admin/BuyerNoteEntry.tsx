@@ -60,7 +60,7 @@ export function BuyerNoteEntry({ note, buyerStatus, heading, update, remove }: P
         )}
       </div>
       {editing ? (
-        <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-3 rounded-md border border-rule bg-tint p-4">
           <EntityForm action={action} listHref="/admin/buyers" submitLabel="Save note" onCancel={() => setEditing(false)}>
             <div className="space-y-6">
               <Field
@@ -76,7 +76,7 @@ export function BuyerNoteEntry({ note, buyerStatus, heading, update, remove }: P
           </EntityForm>
         </div>
       ) : note.body ? (
-        <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-slate-900">{note.body}</p>
+        <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{note.body}</p>
       ) : null}
     </>
   );

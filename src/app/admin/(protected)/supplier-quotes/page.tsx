@@ -90,12 +90,12 @@ export default async function SupplierQuotesPage({ searchParams }: Props) {
       />
 
       {comparisons.length === 0 ? (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <div className="admin-empty">
           {filters.status ? (
             <p>No comparisons with this status.</p>
           ) : (
             <>
-              <p className="font-semibold text-slate-900">No comparisons yet.</p>
+              <p className="font-semibold text-ink">No comparisons yet.</p>
               <p className="mt-1">
                 Start one for each product you asked suppliers to quote, for example “HDPE geomembrane 1.5 mm, GRI-GM13, 8 m × 140 m”. Then add each supplier’s quotation to it.
               </p>
@@ -103,7 +103,7 @@ export default async function SupplierQuotesPage({ searchParams }: Props) {
           )}
         </div>
       ) : (
-        <ul className="mt-6 space-y-3">
+        <ul className="row-list mt-6">
           {comparisons.map((comparison) => {
             const ranked = rankQuotes(quotesOf.get(comparison.id) ?? [], comparison, today);
             const best = ranked.find((entry) => entry.rank === 1);
@@ -111,17 +111,17 @@ export default async function SupplierQuotesPage({ searchParams }: Props) {
               <li key={comparison.id}>
                 <Link
                   href={`/admin/supplier-quotes/${comparison.id}`}
-                  className="block rounded-lg border border-slate-200 bg-white p-4 hover:border-navy/40 hover:bg-slate-50"
+                  className="block px-3 py-4 hover:bg-tint"
                 >
                   <span className="flex flex-wrap items-start justify-between gap-2">
                     <span className="min-w-0 text-base font-semibold text-navy [overflow-wrap:anywhere]">{comparison.title}</span>
                     <ComparisonStatusBadge status={comparison.status} />
                   </span>
-                  <span className="mt-1 block text-sm text-slate-600">
+                  <span className="mt-1 block text-sm text-mute">
                     {ranked.length === 0 ? "No quotes yet" : `${ranked.length} ${ranked.length === 1 ? "quote" : "quotes"}`}
                   </span>
                   {best?.sums.totalPerSqm != null ? (
-                    <span className="mt-2 block text-sm text-slate-800">
+                    <span className="mt-2 block text-sm text-ink">
                       Best:{" "}
                       <span className="font-bold tabular-nums text-green-800">
                         {formatUnitPrice(best.sums.totalPerSqm, comparison.currency)} / m²
@@ -145,7 +145,7 @@ export default async function SupplierQuotesPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-ink">
             Page {page} of {pages}
           </p>
           {page < pages ? (

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DeleteButton } from "@/components/admin/DeleteButton";
+import { FormSection, FormSections } from "@/components/admin/FormSection";
+import { PageParts } from "@/components/admin/PageParts";
 import { EntityForm } from "@/components/admin/EntityForm";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
 import { Field } from "@/components/admin/Field";
@@ -77,7 +79,7 @@ const COLUMNS = "id, name, priority, country, city, location, contact_person, ph
 const PRIORITY_OPTIONS = [{ value: "", label: "Not set" }, ...BUYER_PRIORITIES.map((value) => ({ value, label: BUYER_PRIORITY_LABELS[value] }))];
 
 const contactLink =
-  "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50";
+  "btn-sm";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -87,59 +89,97 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The details form, shared by "New supplier" and an existing supplier. */
 function SupplierFields({ supplier }: { supplier: SupplierRow | null }) {
   return (
-    <div key={supplier?.updated_at ?? "new"} className="space-y-6">
-      <Field label="Company" name="name" required maxLength={200} defaultValue={supplier?.name} />
-      <Field
-        label="Priority"
-        name="priority"
-        type="select"
-        options={PRIORITY_OPTIONS}
-        defaultValue={supplier?.priority ?? ""}
-        hint="Used to sort and filter Admin > Suppliers."
-      />
-      <Field label="Country" name="country" maxLength={100} defaultValue={supplier?.country ?? "China"} />
-      <Field label="City" name="city" maxLength={100} defaultValue={supplier?.city} hint="For example Tai'an or Ahmedabad. Used by the City filter." />
-      <Field label="Area / address" name="location" maxLength={200} defaultValue={supplier?.location} hint="For example High-tech Zone, Shandong." />
-      <Field
-        label="What they make"
-        name="makes"
-        type="textarea"
-        rows={3}
-        maxLength={1000}
-        defaultValue={supplier?.makes}
-        hint="For example HDPE geomembrane, PP biaxial geogrid."
-      />
-      <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={supplier?.phone} />
-      <Field
-        label="Mobile / WeChat"
-        name="mobile"
-        type="tel"
-        inputMode="tel"
-        maxLength={100}
-        defaultValue={supplier?.mobile}
-        hint="With the country code, for example +86 138 0000 0000."
-      />
-      <Field
-        label="WhatsApp"
-        name="whatsapp"
-        type="tel"
-        inputMode="tel"
-        maxLength={100}
-        defaultValue={supplier?.whatsapp}
-        hint="With the country code. Leave blank when it is the mobile number."
-      />
-      <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={supplier?.email} />
-      <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={supplier?.website} />
-      <Field
-        label="Payment terms"
-        name="payment_terms"
-        maxLength={300}
-        defaultValue={supplier?.payment_terms}
-        hint="For example 30% advance, 70% against copy of B/L."
-      />
-      <Field label="Notes" name="notes" type="textarea" rows={4} maxLength={5000} spellCheck defaultValue={supplier?.notes} />
-      <ScamFields isScam={supplier?.is_scam ?? false} reason={supplier?.scam_reason ?? ""} />
+    <div key={supplier?.updated_at ?? "new"}>
+      <FormSections>
+        <FormSection title="Company">
+          <Field label="Company" name="name" required maxLength={200} defaultValue={supplier?.name} />
+          <Field
+            label="Priority"
+            name="priority"
+            type="select"
+            options={PRIORITY_OPTIONS}
+            defaultValue={supplier?.priority ?? ""}
+            hint="Used to sort and filter Admin > Suppliers."
+          />
+          <Field
+            label="What they make"
+            name="makes"
+            type="textarea"
+            rows={3}
+            maxLength={1000}
+            defaultValue={supplier?.makes}
+            hint="For example HDPE geomembrane, PP biaxial geogrid."
+          />
+        </FormSection>
+        <FormSection title="Contact">
+          <Field label="Phone" name="phone" type="tel" inputMode="tel" maxLength={100} defaultValue={supplier?.phone} />
+          <Field
+            label="Mobile / WeChat"
+            name="mobile"
+            type="tel"
+            inputMode="tel"
+            maxLength={100}
+            defaultValue={supplier?.mobile}
+            hint="With the country code, for example +86 138 0000 0000."
+          />
+          <Field
+            label="WhatsApp"
+            name="whatsapp"
+            type="tel"
+            inputMode="tel"
+            maxLength={100}
+            defaultValue={supplier?.whatsapp}
+            hint="With the country code. Leave blank when it is the mobile number."
+          />
+          <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={supplier?.email} />
+          <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={supplier?.website} />
+        </FormSection>
+        <FormSection title="Place">
+          <Field label="Country" name="country" maxLength={100} defaultValue={supplier?.country ?? "China"} />
+          <Field label="City" name="city" maxLength={100} defaultValue={supplier?.city} hint="For example Tai'an or Ahmedabad. Used by the City filter." />
+          <Field label="Area / address" name="location" maxLength={200} defaultValue={supplier?.location} hint="For example High-tech Zone, Shandong." />
+        </FormSection>
+        <FormSection title="Working with them">
+          <Field
+            label="Payment terms"
+            name="payment_terms"
+            maxLength={300}
+            defaultValue={supplier?.payment_terms}
+            hint="For example 30% advance, 70% against copy of B/L."
+          />
+          <Field label="Notes" name="notes" type="textarea" rows={4} maxLength={5000} spellCheck defaultValue={supplier?.notes} />
+        </FormSection>
+        <FormSection title="Scam check" note="Campaign emails skip a company marked as a scam.">
+          <ScamFields isScam={supplier?.is_scam ?? false} reason={supplier?.scam_reason ?? ""} />
+        </FormSection>
+      </FormSections>
     </div>
+  );
+}
+
+/** The numbers and addresses saved on the supplier, to read or copy. */
+function ContactFacts({ supplier }: { supplier: SupplierRow }) {
+  const facts = [
+    ["Main contact", supplier.contact_person],
+    ["Phone", supplier.phone],
+    ["Mobile", supplier.mobile],
+    ["WhatsApp", supplier.whatsapp],
+    ["Email", supplier.email],
+    ["Website", supplier.website],
+    ["Makes", supplier.makes],
+    ["Payment", supplier.payment_terms],
+    ["Notes", supplier.notes],
+  ].filter(([, value]) => (value ?? "").trim() !== "");
+  if (facts.length === 0) return <p className="mt-3 text-sm text-mute">No contact details saved yet. Add them under Edit details.</p>;
+  return (
+    <dl className="record-facts mt-3">
+      {facts.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className="whitespace-pre-line">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -151,13 +191,13 @@ export default async function SupplierPage({ params, searchParams }: Props) {
   if (id === "new") {
     return (
       <>
-        <Link href="/admin/suppliers" className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href="/admin/suppliers" className="back-link">
           All suppliers
         </Link>
         <div className="mt-3">
           <PageHeader title="New supplier" intro="After saving you can add purchases from this supplier." />
         </div>
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-5xl">
           <EntityForm action={saveSupplier} listHref="/admin/suppliers">
             <SupplierFields supplier={null} />
           </EntityForm>
@@ -218,7 +258,7 @@ export default async function SupplierPage({ params, searchParams }: Props) {
   // Everything here is shown as plain text by React (escaped); links are only made from values that passed a strict check.
   return (
     <>
-      <Link href="/admin/suppliers" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/suppliers" className="back-link">
         All suppliers
       </Link>
       <div className="mt-3">
@@ -260,6 +300,19 @@ export default async function SupplierPage({ params, searchParams }: Props) {
         </div>
       ) : null}
 
+      <div className="record">
+        <div className="record-main">
+          <PageParts
+            parts={[
+              { id: "people", label: "People" },
+              { id: "products", label: "Products and prices" },
+              { id: "portal", label: "Logins" },
+              { id: "emails", label: "Emails" },
+              { id: "quotes", label: "Quotes" },
+              { id: "purchases", label: "Purchases" },
+              { id: "details", label: "Edit details" },
+            ]}
+          />
       <PeopleSection company={{ kind: "supplier", id: supplier.id }} people={people} />
 
       <SupplierProductsSection supplierId={supplier.id} products={supplierProducts} rates={rates} items={items} note={portalNote} editable={editable} />
@@ -275,8 +328,8 @@ export default async function SupplierPage({ params, searchParams }: Props) {
         editable={editable}
       />
 
-      <section aria-labelledby="emails-heading" className="mt-8 max-w-2xl">
-        <h2 id="emails-heading" className="text-lg font-semibold text-navy">
+      <section id="emails" aria-labelledby="emails-heading" className="record-section">
+        <h2 id="emails-heading" className="admin-h2">
           Emails
         </h2>
         <Suspense fallback={<ContactEmailsLoading />}>
@@ -284,12 +337,12 @@ export default async function SupplierPage({ params, searchParams }: Props) {
         </Suspense>
       </section>
 
-      <section aria-labelledby="quotes-heading" className="mt-8 max-w-2xl">
-        <h2 id="quotes-heading" className="text-lg font-semibold text-navy">
+      <section id="quotes" aria-labelledby="quotes-heading" className="record-section">
+        <h2 id="quotes-heading" className="admin-h2">
           Quotes
         </h2>
         {quotes.length === 0 ? (
-          <p className="mt-3 text-slate-600">
+          <p className="mt-3 text-mute">
             No quotes from this supplier yet. Add one from a comparison in{" "}
             <Link href="/admin/supplier-quotes" className="font-semibold text-navy underline underline-offset-4">
               Supplier quotes
@@ -297,7 +350,7 @@ export default async function SupplierPage({ params, searchParams }: Props) {
             .
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          <ul className="mt-3 row-list">
             {quotes.map((quote) => (
               <li key={quote.id} className="flex flex-wrap items-start justify-between gap-2 p-3">
                 <span className="min-w-0">
@@ -307,7 +360,7 @@ export default async function SupplierPage({ params, searchParams }: Props) {
                   >
                     {quote.quote_comparisons?.title ?? "Quote"}
                   </Link>
-                  <span className="block text-sm text-slate-700">
+                  <span className="block text-sm text-ink">
                     {formatUnitPrice(Number(quote.unit_price), quote.currency)} {PRICE_BASIS_LABELS[quote.price_basis as QuotePriceBasis] ?? ""}
                     {deliveryText(quote) ? ` · ${deliveryText(quote)}` : ""}
                   </span>
@@ -319,19 +372,19 @@ export default async function SupplierPage({ params, searchParams }: Props) {
         )}
       </section>
 
-      <section aria-labelledby="purchases-heading" className="mt-8">
-        <h2 id="purchases-heading" className="text-lg font-semibold text-navy">
+      <section id="purchases" aria-labelledby="purchases-heading" className="record-section">
+        <h2 id="purchases-heading" className="admin-h2">
           Purchases
         </h2>
         {purchases.length === 0 ? (
-          <p className="mt-3 text-slate-600">No purchases from this supplier yet.</p>
+          <p className="mt-3 text-mute">No purchases from this supplier yet.</p>
         ) : (
           <PurchaseTable rows={purchases} caption={`Purchases from ${supplier.name}, newest first`} />
         )}
       </section>
 
-      <section aria-labelledby="details-heading" className="mt-10 max-w-2xl">
-        <h2 id="details-heading" className="text-lg font-semibold text-navy">
+      <section id="details" aria-labelledby="details-heading" className="record-section">
+        <h2 id="details-heading" className="admin-h2">
           Details
         </h2>
         <div className="mt-4">
@@ -341,6 +394,15 @@ export default async function SupplierPage({ params, searchParams }: Props) {
         </div>
         <DeleteButton id={supplier.id} name={supplier.name} noun="supplier" action={deleteSupplier} listHref="/admin/suppliers" />
       </section>
+        </div>
+
+        <section aria-labelledby="contact-heading" className="record-side">
+          <h2 id="contact-heading" className="admin-h2">
+            Contact
+          </h2>
+          <ContactFacts supplier={supplier} />
+        </section>
+      </div>
     </>
   );
 }

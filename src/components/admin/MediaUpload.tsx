@@ -104,28 +104,28 @@ export function MediaUpload({
   return (
     <div data-uploading={uploading ? "true" : undefined}>
       <input type="hidden" name={name} value={path} />
-      <label htmlFor={id} className="block text-sm font-semibold text-slate-800">
+      <label htmlFor={id} className="block text-sm font-semibold text-ink">
         {label}
       </label>
       {hint ? (
-        <p id={hintId} className="mt-0.5 text-sm text-slate-600">
+        <p id={hintId} className="mt-0.5 text-sm text-mute">
           {hint}
         </p>
       ) : null}
 
       {path ? (
-        <div className="mt-2 flex items-center gap-3 rounded-md border border-slate-200 bg-slate-50 p-2">
+        <div className="mt-2 flex items-center gap-3 rounded-md border border-rule bg-tint p-2">
           {url && isImagePath(path) ? (
             // A plain <img>: the admin preview needs no optimisation, and the file may be any size.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt="" className="size-20 shrink-0 rounded border border-slate-200 bg-white object-contain" />
+            <img src={url} alt="" className="size-20 shrink-0 rounded border border-rule bg-white object-contain" />
           ) : (
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-8 shrink-0 text-navy" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M7 3h7l5 5v13H7zM14 3v5h5" strokeLinejoin="round" />
             </svg>
           )}
           <div className="min-w-0 flex-1">
-            <p className="break-all text-sm font-medium text-slate-900">{displayName(path)}</p>
+            <p className="break-all text-sm font-medium text-ink">{displayName(path)}</p>
             {url ? (
               <a
                 href={url}
@@ -141,7 +141,7 @@ export function MediaUpload({
             <button
               type="button"
               onClick={remove}
-              className="min-h-11 shrink-0 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+              className="min-h-11 shrink-0 rounded-md border border-rule-strong bg-white px-3 text-sm font-semibold text-ink hover:bg-slate-100"
             >
               Remove<span className="sr-only"> {label.toLowerCase()}</span>
             </button>
@@ -158,9 +158,9 @@ export function MediaUpload({
         onChange={onFileChosen}
         aria-describedby={[hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined}
         aria-invalid={error ? true : undefined}
-        className="mt-2 block w-full text-sm text-slate-700 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-navy file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-navy hover:file:bg-slate-100"
+        className="mt-2 block w-full text-sm text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-navy file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-navy hover:file:bg-slate-100"
       />
-      <p aria-live="polite" className="mt-1 text-sm text-slate-600">
+      <p aria-live="polite" className="mt-1 text-sm text-mute">
         {uploading ? `Uploading ${uploading}…` : ""}
       </p>
       {error ? (

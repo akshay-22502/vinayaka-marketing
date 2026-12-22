@@ -15,7 +15,7 @@ type Props = {
 };
 
 const selectClass =
-  "block min-h-11 w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-base text-slate-900 aria-[invalid=true]:border-red-600 sm:w-44";
+  "block min-h-11 w-full rounded-md border border-rule-strong bg-white px-2 py-2 text-base text-ink aria-[invalid=true]:border-red-600 sm:w-44";
 
 /**
  * One select per admin section: Hidden, View, or Edit (view and change). For a person there is a
@@ -27,8 +27,8 @@ export function SectionLevelsField({ levels, roleLevels }: Props) {
 
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-semibold text-slate-800">What they can open</legend>
-      <p className="mt-0.5 text-sm text-slate-600">
+      <legend className="text-sm font-semibold text-ink">What they can open</legend>
+      <p className="mt-0.5 text-sm text-mute">
         {forPerson
           ? "Leave a section on “As role” to follow the role, or choose a level just for this person."
           : "Hidden: not in their menu and refused by the database. View: can open and read. Edit: can also add, change and delete."}
@@ -37,7 +37,7 @@ export function SectionLevelsField({ levels, roleLevels }: Props) {
         {SECTION_GROUPS.map((group) => (
           <div key={group.title}>
             <p className="text-[13px] font-semibold text-slate-500">{group.title}</p>
-            <ul className="mt-1 divide-y divide-slate-200 rounded-md border border-slate-300 bg-white">
+            <ul className="mt-1 divide-y divide-rule rounded-md border border-rule-strong bg-white">
               {group.sections.map((section) => {
                 const name = sectionFieldName(section);
                 const id = `level-${section}`;
@@ -47,7 +47,7 @@ export function SectionLevelsField({ levels, roleLevels }: Props) {
                 const value = forPerson ? (own === undefined ? USE_ROLE : String(own)) : String(own ?? 0);
                 return (
                   <li key={section} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
-                    <label htmlFor={id} className="min-w-0 text-sm font-medium text-slate-800">
+                    <label htmlFor={id} className="min-w-0 text-sm font-medium text-ink">
                       {SECTION_LABELS[section]}
                     </label>
                     <select

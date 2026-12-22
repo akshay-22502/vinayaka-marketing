@@ -56,7 +56,7 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
   const back = folder === "inbox" ? "/admin/inbox" : `/admin/inbox?folder=${folder}`;
 
   const backLink = (
-    <Link href={back} className="text-sm font-semibold text-navy underline underline-offset-4">
+    <Link href={back} className="back-link">
       Back to {FOLDER_LABELS[folder]}
     </Link>
   );
@@ -118,7 +118,7 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
       {backLink}
       <h1 className="mt-3 break-words text-xl font-bold tracking-tight text-navy sm:text-2xl">{message.subject}</h1>
 
-      <dl className="mt-3 space-y-0.5 text-sm text-slate-800 [overflow-wrap:anywhere]">
+      <dl className="mt-3 space-y-0.5 text-sm text-ink [overflow-wrap:anywhere]">
         <div>
           <dt className="inline font-semibold">From: </dt>
           <dd className="inline">{message.from ? label(message.from) : "(unknown)"}</dd>
@@ -147,17 +147,17 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
             <span key={`${contact.kind}-${contact.id}`} className="inline-flex items-center gap-1.5">
               <ContactChip contact={contact} />
               {contact.kind === "buyer" && contact.status ? <BuyerStatusBadge status={contact.status} /> : null}
-              {contact.match === "domain" ? <span className="text-xs text-slate-600">(same company domain)</span> : null}
+              {contact.match === "domain" ? <span className="text-xs text-mute">(same company domain)</span> : null}
             </span>
           ))}
         </div>
       ) : others.length ? (
-        <p className="mt-3 text-sm text-slate-600">Not a buyer or supplier in the admin yet.</p>
+        <p className="mt-3 text-sm text-mute">Not a buyer or supplier in the admin yet.</p>
       ) : null}
 
       {waitingBuyers.map((buyer) => (
         <div key={buyer.id} className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
-          <p className="text-sm text-slate-900">
+          <p className="text-sm text-ink">
             <span className="font-semibold">{buyer.name}</span> wrote back. Move them to In discussion so the follow-up emails stop.
           </p>
           <div className="mt-3">
@@ -180,10 +180,10 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
               <li key={attachment.index}>
                 <a
                   href={`/admin/inbox/${folder}/${uid}/attachments/${attachment.index}`}
-                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm hover:bg-slate-50"
+                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border border-rule-strong bg-white px-3 text-sm hover:bg-tint"
                 >
                   <span className="truncate font-semibold text-navy">{attachment.filename}</span>
-                  <span className="shrink-0 text-slate-600">{formatBytes(attachment.size)}</span>
+                  <span className="shrink-0 text-mute">{formatBytes(attachment.size)}</span>
                 </a>
               </li>
             ))}
@@ -193,18 +193,18 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
 
       <section aria-label="Email" className="mt-6">
         {message.tooLarge ? (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+          <p className="admin-empty">
             This email is too large to open here. Open it in Hostinger webmail.
           </p>
         ) : body ? (
           <EmailBody html={body} remoteImages={hasRemoteImages(body)} title={`Email: ${message.subject}`} />
         ) : (
-          <p className="text-slate-600">(This email has no text.)</p>
+          <p className="text-mute">(This email has no text.)</p>
         )}
       </section>
 
       <section id="reply" aria-labelledby="reply-heading" className="mt-10 max-w-2xl scroll-mt-6">
-        <h2 id="reply-heading" className="text-lg font-semibold text-navy">
+        <h2 id="reply-heading" className="admin-h2">
           Reply
         </h2>
         <div className="mt-3">
@@ -214,7 +214,7 @@ export default async function InboxMessagePage({ params, searchParams }: Props) 
               action={sendInboxReply}
             />
           ) : (
-            <p className="text-slate-600">This email has no address to reply to.</p>
+            <p className="text-mute">This email has no address to reply to.</p>
           )}
         </div>
       </section>

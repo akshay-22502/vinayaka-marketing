@@ -51,11 +51,11 @@ export function NoteDeleteButton({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm font-semibold text-slate-900">Delete this {noun}?</span>
+      <span className="text-sm font-semibold text-ink">Delete this {noun}?</span>
       <button type="button" onClick={remove} disabled={pending} className={`${small} bg-red-700 text-white hover:bg-red-800 disabled:opacity-70`}>
         {pending ? "Deleting…" : "Yes, delete"}
       </button>
-      <button ref={cancelRef} type="button" onClick={() => setConfirming(false)} disabled={pending} className={`${small} border border-slate-300 bg-white text-slate-800`}>
+      <button ref={cancelRef} type="button" onClick={() => setConfirming(false)} disabled={pending} className={`${small} border border-rule-strong bg-white text-ink`}>
         Cancel
       </button>
       {error ? (

@@ -15,7 +15,7 @@ export function InvitePortalForm({ buyerId, people, hasOwner }: { buyerId: strin
   return (
     <EntityForm action={invitePortalMember} listHref={`/admin/buyers/${buyerId}`} submitLabel="Send invite">
       <input type="hidden" name="buyer_id" value={buyerId} />
-      <div className="space-y-6">
+      <div className="form-fields">
         {people.length > 0 ? (
           <Field label="Person" name="person" type="select" options={personOptions} defaultValue={people[0]?.id ?? ""} hint="Their email from People is used." />
         ) : null}

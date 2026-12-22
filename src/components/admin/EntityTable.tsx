@@ -18,13 +18,13 @@ type Props<T> = {
   emptyMessage?: string;
 };
 
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
+const cell = "px-3 py-3 align-top text-sm text-ink";
 
 function StatusBadge({ published }: { published: boolean }) {
   return published ? (
-    <span className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-900">Published</span>
+    <span className="badge bg-green-100  text-green-900">Published</span>
   ) : (
-    <span className="inline-block rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-800">Draft</span>
+    <span className="badge bg-slate-200  text-ink">Draft</span>
   );
 }
 
@@ -42,36 +42,36 @@ export function EntityTable<T extends { id: string; published: boolean; sort_ord
 }: Props<T>) {
   if (rows.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">{emptyMessage}</p>
+      <p className="admin-empty">{emptyMessage}</p>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="admin-table-wrap">
       <table className="w-full min-w-0 border-collapse text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-slate-200 bg-slate-50">
+        <thead className="border-b border-rule bg-tint">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.header}
                 scope="col"
-                className={`px-3 py-2.5 text-[13px] font-semibold text-slate-600 ${column.hideOnMobile ? "hidden sm:table-cell" : ""}`}
+                className={`px-3 py-2.5 text-[13px] font-semibold text-mute ${column.hideOnMobile ? "hidden sm:table-cell" : ""}`}
               >
                 {column.header}
               </th>
             ))}
-            <th scope="col" className="px-3 py-2.5 text-[13px] font-semibold text-slate-600">
+            <th scope="col" className="px-3 py-2.5 text-[13px] font-semibold text-mute">
               Sort
             </th>
-            <th scope="col" className="px-3 py-2.5 text-[13px] font-semibold text-slate-600">
+            <th scope="col" className="px-3 py-2.5 text-[13px] font-semibold text-mute">
               Status
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 bg-white">
+        <tbody className="divide-y divide-rule bg-white">
           {rows.map((row) => (
-            <tr key={row.id} className="hover:bg-slate-50">
+            <tr key={row.id} className="hover:bg-tint">
               {columns.map((column, index) => (
                 <td key={column.header} className={`${cell} min-w-0 break-words ${column.hideOnMobile ? "hidden sm:table-cell" : ""}`}>
                   {index === 0 ? (

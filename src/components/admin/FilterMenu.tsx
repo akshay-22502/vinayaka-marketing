@@ -40,6 +40,8 @@ const PANEL_WIDTH = 288;
 export function FilterMenu({ label, value, groupLabel, narrowed, options, multi = false, hint, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<Place | null>(null);
+  // A chip near the right edge opens its dropdown to the left, so the choices stay on the screen.
+  const [toLeft, setToLeft] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -91,6 +93,13 @@ export function FilterMenu({ label, value, groupLabel, narrowed, options, multi 
     };
   }, [open, compact]);
 
+  // Run again when the value changes: a picked choice makes the chip wider or moves it to a new row.
+  useEffect(() => {
+    if (!open || compact) return;
+    const chip = button.current?.getBoundingClientRect();
+    if (chip && panel.current) setToLeft(chip.left + panel.current.offsetWidth + 8 > document.documentElement.clientWidth);
+  }, [open, compact, value]);
+
   return (
     <div ref={root} className="relative shrink-0">
       {compact ? (
@@ -117,7 +126,7 @@ export function FilterMenu({ label, value, groupLabel, narrowed, options, multi 
           onClick={() => setOpen((was) => !was)}
           className={`filter-chip ${narrowed ? "filter-chip-on" : ""}`}
         >
-          <span className="text-slate-500 [.filter-chip-on_&]:text-white/75">{label}:</span>{" "}
+          <span className="font-medium text-mute [.filter-chip-on_&]:text-white/75">{label}:</span>{" "}
           <span className="max-w-[14rem] truncate">{value}</span>
           <svg aria-hidden="true" viewBox="0 0 20 20" className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="currentColor">
             <path d="M5.2 7.6a.75.75 0 0 1 1.06.04L10 11.6l3.74-3.96a.75.75 0 1 1 1.08 1.04l-4.28 4.53a.75.75 0 0 1-1.08 0L5.18 8.68a.75.75 0 0 1 .02-1.08Z" />
@@ -128,27 +137,27 @@ export function FilterMenu({ label, value, groupLabel, narrowed, options, multi 
       {open ? (
         <>
           {/* Phone: dim the page behind the sheet. Tapping it closes the sheet. */}
-          <div aria-hidden="true" className="fixed inset-0 z-40 bg-slate-950/40 sm:hidden" onClick={() => setOpen(false)} />
+          <div aria-hidden="true" className="filter-shade" onClick={() => setOpen(false)} />
           <div
             ref={panel}
             id={id}
             role="group"
             aria-label={groupLabel}
-            className="filter-panel font-normal"
+            className={`filter-panel font-normal ${toLeft ? "sm:right-0 sm:left-auto" : ""}`}
             style={place ? { position: "fixed", top: place.top, left: place.left, width: PANEL_WIDTH, maxWidth: PANEL_WIDTH } : undefined}
             onClick={(event) => {
               if (!multi && (event.target as HTMLElement).closest("a")) setOpen(false);
             }}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:hidden">
-              <p aria-hidden="true" className="text-base font-semibold text-slate-900">
+            <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3 sm:hidden">
+              <p aria-hidden="true" className="text-base font-semibold text-ink">
                 {label}
               </p>
               <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-md px-3 text-sm font-semibold text-navy">
                 Done
               </button>
             </div>
-            {hint ? <p className="px-4 pt-3 pb-1 text-sm text-slate-600">{hint}</p> : null}
+            {hint ? <p className="px-4 pt-3 pb-1 text-sm text-mute">{hint}</p> : null}
             <ul className="max-h-[60vh] overflow-y-auto overscroll-contain p-1.5 sm:max-h-80">
               {options.map((option) => (
                 <li key={option.href + option.label}>

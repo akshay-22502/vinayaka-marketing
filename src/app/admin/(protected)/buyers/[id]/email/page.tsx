@@ -99,7 +99,7 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href={`/admin/buyers/${buyer.id}`} className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href={`/admin/buyers/${buyer.id}`} className="back-link">
         Back to {buyer.company}
       </Link>
       <div className="mt-3">
@@ -113,11 +113,11 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
       ) : null}
 
       {!to ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           Nobody at this buyer has a valid email address. Add one to the company or to a person on the buyer&apos;s page first.
         </p>
       ) : buyer.email_opt_out ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           This buyer unsubscribed from our emails, so you can&apos;t send them a template.
         </p>
       ) : (
@@ -134,16 +134,16 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                     <Link
                       href={link(template?.id, entry.key)}
                       aria-current={active ? "true" : undefined}
-                      className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+                      className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-rule-strong bg-white hover:bg-tint"}`}
                     >
                       <span className="block font-semibold text-navy">{active ? "✓ " : ""}{entry.label}</span>
-                      <span className="mt-0.5 block text-sm text-slate-600 [overflow-wrap:anywhere]">{entry.email}</span>
+                      <span className="mt-0.5 block text-sm text-mute [overflow-wrap:anywhere]">{entry.email}</span>
                     </Link>
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-mute">
               The greeting uses the chosen person&apos;s name. To add someone, use People on the{" "}
               <Link href={`/admin/buyers/${buyer.id}`} className="font-semibold text-navy underline underline-offset-4">
                 buyer&apos;s page
@@ -161,15 +161,15 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                 <Link
                   href={link(OWN, recipient?.key)}
                   aria-current={own ? "true" : undefined}
-                  className={`${card} ${own ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+                  className={`${card} ${own ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-rule-strong bg-white hover:bg-tint"}`}
                 >
                   <span className="block font-semibold text-navy">{own ? "✓ " : ""}Write your own email</span>
-                  <span className="mt-0.5 block text-sm text-slate-600">Your own subject and message, for example to send a quotation.</span>
+                  <span className="mt-0.5 block text-sm text-mute">Your own subject and message, for example to send a quotation.</span>
                 </Link>
               </li>
             </ul>
             {templates.length === 0 ? (
-              <p className="mt-2 text-slate-700">
+              <p className="mt-2 text-ink">
                 There are no templates yet.{" "}
                 <Link href="/admin/campaigns/templates/new" className="font-semibold text-navy underline underline-offset-4">
                   Add one
@@ -185,10 +185,10 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                       <Link
                         href={link(entry.id, recipient?.key)}
                         aria-current={active ? "true" : undefined}
-                        className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+                        className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-rule-strong bg-white hover:bg-tint"}`}
                       >
                         <span className="block font-semibold text-navy">{active ? "✓ " : ""}{entry.name}</span>
-                        <span className="mt-0.5 block text-sm text-slate-600 [overflow-wrap:anywhere]">{entry.subject}</span>
+                        <span className="mt-0.5 block text-sm text-mute [overflow-wrap:anywhere]">{entry.subject}</span>
                       </Link>
                     </li>
                   );
@@ -202,7 +202,7 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
               <h2 id="step-own" className={stepHeading}>
                 3. Write it and send
               </h2>
-              <p className="mt-1 text-sm text-slate-700">
+              <p className="mt-1 text-sm text-ink">
                 The email is noted on the buyer&apos;s page. A buyer who was Not contacted moves to Contacted.
               </p>
               <div className="mt-3">
@@ -233,22 +233,22 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                 <h2 id="step-preview" className={stepHeading}>
                   3. Check the preview
                 </h2>
-                <dl className="mt-4 space-y-1 rounded-lg border border-slate-200 bg-white p-4 text-sm [overflow-wrap:anywhere]">
+                <dl className="mt-4 space-y-1 rounded-lg border border-rule bg-white p-4 text-sm [overflow-wrap:anywhere]">
                   <div>
-                    <dt className="inline font-semibold text-slate-700">From: </dt>
-                    <dd className="inline text-slate-900">{from}</dd>
+                    <dt className="inline font-semibold text-ink">From: </dt>
+                    <dd className="inline text-ink">{from}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-semibold text-slate-700">Replies go to: </dt>
-                    <dd className="inline text-slate-900">{CAMPAIGN_REPLY_TO}</dd>
+                    <dt className="inline font-semibold text-ink">Replies go to: </dt>
+                    <dd className="inline text-ink">{CAMPAIGN_REPLY_TO}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-semibold text-slate-700">To: </dt>
-                    <dd className="inline text-slate-900">{to}</dd>
+                    <dt className="inline font-semibold text-ink">To: </dt>
+                    <dd className="inline text-ink">{to}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-semibold text-slate-700">Subject: </dt>
-                    <dd className="inline text-slate-900">{fillMergeTags(template.subject, values, { html: false })}</dd>
+                    <dt className="inline font-semibold text-ink">Subject: </dt>
+                    <dd className="inline text-ink">{fillMergeTags(template.subject, values, { html: false })}</dd>
                   </div>
                 </dl>
                 <div className="mt-4">
@@ -260,7 +260,7 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                 <h2 id="step-send" className={stepHeading}>
                   4. Attach and send
                 </h2>
-                <p className="mt-1 text-sm text-slate-700">
+                <p className="mt-1 text-sm text-ink">
                   The email is noted on the buyer&apos;s page. A buyer who was Not contacted moves to Contacted.
                 </p>
                 <div className="mt-3">

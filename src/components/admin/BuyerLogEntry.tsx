@@ -31,8 +31,8 @@ export function BuyerLogEntry({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <LogStatusBadge kind={entry.kind} status={entry.status} />
-          {channel ? <span className="font-semibold text-slate-700">{channel}</span> : null}
-          <span className="text-slate-600">{formatDateIst(entry.happened_at)}</span>
+          {channel ? <span className="font-semibold text-ink">{channel}</span> : null}
+          <span className="text-mute">{formatDateIst(entry.happened_at)}</span>
           {entry.follow_up_on ? (
             <span className="rounded-md bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-900">
               {entry.kind === "call" ? "Call back" : "Follow up"} {formatDateIst(`${entry.follow_up_on}T12:00:00+05:30`)}
@@ -49,11 +49,11 @@ export function BuyerLogEntry({
         )}
       </div>
       {editing ? (
-        <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-3 rounded-md border border-rule bg-tint p-4">
           <BuyerLogForm kind={entry.kind} buyerId={buyerId} entry={entry} save={update} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />
         </div>
       ) : entry.body ? (
-        <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-slate-900">{entry.body}</p>
+        <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{entry.body}</p>
       ) : null}
     </div>
   );

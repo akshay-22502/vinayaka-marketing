@@ -84,7 +84,7 @@ export function PriceRateFields({ products, ports, today, rate = null }: Props) 
 
       <div>
         <div className="flex items-baseline gap-1">
-          <label htmlFor={productFieldId} className="text-sm font-semibold text-slate-800">
+          <label htmlFor={productFieldId} className="text-sm font-semibold text-ink">
             Product
           </label>
           <span aria-hidden="true" className="text-sm font-semibold text-red-700">
@@ -101,7 +101,7 @@ export function PriceRateFields({ products, ports, today, rate = null }: Props) 
           }}
           aria-required
           aria-invalid={errors.product_id ? true : undefined}
-          className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm aria-[invalid=true]:border-red-600"
+          className="mt-1.5 block min-h-11 w-full rounded-md border border-rule-strong bg-white px-3 py-2 text-base text-ink shadow-sm aria-[invalid=true]:border-red-600"
         >
           <option value="">Choose a product</option>
           {[...productOptions].map(([category, options]) => (
@@ -131,14 +131,14 @@ export function PriceRateFields({ products, ports, today, rate = null }: Props) 
       />
 
       <fieldset className="space-y-4">
-        <legend className="text-sm font-semibold text-slate-800">{rate ? "Rate" : "Rates"}</legend>
+        <legend className="text-sm font-semibold text-ink">{rate ? "Rate" : "Rates"}</legend>
         {errors.rates ? (
           <p role="alert" className="text-sm font-medium text-red-700">
             {errors.rates}
           </p>
         ) : null}
         {lines.map((line, index) => (
-          <div key={line.key} className="rounded-lg border border-slate-200 bg-white p-3" role="group" aria-label={`Rate ${index + 1}`}>
+          <div key={line.key} className="rounded-lg border border-rule bg-white p-3" role="group" aria-label={`Rate ${index + 1}`}>
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 label="Price"
@@ -211,7 +211,7 @@ export function PriceRateFields({ products, ports, today, rate = null }: Props) 
           <button
             type="button"
             onClick={addLine}
-            className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50"
+            className="btn-sm"
           >
             + Add another rate
           </button>

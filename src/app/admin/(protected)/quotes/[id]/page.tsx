@@ -84,15 +84,15 @@ async function namesFor(supabase: SupabaseClient, table: "categories" | "product
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-      <dt className="text-sm font-semibold text-slate-700">{label}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere] text-slate-900">{children}</dd>
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
 
-const linkClass = "font-medium text-navy underline underline-offset-2 hover:text-slate-900";
-const notGiven = <span className="text-slate-600">Not given</span>;
+const linkClass = "font-medium text-navy underline underline-offset-2 hover:text-ink";
+const notGiven = <span className="text-mute">Not given</span>;
 
 export default async function QuotePage({ params }: Props) {
   const { supabase } = await requireAdmin("quotes", "view");
@@ -123,7 +123,7 @@ export default async function QuotePage({ params }: Props) {
   // parsed as HTML or Markdown, and links are only made from values that passed a strict check.
   return (
     <>
-      <Link href="/admin/quotes" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/quotes" className="back-link">
         All quote requests
       </Link>
       <div className="mt-3">
@@ -150,7 +150,35 @@ export default async function QuotePage({ params }: Props) {
         </p>
       )}
 
-      <dl className="mt-6 max-w-3xl divide-y divide-slate-200 border-y border-slate-200">
+      <div className="record">
+        <div className="record-main">
+      <section aria-labelledby="message-heading" className="record-section">
+        <h2 id="message-heading" className="admin-h2">
+          Message
+        </h2>
+        <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] border-t-2 border-navy bg-tint p-5 text-ink">
+          {quote.message}
+        </p>
+      </section>
+
+      <section aria-labelledby="review-heading" className="record-section max-w-3xl">
+        <h2 id="review-heading" className="admin-h2">
+          Follow-up
+        </h2>
+        <div className="mt-4">
+          <QuoteReviewForm
+            id={quote.id}
+            status={quote.status}
+            adminNotes={quote.admin_notes}
+            updatedAt={quote.updated_at}
+            update={updateQuote}
+          />
+        </div>
+      </section>
+        </div>
+
+        <div className="record-side">
+      <dl className="record-facts">
         <Row label="Name">{quote.name}</Row>
         <Row label="Company">{quote.company || notGiven}</Row>
         <Row label="Email">
@@ -209,7 +237,7 @@ export default async function QuotePage({ params }: Props) {
             ) : null}
           </Row>
         ) : (
-          <Row label="Came from">{quote.source ? `Campaign link: ${quote.source}` : <span className="text-slate-600">Not from a campaign link</span>}</Row>
+          <Row label="Came from">{quote.source ? `Campaign link: ${quote.source}` : <span className="text-mute">Not from a campaign link</span>}</Row>
         )}
         <Row label="Attachment">
           {attachment.kind === "none" ? (
@@ -219,7 +247,7 @@ export default async function QuotePage({ params }: Props) {
               <a href={attachment.url} download={attachment.name} rel="noopener noreferrer" className={linkClass}>
                 {attachment.name}
               </a>
-              <span className="mt-1 block text-sm text-slate-600">
+              <span className="mt-1 block text-sm text-mute">
                 Downloads the file the buyer sent. The link works for 10 minutes; reload this page for a new one.
               </span>
             </>
@@ -240,30 +268,8 @@ export default async function QuotePage({ params }: Props) {
           )}
         </Row>
       </dl>
-
-      <section aria-labelledby="message-heading" className="mt-8 max-w-3xl">
-        <h2 id="message-heading" className="text-lg font-semibold text-navy">
-          Message
-        </h2>
-        <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-md border border-slate-200 bg-slate-50 p-4 text-slate-900">
-          {quote.message}
-        </p>
-      </section>
-
-      <section aria-labelledby="review-heading" className="mt-10 max-w-2xl">
-        <h2 id="review-heading" className="text-lg font-semibold text-navy">
-          Follow-up
-        </h2>
-        <div className="mt-4">
-          <QuoteReviewForm
-            id={quote.id}
-            status={quote.status}
-            adminNotes={quote.admin_notes}
-            updatedAt={quote.updated_at}
-            update={updateQuote}
-          />
         </div>
-      </section>
+      </div>
     </>
   );
 }

@@ -20,7 +20,7 @@ function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
+const pill = "inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold";
 
 /** Admin > Inbox: the info@ mailbox, read live from the mail server, newest first. */
 export default async function InboxPage({ searchParams }: Props) {
@@ -83,7 +83,7 @@ export default async function InboxPage({ searchParams }: Props) {
       />
 
       {attachQuotation ? (
-        <p role="status" className="mt-4 rounded-md border border-navy/30 bg-navy/5 px-4 py-3 text-sm text-slate-900 [overflow-wrap:anywhere]">
+        <p role="status" className="mt-4 rounded-md border border-navy/30 bg-navy/5 px-4 py-3 text-sm text-ink [overflow-wrap:anywhere]">
           <span className="font-semibold">Choose the email to reply to.</span> Quotation {attachQuotation.label} will be attached to your reply.{" "}
           <Link href={`/admin/quotations/${attachQuotation.id}`} className="font-semibold text-navy underline underline-offset-4">
             Cancel
@@ -97,7 +97,7 @@ export default async function InboxPage({ searchParams }: Props) {
             key={key}
             href={href({ folder: key, q: undefined })}
             aria-current={key === folder ? "page" : undefined}
-            className={`${pill} ${key === folder ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"}`}
+            className={`${pill} ${key === folder ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-ink hover:bg-slate-100"}`}
           >
             {FOLDER_LABELS[key]}
           </Link>
@@ -122,14 +122,14 @@ export default async function InboxPage({ searchParams }: Props) {
           type="search"
           defaultValue={search}
           placeholder="Search name, email or subject"
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-base"
+          className="min-h-11 min-w-0 flex-1 rounded-md border border-rule-strong px-3 text-base"
         />
         <button type="submit" className="btn btn-secondary">
           Search
         </button>
       </form>
       {search ? (
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-ink">
           {result ? `${result.messages.length} found for “${search}”. ` : ""}
           <Link href={href({ q: undefined })} className="font-semibold text-navy underline underline-offset-4">
             Clear search
@@ -142,15 +142,15 @@ export default async function InboxPage({ searchParams }: Props) {
           {INBOX_UNREACHABLE_MESSAGE}
         </p>
       ) : result.missing ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           The mailbox has no {FOLDER_LABELS[folder]} folder.
         </p>
       ) : result.messages.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           {search ? "No emails match." : `No emails in ${FOLDER_LABELS[folder]}.`}
         </p>
       ) : (
-        <ul className="mt-5 divide-y divide-slate-200 border-y border-slate-200" data-testid="inbox-list">
+        <ul className="mt-5 divide-y divide-rule border-y border-rule" data-testid="inbox-list">
           {result.messages.map((entry) => {
             const other = folder === "sent" ? entry.to[0] : entry.from;
             const who = other ? other.name || other.address : "(unknown)";
@@ -158,16 +158,16 @@ export default async function InboxPage({ searchParams }: Props) {
             const unread = !entry.seen && folder !== "sent";
             return (
               <li key={entry.uid}>
-                <Link href={`/admin/inbox/${folder}/${entry.uid}${attach ? `?attach=${attach}#reply` : ""}`} className="block px-1 py-3 hover:bg-slate-50 sm:px-3">
+                <Link href={`/admin/inbox/${folder}/${entry.uid}${attach ? `?attach=${attach}#reply` : ""}`} className="block px-1 py-3 hover:bg-tint sm:px-3">
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className={`min-w-0 truncate ${unread ? "font-bold text-slate-950" : "font-medium text-slate-800"}`}>
+                    <span className={`min-w-0 truncate ${unread ? "font-bold text-slate-950" : "font-medium text-ink"}`}>
                       {unread ? <span className="mr-1.5 inline-block size-2 rounded-full bg-orange align-middle" aria-hidden="true" /> : null}
                       {folder === "sent" ? `To: ${who}` : who}
                       {unread ? <span className="sr-only"> (unread)</span> : null}
                     </span>
-                    <span className="shrink-0 text-sm tabular-nums text-slate-600">{shortDate(entry.date)}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-mute">{shortDate(entry.date)}</span>
                   </span>
-                  <span className={`mt-0.5 flex items-center gap-1.5 ${unread ? "font-semibold text-slate-900" : "text-slate-700"}`}>
+                  <span className={`mt-0.5 flex items-center gap-1.5 ${unread ? "font-semibold text-ink" : "text-ink"}`}>
                     <span className="min-w-0 truncate">{entry.subject}</span>
                     {entry.hasAttachments ? (
                       <span className="shrink-0 text-slate-500">
@@ -199,7 +199,7 @@ export default async function InboxPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <span className="text-sm text-slate-600">
+          <span className="text-sm text-mute">
             Page {page} of {pages}
           </span>
           {page < pages ? (

@@ -25,13 +25,13 @@ export function CheckboxGroup({ legend, name, options, selected, hint, emptyMess
 
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-semibold text-slate-800">{legend}</legend>
-      {hint ? <p className="mt-0.5 text-sm text-slate-600">{hint}</p> : null}
+      <legend className="text-sm font-semibold text-ink">{legend}</legend>
+      {hint ? <p className="mt-0.5 text-sm text-mute">{hint}</p> : null}
       {options.length > 0 ? (
-        <ul className="mt-2 max-h-72 divide-y divide-slate-200 overflow-y-auto rounded-md border border-slate-300 bg-white">
+        <ul className="mt-2 max-h-72 divide-y divide-rule overflow-y-auto rounded-md border border-rule-strong bg-white">
           {options.map((option) => (
             <li key={option.value}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm text-slate-800 hover:bg-slate-50">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm text-ink hover:bg-tint">
                 <input
                   type="checkbox"
                   name={name}
@@ -45,7 +45,7 @@ export function CheckboxGroup({ legend, name, options, selected, hint, emptyMess
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-sm text-slate-600">{emptyMessage}</p>
+        <p className="mt-2 text-sm text-mute">{emptyMessage}</p>
       )}
       {error ? (
         <p role="alert" className="mt-1.5 text-sm font-medium text-red-700">

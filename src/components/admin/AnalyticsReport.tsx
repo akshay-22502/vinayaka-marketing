@@ -16,12 +16,12 @@ function shortDate(iso: string): string {
 
 function Stat({ label, value, hint, testId }: { label: string; value: number; hint: string; testId: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <span className="block text-sm font-semibold text-slate-700">{label}</span>
+    <div className="rounded-lg border border-rule bg-white p-4 shadow-sm sm:p-5">
+      <span className="block text-sm font-semibold text-ink">{label}</span>
       <span data-testid={testId} className="mt-1 block text-3xl font-bold tabular-nums text-navy sm:text-4xl">
         {fmt(value)}
       </span>
-      <span className="mt-1 block text-sm text-slate-600">{hint}</span>
+      <span className="mt-1 block text-sm text-mute">{hint}</span>
     </div>
   );
 }
@@ -35,8 +35,8 @@ export function DailyChart({ daily }: { daily: GaDay[] }) {
   const first = daily[0];
   const last = daily[daily.length - 1];
   return (
-    <section aria-labelledby="ga-daily" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <h2 id="ga-daily" className="text-base font-semibold text-slate-900">
+    <section aria-labelledby="ga-daily" className="rounded-lg border border-rule bg-white p-4 shadow-sm sm:p-5">
+      <h2 id="ga-daily" className="text-base font-semibold text-ink">
         Visitors per day
       </h2>
       <div className="mt-4 flex gap-2">
@@ -47,7 +47,7 @@ export function DailyChart({ daily }: { daily: GaDay[] }) {
         <div className="min-w-0 flex-1">
           <ul
             aria-label="Visitors per day"
-            className="flex h-40 items-end gap-[2px] border-b border-slate-300 bg-[linear-gradient(to_bottom,var(--color-slate-100)_1px,transparent_1px)] bg-[length:100%_50%]"
+            className="flex h-40 items-end gap-[2px] border-b border-rule-strong bg-[linear-gradient(to_bottom,var(--color-slate-100)_1px,transparent_1px)] bg-[length:100%_50%]"
           >
             {daily.map((day) => {
               const label = `${formatDate(day.date)}: ${fmt(day.activeUsers)} ${day.activeUsers === 1 ? "visitor" : "visitors"}`;
@@ -75,7 +75,7 @@ export function DailyChart({ daily }: { daily: GaDay[] }) {
         <summary className="cursor-pointer font-medium text-navy">Show as a table</summary>
         <table className="mt-2 w-full text-left">
           <thead>
-            <tr className="text-[13px] text-slate-600">
+            <tr className="text-[13px] text-mute">
               <th className="py-1 font-semibold">Day</th>
               <th className="py-1 text-right font-semibold">Visitors</th>
             </tr>
@@ -83,8 +83,8 @@ export function DailyChart({ daily }: { daily: GaDay[] }) {
           <tbody>
             {daily.map((day) => (
               <tr key={day.date} className="border-t border-slate-100">
-                <td className="py-1 text-slate-700">{formatDate(day.date)}</td>
-                <td className="py-1 text-right tabular-nums text-slate-900">{fmt(day.activeUsers)}</td>
+                <td className="py-1 text-ink">{formatDate(day.date)}</td>
+                <td className="py-1 text-right tabular-nums text-ink">{fmt(day.activeUsers)}</td>
               </tr>
             ))}
           </tbody>
@@ -98,25 +98,25 @@ export function DailyChart({ daily }: { daily: GaDay[] }) {
 function RankedList({ id, title, unit, rows, empty }: { id: string; title: string; unit: string; rows: GaRow[]; empty: string }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
-    <section aria-labelledby={id} className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <section aria-labelledby={id} className="min-w-0 rounded-lg border border-rule bg-white p-4 shadow-sm sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold text-slate-900">
+        <h2 id={id} className="text-base font-semibold text-ink">
           {title}
         </h2>
-        <span className="text-[13px] font-semibold text-slate-600">{unit}</span>
+        <span className="text-[13px] font-semibold text-mute">{unit}</span>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-600">{empty}</p>
+        <p className="mt-3 text-sm text-mute">{empty}</p>
       ) : (
         <ol className="mt-3 space-y-3">
           {rows.map((row) => (
             <li key={`${row.label}|${row.detail ?? ""}`}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 break-words">
-                  <span className="text-slate-900">{row.label}</span>
-                  {row.detail ? <span className="block text-xs text-slate-600">{row.detail}</span> : null}
+                  <span className="text-ink">{row.label}</span>
+                  {row.detail ? <span className="block text-xs text-mute">{row.detail}</span> : null}
                 </span>
-                <span className="shrink-0 font-semibold tabular-nums text-slate-900">{fmt(row.value)}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-ink">{fmt(row.value)}</span>
               </div>
               <span aria-hidden="true" className="mt-1 block h-1 rounded-full bg-slate-100">
                 <span className="block h-1 rounded-full bg-navy" style={{ width: `${(row.value / max) * 100}%` }} />

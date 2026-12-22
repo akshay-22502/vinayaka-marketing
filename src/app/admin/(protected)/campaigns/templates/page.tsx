@@ -16,7 +16,7 @@ export default async function TemplatesPage() {
 
   return (
     <>
-      <Link href="/admin/campaigns" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/campaigns" className="back-link">
         All campaigns
       </Link>
       <div className="mt-3">
@@ -32,15 +32,15 @@ export default async function TemplatesPage() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">There are no templates yet. Add the first one.</p>
+        <p className="admin-empty">There are no templates yet. Add the first one.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="mt-6 row-list">
           {rows.map((row) => (
             <li key={row.id} className="px-4 py-3">
               <Link href={`/admin/campaigns/templates/${row.id}`} className="font-semibold text-navy underline underline-offset-4">
                 {row.name}
               </Link>
-              <p className="mt-1 text-sm text-slate-700 [overflow-wrap:anywhere]">Subject: {row.subject}</p>
+              <p className="mt-1 text-sm text-ink [overflow-wrap:anywhere]">Subject: {row.subject}</p>
               <p className="mt-0.5 text-xs text-slate-500">Last changed {formatDateIst(row.updated_at)}</p>
             </li>
           ))}

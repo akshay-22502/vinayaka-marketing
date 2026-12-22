@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Buyer types" };
 
 const LIST_HREF = "/admin/buyer-types";
 const editToggle =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
+  "-ml-3 inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
 
 function TypeFields({ type }: { type: BuyerTypeRow | null }) {
   return (
@@ -46,7 +46,7 @@ export default async function BuyerTypesPage() {
 
   return (
     <>
-      <Link href="/admin/buyers" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/buyers" className="back-link">
         All buyers
       </Link>
       <div className="mt-3">
@@ -54,21 +54,21 @@ export default async function BuyerTypesPage() {
       </div>
 
       <section aria-labelledby="types-heading" className="mt-8 max-w-2xl">
-        <h2 id="types-heading" className="text-lg font-semibold text-navy">
+        <h2 id="types-heading" className="admin-h2">
           Types
         </h2>
         {types.length === 0 ? (
-          <p className="mt-3 text-slate-600">No types yet. Add one below.</p>
+          <p className="mt-3 text-mute">No types yet. Add one below.</p>
         ) : (
-          <ul className="mt-3 space-y-3">
+          <ul className="mt-3 row-list">
             {types.map((type) => {
               const count = counts.get(type.id) ?? 0;
               return (
-                <li key={type.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                <li key={type.id} className="px-3 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <p className="font-semibold text-slate-900">{type.name}</p>
-                      <p className="text-sm text-slate-600">
+                      <p className="font-semibold text-ink">{type.name}</p>
+                      <p className="text-sm text-mute">
                         {count > 0 ? (
                           <Link href={buyersHref({ type: type.id, page: 1 })} className="text-navy underline underline-offset-4">
                             {count === 1 ? "1 buyer" : `${count} buyers`}
@@ -81,8 +81,8 @@ export default async function BuyerTypesPage() {
                     </div>
                     <NoteDeleteButton id={type.id} action={deleteBuyerType} noun="type" />
                   </div>
-                  {count > 0 ? <p className="mt-1 text-sm text-slate-600">Deleting it keeps its buyers, without a type.</p> : null}
-                  <details className="mt-2">
+                  {count > 0 ? <p className="mt-1 text-sm text-mute">Deleting it keeps its buyers, without a type.</p> : null}
+                  <details>
                     <summary className={editToggle}>Rename or reorder</summary>
                     <div className="mt-3">
                       <EntityForm key={`${type.name}-${type.sort_order}`} action={saveBuyerType} id={type.id} listHref={LIST_HREF}>
@@ -96,8 +96,8 @@ export default async function BuyerTypesPage() {
           </ul>
         )}
 
-        <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h3 id="add-type-heading" className="font-semibold text-slate-900">
+        <div className="mt-6 rounded-md bg-tint p-4 sm:p-5">
+          <h3 id="add-type-heading" className="font-semibold text-ink">
             Add a type
           </h3>
           <div className="mt-4" role="region" aria-labelledby="add-type-heading">

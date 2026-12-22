@@ -49,7 +49,7 @@ const rateText = (value: number | string | null | undefined) => (value === null 
 
 function ComparisonFields({ comparison, products }: { comparison: ComparisonRow | null; products: Option[] }) {
   return (
-    <div key={comparison?.updated_at ?? "new"} className="space-y-6">
+    <div key={comparison?.updated_at ?? "new"} className="form-fields">
       <Field
         label="What is being quoted"
         name="title"
@@ -85,9 +85,9 @@ function ComparisonFields({ comparison, products }: { comparison: ComparisonRow 
         options={COMPARE_CURRENCIES.map((value) => ({ value, label: CURRENCY_NAMES[value] }))}
         defaultValue={comparison?.currency ?? "USD"}
       />
-      <fieldset className="rounded-lg border border-slate-300 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-800">Exchange rates: how much is 1 US dollar</legend>
-        <p className="text-sm text-slate-600">Quotes in other currencies are turned into the comparison currency with these. Fill in the ones your quotes use.</p>
+      <fieldset className="rounded-lg border border-rule-strong p-4">
+        <legend className="px-1 text-sm font-semibold text-ink">Exchange rates: how much is 1 US dollar</legend>
+        <p className="text-sm text-mute">Quotes in other currencies are turned into the comparison currency with these. Fill in the ones your quotes use.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="1 USD in INR" name="usd_inr" inputMode="decimal" maxLength={20} defaultValue={rateText(comparison?.usd_inr)} placeholder="for example 84.5" />
           <Field label="1 USD in CNY" name="usd_cny" inputMode="decimal" maxLength={20} defaultValue={rateText(comparison?.usd_cny)} placeholder="for example 7.2" />
@@ -123,7 +123,7 @@ function percentText(value: number): string {
   return `+${new Intl.NumberFormat("en-IN", { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)}%`;
 }
 
-const tag = "inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800";
+const tag = "inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-ink";
 
 /** One quote as a card in the ranking: the price first, then what else decides. */
 function QuoteCard({ entry, comparison }: { entry: RankedQuote<QuoteRow>; comparison: ComparisonRow }) {
@@ -134,20 +134,20 @@ function QuoteCard({ entry, comparison }: { entry: RankedQuote<QuoteRow>; compar
   const delivery = deliveryText(quote);
   return (
     <li
-      className={`rounded-lg border bg-white p-4 ${isBest ? "border-green-600 ring-1 ring-green-600" : "border-slate-200"} ${rejected ? "opacity-70" : ""}`}
+      className={`rounded-lg border bg-white p-4 ${isBest ? "border-green-600 ring-1 ring-green-600" : "border-rule"} ${rejected ? "opacity-70" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-slate-600">
+          <p className="text-[13px] font-semibold text-mute">
             {rank !== null ? `#${rank}` : rejected ? "Rejected" : "Not ranked yet"}
             {isBest ? <span className="ml-2 rounded bg-green-700 px-1.5 py-0.5 text-white">Best price</span> : null}
           </p>
-          <h3 className="mt-1 text-base font-semibold text-slate-900 [overflow-wrap:anywhere]">
+          <h3 className="mt-1 text-base font-semibold text-ink [overflow-wrap:anywhere]">
             <Link href={`/admin/supplier-quotes/${comparison.id}/quotes/${quote.id}`} className="text-navy underline underline-offset-4">
               {quote.suppliers?.name ?? "Supplier"}
             </Link>
           </h3>
-          {quote.suppliers?.country ? <p className="text-sm text-slate-600">{quote.suppliers.country}</p> : null}
+          {quote.suppliers?.country ? <p className="text-sm text-mute">{quote.suppliers.country}</p> : null}
         </div>
         <QuoteStatusBadge status={quote.status} />
       </div>
@@ -156,22 +156,22 @@ function QuoteCard({ entry, comparison }: { entry: RankedQuote<QuoteRow>; compar
         {sums.totalPerSqm !== null ? (
           <p className="text-2xl font-bold tabular-nums text-navy">
             {formatUnitPrice(sums.totalPerSqm, currency)}
-            <span className="text-base font-semibold text-slate-700"> / m²</span>
+            <span className="text-base font-semibold text-ink"> / m²</span>
             {entry.aboveBest !== null && entry.aboveBest > 0.05 ? (
               <span className="ml-2 align-middle text-sm font-semibold text-red-700">{percentText(entry.aboveBest)}</span>
             ) : null}
           </p>
         ) : (
-          <p className="text-base font-semibold text-slate-700">Price per m² not known yet</p>
+          <p className="text-base font-semibold text-ink">Price per m² not known yet</p>
         )}
-        <p className="mt-0.5 text-sm text-slate-700">
+        <p className="mt-0.5 text-sm text-ink">
           Quoted {asQuoted(quote)}
           {sums.extraPerSqm !== null && sums.quotedPerSqm !== null && sums.totalPerSqm !== null ? (
             <> · includes our extra cost of {formatUnitPrice(sums.totalPerSqm - sums.quotedPerSqm, currency)} / m²</>
           ) : null}
         </p>
         {sums.orderValue !== null ? (
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-ink">
             Whole order: <span className="font-semibold tabular-nums">{formatMoney(sums.orderValue, currency, 0)}</span>
           </p>
         ) : null}
@@ -196,7 +196,7 @@ function QuoteCard({ entry, comparison }: { entry: RankedQuote<QuoteRow>; compar
           </span>
         ) : null}
       </div>
-      {quote.payment_terms ? <p className="mt-2 text-sm text-slate-700">Payment: {quote.payment_terms}</p> : null}
+      {quote.payment_terms ? <p className="mt-2 text-sm text-ink">Payment: {quote.payment_terms}</p> : null}
 
       {sums.missing.length > 0 ? (
         <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">To compare this quote fully, add: {sums.missing.join(", ")}.</p>
@@ -273,11 +273,11 @@ function SideBySide({ ranked, comparison }: { ranked: RankedQuote<QuoteRow>[]; c
     { label: "Status", values: ranked.map((entry) => <QuoteStatusBadge key={entry.quote.id} status={entry.quote.status} />) },
   ];
 
-  const labelCell = "sticky left-0 z-10 w-36 min-w-36 bg-slate-50 px-3 py-2.5 text-left align-top text-xs font-semibold text-slate-700 sm:w-48 sm:min-w-48";
-  const valueCell = "min-w-40 px-3 py-2.5 align-top text-sm text-slate-800 [overflow-wrap:anywhere]";
+  const labelCell = "sticky left-0 z-10 w-36 min-w-36 bg-tint px-3 py-2.5 text-left align-top text-xs font-semibold text-ink sm:w-48 sm:min-w-48";
+  const valueCell = "min-w-40 px-3 py-2.5 align-top text-sm text-ink [overflow-wrap:anywhere]";
 
   return (
-    <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Quotes side by side, scrolls sideways">
+    <div className="admin-table-wrap" tabIndex={0} role="region" aria-label="Quotes side by side, scrolls sideways">
       <table className="border-collapse text-left">
         <caption className="sr-only">Quotes side by side, cheapest first</caption>
         <thead>
@@ -295,7 +295,7 @@ function SideBySide({ ranked, comparison }: { ranked: RankedQuote<QuoteRow>[]; c
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 bg-white">
+        <tbody className="divide-y divide-rule bg-white">
           {rows.map((row) => {
             const best = row.best ? lowest(row.best) : null;
             return (
@@ -329,13 +329,13 @@ export default async function ComparisonPage({ params }: Props) {
     const products = await productOptions(supabase);
     return (
       <>
-        <Link href="/admin/supplier-quotes" className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href="/admin/supplier-quotes" className="back-link">
           All supplier quotes
         </Link>
         <div className="mt-3">
           <PageHeader title="New comparison" intro="What you asked suppliers to quote. After saving, add each supplier's quotation to it." />
         </div>
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-3xl">
           <EntityForm action={saveComparison} listHref="/admin/supplier-quotes" submitLabel="Save and add quotes">
             <ComparisonFields comparison={null} products={products} />
           </EntityForm>
@@ -365,7 +365,7 @@ export default async function ComparisonPage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/supplier-quotes" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/supplier-quotes" className="back-link">
         All supplier quotes
       </Link>
       <div className="mt-3">
@@ -384,7 +384,7 @@ export default async function ComparisonPage({ params }: Props) {
       </div>
 
       {comparison.specification ? (
-        <p className="mt-4 max-w-3xl whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm text-slate-800">{comparison.specification}</p>
+        <p className="mt-4 max-w-3xl whitespace-pre-line rounded-lg bg-tint p-4 text-sm text-ink">{comparison.specification}</p>
       ) : null}
 
       {missingRates.length > 0 ? (
@@ -394,14 +394,14 @@ export default async function ComparisonPage({ params }: Props) {
       ) : null}
 
       <section id="compare" aria-labelledby="ranking-heading" className="mt-8 scroll-mt-20">
-        <h2 id="ranking-heading" className="text-lg font-semibold text-navy">
+        <h2 id="ranking-heading" className="admin-h2">
           Cheapest first
         </h2>
-        <p className="mt-1 max-w-3xl text-sm text-slate-600">
+        <p className="mt-1 max-w-3xl text-sm text-mute">
           Ranked by the total price per m²: the supplier&rsquo;s price plus any extra cost per container you added to bring it to the same point (for example sea freight on an FOB quote).
         </p>
         {ranked.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+          <p className="admin-empty">
             No quotes yet.{" "}
             <Link href={`/admin/supplier-quotes/${comparison.id}/quotes/new`} className="font-semibold text-navy underline underline-offset-4">
               Add the first quote
@@ -419,22 +419,22 @@ export default async function ComparisonPage({ params }: Props) {
 
       {ranked.length > 1 ? (
         <section aria-labelledby="side-heading" className="mt-10">
-          <h2 id="side-heading" className="text-lg font-semibold text-navy">
+          <h2 id="side-heading" className="admin-h2">
             Side by side
           </h2>
-          <p className="mt-1 text-sm text-slate-600">Green marks the lowest price and the shortest lead time. Swipe sideways to see every supplier.</p>
+          <p className="mt-1 text-sm text-mute">Green marks the lowest price and the shortest lead time. Swipe sideways to see every supplier.</p>
           <SideBySide ranked={ranked} comparison={comparison} />
         </section>
       ) : null}
 
-      <section aria-labelledby="details-heading" className="mt-10 max-w-2xl">
-        <details open={missingRates.length > 0} className="group rounded-lg border border-slate-200">
+      <section aria-labelledby="details-heading" className="mt-10 max-w-3xl">
+        <details open={missingRates.length > 0} className="group rounded-lg border border-rule">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 py-3">
-            <h2 id="details-heading" className="text-lg font-semibold text-navy">
+            <h2 id="details-heading" className="admin-h2">
               Comparison details and exchange rates
             </h2>
           </summary>
-          <div className="border-t border-slate-200 p-4">
+          <div className="border-t border-rule p-4">
             <EntityForm action={saveComparison} id={comparison.id} listHref="/admin/supplier-quotes">
               <ComparisonFields comparison={comparison} products={products} />
             </EntityForm>

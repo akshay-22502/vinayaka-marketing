@@ -17,7 +17,7 @@ export default async function ChangePasswordPage() {
         title="Change password"
         intro="Type your current password, then your new one twice. You stay signed in on this phone or computer; anywhere else you are signed out. Next time, sign in with the new password (the emailed code is still needed)."
       />
-      <div className="mt-6 max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="mt-6 max-w-md rounded-lg border border-rule bg-white p-6 shadow-sm">
         <EntityForm action={changeOwnPassword} listHref="/admin" submitLabel="Change password">
           <Field label="Current password" name="current_password" type="password" required maxLength={200} autoComplete="current-password" />
           <Field label="New password" name="new_password" type="password" required maxLength={72} hint={OWN_PASSWORD_HINT} autoComplete="new-password" />

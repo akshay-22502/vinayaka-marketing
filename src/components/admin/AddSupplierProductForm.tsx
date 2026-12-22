@@ -9,7 +9,7 @@ export function AddSupplierProductForm({ supplierId, items }: { supplierId: stri
   return (
     <EntityForm action={addSupplierProduct} listHref={`/admin/suppliers/${supplierId}`} submitLabel="Add product">
       <input type="hidden" name="supplier_id" value={supplierId} />
-      <div className="space-y-6">
+      <div className="form-fields">
         <Field
           label="Product"
           name="item"

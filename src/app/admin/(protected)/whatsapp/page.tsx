@@ -9,8 +9,8 @@ import { formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "WhatsApp campaigns" };
 
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+const cell = "px-3 py-3 align-top text-sm text-ink";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-mute";
 
 export default async function WhatsappCampaignsPage() {
   const { supabase } = await requireAdmin("campaigns", "view");
@@ -44,14 +44,14 @@ export default async function WhatsappCampaignsPage() {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           There are no WhatsApp campaigns yet. Create one: choose who it goes to and write the message.
         </p>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="admin-table-wrap">
           <table className="w-full min-w-0 border-collapse text-left">
             <caption className="sr-only">WhatsApp campaigns, newest first</caption>
-            <thead className="border-b border-slate-200 bg-slate-50">
+            <thead className="border-b border-rule bg-tint">
               <tr>
                 <th scope="col" className={headCell}>
                   Campaign
@@ -61,16 +61,16 @@ export default async function WhatsappCampaignsPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
+            <tbody className="divide-y divide-rule bg-white">
               {rows.map((row) => {
                 const count = counts.get(row.id);
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50">
+                  <tr key={row.id} className="hover:bg-tint">
                     <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
                       <Link href={`/admin/whatsapp/${row.id}`} className="font-semibold text-navy underline underline-offset-4">
                         {row.name}
                       </Link>
-                      <span className="mt-1 block text-xs text-slate-600">
+                      <span className="mt-1 block text-xs text-mute">
                         {campaignAudienceText(row, BUYER_STATUS_LABELS)}
                         {row.audience === "buyers" && row.buyer_type_ids.length > 0
                           ? ` · ${row.buyer_type_ids.map((id) => typeNames.get(id) ?? "deleted type").join(", ")}`
@@ -79,7 +79,7 @@ export default async function WhatsappCampaignsPage() {
                     </td>
                     <td className={`${cell} text-right tabular-nums`}>
                       {count?.sent ?? 0}
-                      {count ? <span className="mt-1 block text-xs text-slate-600">Last {formatDateIst(count.last)}</span> : null}
+                      {count ? <span className="mt-1 block text-xs text-mute">Last {formatDateIst(count.last)}</span> : null}
                     </td>
                   </tr>
                 );

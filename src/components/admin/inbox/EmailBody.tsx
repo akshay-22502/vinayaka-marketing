@@ -32,7 +32,7 @@ export function EmailBody({ html, remoteImages, title }: { html: string; remoteI
   return (
     <div>
       {remoteImages && !showImages ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 rounded-md border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-sm text-slate-700">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 rounded-md border border-rule bg-tint py-1 pl-3 pr-1 text-sm text-ink">
           <span>Pictures from the web are hidden.</span>
           <button type="button" onClick={() => setShowImages(true)} className="min-h-11 rounded-md px-2 font-semibold text-navy underline underline-offset-4">
             Show images
@@ -47,7 +47,7 @@ export function EmailBody({ html, remoteImages, title }: { html: string; remoteI
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         srcDoc={framedEmailHtml(html, showImages)}
         onLoad={fit}
-        className="block h-64 w-full rounded-md border border-slate-200 bg-white"
+        className="block h-64 w-full rounded-md border border-rule bg-white"
       />
     </div>
   );

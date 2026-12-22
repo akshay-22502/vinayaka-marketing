@@ -21,7 +21,7 @@ export function TemplateFields({ template }: Props) {
     <div key={template?.updated_at ?? "new"} className="space-y-6">
       <Field label="Template name" name="name" required maxLength={120} defaultValue={template?.name} hint="Only you see this, for example Personal letter." />
       <div>
-        <label htmlFor={`${id}-subject`} className="text-sm font-semibold text-slate-800">
+        <label htmlFor={`${id}-subject`} className="text-sm font-semibold text-ink">
           Subject line <span aria-hidden="true" className="text-red-700">*</span>
         </label>
         <input
@@ -39,17 +39,17 @@ export function TemplateFields({ template }: Props) {
             {errors.subject}
           </p>
         ) : null}
-        <p className="mt-1.5 text-sm text-slate-600">Example: {fillMergeTags(subject, SAMPLE_MERGE_VALUES, { html: false }) || "–"}</p>
+        <p className="mt-1.5 text-sm text-mute">Example: {fillMergeTags(subject, SAMPLE_MERGE_VALUES, { html: false }) || "–"}</p>
       </div>
 
       <div>
-        <label htmlFor={`${id}-html`} className="text-sm font-semibold text-slate-800">
+        <label htmlFor={`${id}-html`} className="text-sm font-semibold text-ink">
           Email HTML <span aria-hidden="true" className="text-red-700">*</span>
         </label>
-        <p id={`${id}-tags`} className="mt-0.5 text-sm text-slate-600">
+        <p id={`${id}-tags`} className="mt-0.5 text-sm text-mute">
           Merge tags filled in for each buyer:
         </p>
-        <ul className="mt-1 space-y-0.5 text-sm text-slate-700">
+        <ul className="mt-1 space-y-0.5 text-sm text-ink">
           {MERGE_TAGS.map((entry) => (
             <li key={entry.tag}>
               <code className="rounded bg-slate-100 px-1 font-mono text-[13px] text-navy">{entry.tag}</code> {entry.meaning}
@@ -80,7 +80,7 @@ export function TemplateFields({ template }: Props) {
       </div>
 
       <section aria-label="Preview">
-        <h2 className="text-sm font-semibold text-slate-800">Preview (with example buyer details)</h2>
+        <h2 className="text-sm font-semibold text-ink">Preview (with example buyer details)</h2>
         <div className="mt-2">
           <EmailPreview html={fillMergeTags(html, SAMPLE_MERGE_VALUES, { html: true })} title="Email template preview" />
         </div>

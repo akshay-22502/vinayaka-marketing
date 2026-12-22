@@ -40,12 +40,12 @@ export default async function TeamPage() {
       />
       <TeamTabs current="members" />
 
-      <ul className="mt-6 max-w-3xl space-y-3" data-testid="team-list">
+      <ul className="mt-6 max-w-3xl row-list" data-testid="team-list">
         {list.map((member) => (
-          <li key={member.user_id} className="rounded-lg border border-slate-200 bg-white p-4">
+          <li key={member.user_id} className="px-3 py-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 [overflow-wrap:anywhere]">
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-ink">
                   {member.is_super ? (
                     <>{member.name || member.email}</>
                   ) : (
@@ -58,14 +58,14 @@ export default async function TeamPage() {
                   ) : null}
                   {!member.active ? <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-800">Turned off</span> : null}
                 </p>
-                <p className="text-sm text-slate-600">{member.email}</p>
-                <p className="mt-1 text-sm text-slate-700">
+                <p className="text-sm text-mute">{member.email}</p>
+                <p className="mt-1 text-sm text-ink">
                   {member.is_super
                     ? "Everything, all countries"
                     : `${member.role_id ? (roleName.get(member.role_id) ?? "Role removed") : "No role"} · ${countriesText(member.countries)}`}
                 </p>
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-mute">
                 {lastSeen.has(member.user_id) ? `Last sign-in ${formatDateTimeIst(lastSeen.get(member.user_id)!)}` : "No sign-in yet"}
               </p>
             </div>

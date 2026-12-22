@@ -44,7 +44,7 @@ export default async function MemberPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href="/admin/team" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/team" className="back-link">
         Back to Team
       </Link>
       <PageHeader title={title} intro={row.email} />
@@ -60,24 +60,24 @@ export default async function MemberPage({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6 max-w-3xl">
         <EntityForm key={`${row.role_id}-${row.countries?.join(",")}`} action={saveMember} id={row.user_id} listHref="/admin/team">
           <MemberFields member={row} roles={roles} ownLevels={ownLevels} />
         </EntityForm>
       </div>
 
-      <section aria-labelledby="access-heading" className="mt-10 max-w-2xl rounded-lg border border-slate-200 bg-white p-4">
-        <h2 id="access-heading" className="font-semibold text-slate-900">
+      <section aria-labelledby="access-heading" className="mt-10 max-w-2xl rounded-lg border border-rule bg-white p-4">
+        <h2 id="access-heading" className="font-semibold text-ink">
           Access
         </h2>
-        <p className="mt-1 text-sm text-slate-600">Turning access off signs them out at once. Their data and log stay.</p>
+        <p className="mt-1 text-sm text-mute">Turning access off signs them out at once. Their data and log stay.</p>
         <div className="mt-3">
           <ActiveToggle id={row.user_id} active={row.active} action={setMemberActive} />
         </div>
       </section>
 
-      <section aria-labelledby="password-heading" className="mt-6 max-w-2xl rounded-lg border border-slate-200 bg-white p-4">
-        <h2 id="password-heading" className="font-semibold text-slate-900">
+      <section aria-labelledby="password-heading" className="mt-6 max-w-2xl rounded-lg border border-rule bg-white p-4">
+        <h2 id="password-heading" className="font-semibold text-ink">
           New password
         </h2>
         <div className="mt-3">
@@ -88,17 +88,17 @@ export default async function MemberPage({ params, searchParams }: Props) {
       </section>
 
       <section aria-labelledby="log-heading" className="mt-6 max-w-2xl">
-        <h2 id="log-heading" className="font-semibold text-slate-900">
+        <h2 id="log-heading" className="font-semibold text-ink">
           Recent sign-ins
         </h2>
         {entries.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">Nothing yet.</p>
+          <p className="mt-2 text-sm text-mute">Nothing yet.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          <ul className="mt-2 row-list">
             {entries.map((entry) => (
               <li key={`${entry.at}-${entry.event}`} className="px-4 py-2 text-sm">
-                <span className="font-medium text-slate-900">{LOGIN_EVENT_LABELS[entry.event] ?? entry.event}</span>
-                <span className="text-slate-600">
+                <span className="font-medium text-ink">{LOGIN_EVENT_LABELS[entry.event] ?? entry.event}</span>
+                <span className="text-mute">
                   {" "}
                   · {formatDateTimeIst(entry.at)}
                   {entry.device ? ` · ${entry.device}` : ""}
@@ -112,7 +112,7 @@ export default async function MemberPage({ params, searchParams }: Props) {
         </Link>
       </section>
 
-      <section className="mt-10 max-w-2xl border-t border-slate-200 pt-6">
+      <section className="mt-10 max-w-2xl border-t border-rule pt-6">
         <DeleteButton id={row.user_id} name={title} noun="team member" action={deleteMember} listHref="/admin/team" />
       </section>
     </>

@@ -12,7 +12,7 @@ export default async function NewRolePage() {
   return (
     <>
       <PageHeader title="Add role" intro="Choose a level for each section. Hidden sections are left out of the menu and refused by the database." />
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6 max-w-3xl">
         <EntityForm action={saveRole} listHref="/admin/team/roles" submitLabel="Add role">
           <RoleFields role={null} levels={{}} />
         </EntityForm>
