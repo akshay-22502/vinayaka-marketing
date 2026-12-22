@@ -4,7 +4,7 @@ import { SectionLevelsField } from "@/components/admin/team/SectionLevelsField";
 import type { Levels } from "@/lib/admin/team-load";
 import { PASSWORD_HINT, type RoleRow, type TeamMemberRow } from "@/lib/admin/team";
 
-/** The fields of a team member: name, (email and password when new), role, countries, own levels. */
+/** The fields of a team member: name, (email and password when new), code email, role, countries, own levels. */
 export function MemberFields({
   member,
   roles,
@@ -24,6 +24,14 @@ export function MemberFields({
           <Field label="Password" name="password" required maxLength={72} hint={PASSWORD_HINT} />
         </>
       )}
+      <Field
+        label="Codes go to"
+        name="code_email"
+        type="email"
+        maxLength={200}
+        defaultValue={member?.code_email ?? ""}
+        hint="The email that gets their sign-in code and the codes for exports and lists. Leave blank to get their codes yourself and pass them on."
+      />
       <Field
         label="Role"
         name="role_id"

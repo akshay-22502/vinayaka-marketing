@@ -50,8 +50,8 @@ export default async function MemberPage({ params, searchParams }: Props) {
       <PageHeader title={title} intro={row.email} />
       {justAdded ? (
         <p role="status" className="mt-4 max-w-2xl rounded-md border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-900">
-          Added. Give them the admin link (terratechbharat.com/admin), their email and the password. When they sign in, their code comes to your
-          email.
+          Added. Give them the admin link (terratechbharat.com/admin), their email and the password.{" "}
+          {row.code_email ? `Their codes go to ${row.code_email}.` : "When they sign in, their code comes to your email."}
         </p>
       ) : null}
       {!row.active ? (

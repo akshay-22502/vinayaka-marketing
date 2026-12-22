@@ -84,7 +84,8 @@ export async function deleteRole(id: string): Promise<ActionResult> {
 
 /**
  * Adds a team member: a sign-in account (email confirmed, the password given here) and their admin
- * row with role, countries and own section levels. Their sign-in codes go to the super admin.
+ * row with role, countries and own section levels. Their codes go to their code email, or to the
+ * super admin when that is blank.
  */
 export async function createMember(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
   const { supabase, userId } = await requireSuperAdmin();
@@ -109,6 +110,7 @@ export async function createMember(_previous: ActionResult | null, form: FormDat
     name: parsed.data.name,
     email: parsed.data.email,
     role_id: parsed.data.role_id,
+    code_email: parsed.data.code_email,
     countries: countries.countries,
     is_super: false,
     active: true,

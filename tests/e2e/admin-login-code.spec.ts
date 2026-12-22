@@ -62,7 +62,7 @@ test("after the password, the admin types the emailed code and only then gets in
 
   await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
   await expect(page.getByRole("heading", { level: 1, name: "Enter your sign-in code" })).toBeVisible();
-  await expect(page.getByText("We emailed a 6-digit code to the admin inbox.")).toBeVisible();
+  await expect(page.getByText("We emailed a 6-digit code to the inbox set for your codes.")).toBeVisible();
 
   // The admin pages stay closed until the code is typed.
   await page.goto("/admin/buyers");
@@ -139,12 +139,12 @@ async function knownDataCode(page: Page, purpose: "lists" | "export", code: stri
 }
 
 /** A team member (not a super admin) who may view Buyers and Suppliers and download them. */
-async function teamMemberWithDownloads(): Promise<{ email: string; remove: () => Promise<void> }> {
+async function teamMemberWithDownloads(codeEmail = ""): Promise<{ email: string; remove: () => Promise<void> }> {
   const email = `codes-member-${Date.now()}@e2e.test`;
   const created = await service().auth.admin.createUser({ email, password: E2E_PASSWORD, email_confirm: true });
   if (created.error) throw new Error(created.error.message);
   const id = created.data.user!.id;
-  const row = await service().from("admins").insert({ user_id: id, email, name: "Code tester", is_super: false, countries: null });
+  const row = await service().from("admins").insert({ user_id: id, email, name: "Code tester", is_super: false, countries: null, code_email: codeEmail });
   if (row.error) throw new Error(row.error.message);
   const levels = await service()
     .from("admin_user_sections")
@@ -234,4 +234,28 @@ test("for team members, the suppliers list and the downloads need a fresh emaile
   await page.goto("/admin/data-code?next=https%3A%2F%2Fevil.example%2F");
   await expect(page.getByText("This link is not valid.")).toBeVisible();
   await member.remove();
+});
+
+test("a team member with their own code email gets their sign-in and download codes there", async ({ page }) => {
+  const member = await teamMemberWithDownloads("ownbox@e2e.test");
+  try {
+    await page.goto("/admin/login");
+    await page.getByLabel("Email").fill(member.email);
+    await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(`${BASE_URL}/admin/login/verify?sent=1`);
+    await page.getByRole("button", { name: "Email me a new code" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "A new code was emailed to ow••••@e2e.test." })).toBeVisible();
+
+    await knownCode(page, "616161");
+    await page.getByLabel("Code").fill("616161");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(`${BASE_URL}/admin`);
+
+    await page.goto(`/admin/data-code?next=${encodeURIComponent("/admin/buyers/export?format=xlsx")}`);
+    await page.getByRole("button", { name: "Email me a code", exact: true }).click();
+    await expect(page.getByText("We emailed a 6-digit code to ow••••@e2e.test.")).toBeVisible();
+  } finally {
+    await member.remove();
+  }
 });

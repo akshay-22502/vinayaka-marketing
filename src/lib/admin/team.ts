@@ -82,6 +82,14 @@ const roleId = z
 const memberFields = {
   name: z.string({ error: "Enter their name" }).trim().min(1, "Enter their name").max(100, "Keep the name under 100 characters"),
   role_id: roleId,
+  code_email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(200, "Keep the email under 200 characters")
+    .pipe(z.union([z.literal(""), z.email("Enter a valid email address, or leave it blank")]))
+    .optional()
+    .transform((value) => value ?? ""),
 };
 
 export const newMemberSchema = z.object({
@@ -111,9 +119,11 @@ export type TeamMemberRow = {
   active: boolean;
   role_id: string | null;
   countries: string[] | null;
+  /** Where their sign-in and data codes go; blank = the main code address (the super admin). */
+  code_email: string;
   created_at: string;
 };
-export const TEAM_MEMBER_COLUMNS = "user_id, name, email, is_super, active, role_id, countries, created_at";
+export const TEAM_MEMBER_COLUMNS = "user_id, name, email, is_super, active, role_id, countries, code_email, created_at";
 
 export type RoleRow = { id: string; name: string; description: string };
 export type LevelRow = { section: string; level: number };

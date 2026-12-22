@@ -4,11 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { createMailer } from "@/lib/quote/mailer";
 import { getServiceClient } from "@/lib/supabase/service";
+import { codeAddressFor } from "./code-address";
 import { dataCodeHref, type DataPurpose } from "./data-code-paths";
 import { maskEmail, newCode, sessionIdFromToken, type CheckCodeOutcome, type SendCodeResult } from "./login-code";
 
 // A fresh emailed code before bulk data: opening Admin > Suppliers ('lists'; the Buyers list has none since 2026-12-10), and any
-// Excel/PDF download of them ('export'). Sent to the same address as the sign-in code, bound to
+// Excel/PDF download of them ('export'). Sent to the same address as the sign-in code (code-address.ts), bound to
 // the same Supabase session. The database half is in the migration
 // 20261209000006_admin_data_codes.sql.
 
@@ -69,10 +70,9 @@ export async function requireListsUnlocked(userId: string, supabase: SupabaseCli
 /** Makes a new code for the session and purpose (retiring older ones) and emails it. */
 export async function sendDataCode(userId: string, sessionId: string, accountEmail: string, purpose: DataPurpose, what: string): Promise<SendCodeResult> {
   const service = getServiceClient();
-  const settings = await service.from("admin_security").select("login_code_email").maybeSingle();
-  const to = (settings.data as { login_code_email?: string } | null)?.login_code_email?.trim();
-  if (settings.error || !to) {
-    console.error("No address for data codes", settings.error);
+  const to = (await codeAddressFor(userId))?.to;
+  if (!to) {
+    console.error("No address for data codes");
     return { ok: false, error: "Codes are not set up (no address for them). See README: Admin sign-in codes." };
   }
 

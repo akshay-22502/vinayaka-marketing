@@ -31,7 +31,7 @@ export default async function TeamPage() {
     <>
       <PageHeader
         title="Team"
-        intro="Who can sign in to the admin panel. Every sign-in code comes to your email with the person's name, so you decide when they get in."
+        intro="Who can sign in to the admin panel. A person's codes come to your email with their name, so you decide when they get in, unless you give them their own code email."
         action={
           <Link href="/admin/team/new" className="btn btn-primary">
             Add team member
@@ -64,6 +64,9 @@ export default async function TeamPage() {
                     ? "Everything, all countries"
                     : `${member.role_id ? (roleName.get(member.role_id) ?? "Role removed") : "No role"} · ${countriesText(member.countries)}`}
                 </p>
+                {member.is_super ? null : (
+                  <p className="text-sm text-mute">{member.code_email ? `Codes go to ${member.code_email}` : "Codes come to you"}</p>
+                )}
               </div>
               <p className="text-sm text-mute">
                 {lastSeen.has(member.user_id) ? `Last sign-in ${formatDateTimeIst(lastSeen.get(member.user_id)!)}` : "No sign-in yet"}
