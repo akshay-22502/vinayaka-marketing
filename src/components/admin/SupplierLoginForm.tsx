@@ -12,7 +12,7 @@ export function SupplierLoginForm({ supplierId, people }: { supplierId: string; 
   return (
     <EntityForm action={giveSupplierLogin} listHref={`/admin/suppliers/${supplierId}`} submitLabel="Give login and email invite">
       <input type="hidden" name="supplier_id" value={supplierId} />
-      <div className="space-y-6">
+      <div className="form-fields">
         {people.length > 0 ? (
           <Field label="Person" name="person" type="select" options={personOptions} defaultValue={people[0]?.id ?? ""} hint="Their email from People is used." />
         ) : null}

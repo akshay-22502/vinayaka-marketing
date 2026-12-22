@@ -9,6 +9,8 @@ import { BuyerNoteEntry } from "@/components/admin/BuyerNoteEntry";
 import { BuyerNoteForm } from "@/components/admin/BuyerNoteForm";
 import { BuyerStatusBadge } from "@/components/admin/BuyerStatusBadge";
 import { DeleteButton } from "@/components/admin/DeleteButton";
+import { FormSection, FormSections } from "@/components/admin/FormSection";
+import { PageParts } from "@/components/admin/PageParts";
 import { EntityForm } from "@/components/admin/EntityForm";
 import { CampaignReplyButton } from "@/components/admin/CampaignReplyButton";
 import { ContactEmails, ContactEmailsLoading } from "@/components/admin/inbox/ContactEmails";
@@ -133,7 +135,7 @@ const PRIORITY_OPTIONS = [{ value: "", label: "Not set" }, ...BUYER_PRIORITIES.m
 const STATUS_OPTIONS = BUYER_STATUSES.map((value) => ({ value, label: BUYER_STATUS_LABELS[value] }));
 
 const contactLink =
-  "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-navy hover:bg-slate-50";
+  "btn-sm";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -166,16 +168,11 @@ function LogCard({ tab, active, href, status, line }: { tab: BuyerTab; active: b
       href={href}
       scroll={false}
       aria-current={active ? "page" : undefined}
-      className={`group flex min-h-24 flex-col justify-between gap-2 rounded-xl border bg-white p-3 text-left shadow-sm transition-colors sm:p-4 ${
-        active ? "border-navy ring-2 ring-navy" : "border-slate-200 hover:border-slate-400"
-      }`}
+      className={`flex min-h-24 flex-col gap-1.5 border-t-2 p-3 text-left transition-colors ${active ? "border-copper bg-tint" : "border-rule hover:border-navy hover:bg-tint"}`}
     >
-      <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-slate-600">
-        {BUYER_TAB_LABELS[tab]}
-        <span aria-hidden className={`size-1.5 rounded-full ${active ? "bg-orange" : "bg-transparent"}`} />
-      </span>
+      <span className={`text-sm font-semibold ${active ? "text-navy" : "text-mute"}`}>{BUYER_TAB_LABELS[tab]}</span>
       <span className="min-h-6">{status}</span>
-      <span className="text-xs text-slate-600">{line}</span>
+      <span className="text-xs text-mute">{line}</span>
     </Link>
   );
 }
@@ -197,16 +194,17 @@ function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
   const empty = !map && hours === "" && googlePhone === "";
   const source = googleSourceLine(buyer);
   return (
-    <section aria-labelledby="google-heading" className="mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <h2 id="google-heading" className="text-base font-semibold text-navy">
+    <section aria-labelledby="google-heading" id="google" className="record-section">
+      <h2 id="google-heading" className="admin-h2">
         Google listing
       </h2>
       {empty ? (
-        <p className="mt-1 text-sm text-slate-600">No Google Maps listing found for this buyer yet.</p>
+        <p className="mt-1 text-sm text-mute">No Google Maps listing found for this buyer yet.</p>
       ) : (
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
-          <dt className="font-semibold text-slate-600">Map</dt>
-          <dd className="text-slate-800">
+        <dl className="record-facts mt-3">
+          <div>
+            <dt>Map</dt>
+          <dd>
             {map ? (
               <a href={map} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                 Open in Google Maps
@@ -215,14 +213,18 @@ function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
             ) : (
               <span className="text-slate-500">Not found</span>
             )}
-          </dd>
-          <dt className="font-semibold text-slate-600">Hours</dt>
-          <dd className="text-slate-800 [overflow-wrap:anywhere]">{hours !== "" ? hours : <span className="text-slate-500">Not listed</span>}</dd>
-          <dt className="font-semibold text-slate-600">Phone</dt>
-          <dd className="text-slate-800">
-            <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6">
+            </dd>
+          </div>
+          <div>
+            <dt>Hours</dt>
+            <dd>{hours !== "" ? hours : <span className="text-slate-500">Not listed</span>}</dd>
+          </div>
+          <div>
+            <dt>Phone</dt>
+          <dd>
+            <div className="flex flex-col gap-1">
               <span>
-                <span className="text-slate-600">On Google: </span>
+                <span className="text-mute">On Google: </span>
                 {googlePhone === "" ? (
                   <span className="text-slate-500">Not listed</span>
                 ) : googleCall ? (
@@ -234,7 +236,7 @@ function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
                 )}
               </span>
               <span>
-                <span className="text-slate-600">Saved: </span>
+                <span className="text-mute">Saved: </span>
                 {savedPhone.length > 0 ? <span className="[overflow-wrap:anywhere]">{savedPhone.join(" · ")}</span> : <span className="text-slate-500">None</span>}
               </span>
             </div>
@@ -243,10 +245,11 @@ function GoogleListingSection({ buyer }: { buyer: BuyerRow }) {
                 {matches ? "Same number as the one saved." : "Different from the saved number. The saved one is kept."}
               </p>
             ) : null}
-          </dd>
+            </dd>
+          </div>
         </dl>
       )}
-      {source ? <p className="mt-3 text-xs text-slate-600 [overflow-wrap:anywhere]">Source: {source}</p> : null}
+      {source ? <p className="mt-3 text-xs text-mute [overflow-wrap:anywhere]">Source: {source}</p> : null}
     </section>
   );
 }
@@ -268,97 +271,144 @@ function DataSourcesSection({ buyer }: { buyer: BuyerRow }) {
   const contactSource = buyer.source.trim();
   const google = googleSourceLine(buyer);
   return (
-    <section aria-labelledby="sources-heading" className="mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <h2 id="sources-heading" className="text-base font-semibold text-navy">
+    <section aria-labelledby="sources-heading" className="record-section">
+      <h2 id="sources-heading" className="admin-h2">
         Where this data came from
       </h2>
-      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-[11rem_1fr]">
-        <dt className="font-semibold text-slate-600">Company and contact details</dt>
-        <dd className="text-slate-800 [overflow-wrap:anywhere]">
+      <dl className="record-facts mt-3">
+        <div>
+          <dt>Contact details</dt>
+        <dd>
           {contactSource !== "" ? contactSource : <span className="text-slate-500">Not recorded</span>}
-          <span className="mt-0.5 block text-xs text-slate-600">Added to the list {formatDateIst(buyer.created_at)}. Change it in the Source field below.</span>
-        </dd>
-        <dt className="font-semibold text-slate-600">Google listing</dt>
-        <dd className="text-slate-800 [overflow-wrap:anywhere]">{google ?? <span className="text-slate-500">Not looked up yet</span>}</dd>
-        <dt className="font-semibold text-slate-600">Notes, calls and emails</dt>
-        <dd className="text-slate-800">Each entry in Activity carries its own date.</dd>
-        <dt className="font-semibold text-slate-600">Campaigns</dt>
-        <dd className="text-slate-800">Recorded by the portal when a campaign is sent.</dd>
+          <span className="mt-0.5 block text-xs text-mute">Added to the list {formatDateIst(buyer.created_at)}. Change it under Edit details.</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Google listing</dt>
+          <dd>{google ?? <span className="text-slate-500">Not looked up yet</span>}</dd>
+        </div>
+        <div>
+          <dt>Notes, calls and emails</dt>
+          <dd>Each entry in Activity carries its own date.</dd>
+        </div>
+        <div>
+          <dt>Campaigns</dt>
+          <dd>Recorded by the portal when a campaign is sent.</dd>
+        </div>
       </dl>
     </section>
+  );
+}
+
+/** The numbers and addresses saved on the buyer, to read or copy. Calling and writing are the buttons under the name. */
+function ContactFacts({ buyer }: { buyer: BuyerRow }) {
+  const facts = [
+    ["Main contact", buyer.contact_person],
+    ["Phone", buyer.phone],
+    ["Mobile", buyer.mobile],
+    ["WhatsApp", buyer.whatsapp],
+    ["Email", buyer.email],
+    ["Website", buyer.website],
+    ["Priority", BUYER_PRIORITY_LABELS[buyer.priority as keyof typeof BUYER_PRIORITY_LABELS] ?? ""],
+    ["Does", buyer.buyer_type],
+    ["Would buy", buyer.interested_in],
+  ].filter(([, value]) => (value ?? "").trim() !== "");
+  if (facts.length === 0) return <p className="mt-3 text-sm text-mute">No contact details saved yet. Add them under Edit details.</p>;
+  return (
+    <dl className="record-facts mt-3">
+      {facts.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className="whitespace-pre-line">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 /** The details form, shared by "New buyer" and an existing buyer. */
 function BuyerFields({ buyer, types }: { buyer: BuyerRow | null; types: readonly BuyerTypeRow[] }) {
   return (
-    <div key={buyer?.updated_at ?? "new"} className="space-y-6">
-      <Field label="Company" name="company" required maxLength={200} defaultValue={buyer?.company} />
-      <Field label="Country" name="country" type="select" required options={COUNTRY_OPTIONS} defaultValue={buyer?.country ?? ""} />
-      {buyer ? null : (
-        <Field label="Status" name="status" type="select" options={STATUS_OPTIONS} defaultValue="not_contacted" />
-      )}
-      <Field label="Priority" name="priority" type="select" options={PRIORITY_OPTIONS} defaultValue={buyer?.priority ?? ""} />
-      <Field
-        label="Type"
-        name="buyer_type_id"
-        type="select"
-        options={typeOptions(types)}
-        defaultValue={buyer?.buyer_type_id ?? ""}
-        hint="Add more types under Buyer types in the menu."
-      />
-      <Field
-        label="Description"
-        name="buyer_type"
-        maxLength={120}
-        defaultValue={buyer?.buyer_type}
-        hint="What they do, in a few words. For example Road / civil contractor or Building materials trader."
-      />
-      <Field
-        label="What they would buy"
-        name="interested_in"
-        type="textarea"
-        rows={3}
-        maxLength={1000}
-        defaultValue={buyer?.interested_in}
-      />
-      <Field label="City" name="city" maxLength={100} defaultValue={buyer?.city} hint="For example Ahmedabad or Dubai. The buyers list filters by it." />
-      <Field label="State / emirate" name="state" maxLength={100} defaultValue={buyer?.state} hint="For example Gujarat or Sharjah." />
-      <Field label="Area / address" name="location" maxLength={200} defaultValue={buyer?.location} hint="Optional: the area or street address." />
-      <Field
-        label="Phone"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        maxLength={100}
-        defaultValue={buyer?.phone}
-        hint={buyer?.google_phone?.trim() ? `Google lists ${buyer.google_phone.trim()}.` : undefined}
-      />
-      <Field
-        label="Mobile"
-        name="mobile"
-        type="tel"
-        inputMode="tel"
-        maxLength={100}
-        defaultValue={buyer?.mobile}
-        hint="With the country code, for example +971 50 123 4567."
-      />
-      <Field
-        label="WhatsApp"
-        name="whatsapp"
-        type="tel"
-        inputMode="tel"
-        maxLength={100}
-        defaultValue={buyer?.whatsapp}
-        hint="With the country code. Leave blank when it is the mobile number."
-      />
-      <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={buyer?.email} />
-      <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={buyer?.website} />
-      <Field label="Source" name="source" maxLength={300} defaultValue={buyer?.source} hint="Where the contact details came from." />
-      <Field label="Registered name" name="legal_name" maxLength={300} defaultValue={buyer?.legal_name} hint="As on their tax registration. The buyer can also fill this in the portal." />
-      <Field label="Tax number" name="tax_id" maxLength={60} defaultValue={buyer?.tax_id} hint="GSTIN in India, TRN in the UAE, or the VAT number." />
-      <Field label="Billing address" name="billing_address" type="textarea" rows={3} maxLength={1000} defaultValue={buyer?.billing_address} />
-      <ScamFields isScam={buyer?.is_scam ?? false} reason={buyer?.scam_reason ?? ""} />
+    <div key={buyer?.updated_at ?? "new"}>
+      <FormSections>
+        <FormSection title="Company">
+          <Field label="Company" name="company" required wide maxLength={200} defaultValue={buyer?.company} />
+          <Field
+            label="Type"
+            name="buyer_type_id"
+            type="select"
+            options={typeOptions(types)}
+            defaultValue={buyer?.buyer_type_id ?? ""}
+            hint="Add more types under Buyer types in the menu."
+          />
+          <Field label="Priority" name="priority" type="select" options={PRIORITY_OPTIONS} defaultValue={buyer?.priority ?? ""} />
+          {buyer ? null : (
+            <Field label="Status" name="status" type="select" options={STATUS_OPTIONS} defaultValue="not_contacted" />
+          )}
+          <Field
+            label="Description"
+            name="buyer_type"
+                wide
+            maxLength={120}
+            defaultValue={buyer?.buyer_type}
+            hint="What they do, in a few words. For example Road / civil contractor or Building materials trader."
+          />
+          <Field
+            label="What they would buy"
+            name="interested_in"
+            type="textarea"
+            rows={3}
+            maxLength={1000}
+            defaultValue={buyer?.interested_in}
+          />
+        </FormSection>
+        <FormSection title="Contact">
+          <Field
+            label="Phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            maxLength={100}
+            defaultValue={buyer?.phone}
+            hint={buyer?.google_phone?.trim() ? `Google lists ${buyer.google_phone.trim()}.` : undefined}
+          />
+          <Field
+            label="Mobile"
+            name="mobile"
+            type="tel"
+            inputMode="tel"
+            maxLength={100}
+            defaultValue={buyer?.mobile}
+            hint="With the country code, for example +971 50 123 4567."
+          />
+          <Field
+            label="WhatsApp"
+            name="whatsapp"
+            type="tel"
+            inputMode="tel"
+            maxLength={100}
+            defaultValue={buyer?.whatsapp}
+            hint="With the country code. Leave blank when it is the mobile number."
+          />
+          <Field label="Email" name="email" type="email" inputMode="email" maxLength={200} defaultValue={buyer?.email} />
+          <Field label="Website" name="website" maxLength={300} spellCheck={false} defaultValue={buyer?.website} />
+          <Field label="Source" name="source" maxLength={300} defaultValue={buyer?.source} hint="Where the contact details came from." />
+        </FormSection>
+        <FormSection title="Place">
+          <Field label="Country" name="country" type="select" required options={COUNTRY_OPTIONS} defaultValue={buyer?.country ?? ""} />
+          <Field label="City" name="city" maxLength={100} defaultValue={buyer?.city} hint="For example Ahmedabad or Dubai. The buyers list filters by it." />
+          <Field label="State / emirate" name="state" maxLength={100} defaultValue={buyer?.state} hint="For example Gujarat or Sharjah." />
+          <Field label="Area / address" name="location" maxLength={200} defaultValue={buyer?.location} hint="Optional: the area or street address." />
+        </FormSection>
+        <FormSection title="For quotations and invoices" note="The buyer can also fill these in the portal.">
+          <Field label="Registered name" name="legal_name" maxLength={300} defaultValue={buyer?.legal_name} hint="As on their tax registration." />
+          <Field label="Tax number" name="tax_id" maxLength={60} defaultValue={buyer?.tax_id} hint="GSTIN in India, TRN in the UAE, or the VAT number." />
+          <Field label="Billing address" name="billing_address" type="textarea" rows={3} maxLength={1000} defaultValue={buyer?.billing_address} />
+        </FormSection>
+        <FormSection title="Scam check" note="Campaign emails skip a company marked as a scam.">
+          <ScamFields isScam={buyer?.is_scam ?? false} reason={buyer?.scam_reason ?? ""} />
+        </FormSection>
+      </FormSections>
     </div>
   );
 }
@@ -373,13 +423,13 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   if (id === "new") {
     return (
       <>
-        <Link href="/admin/buyers" className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href="/admin/buyers" className="back-link">
           All buyers
         </Link>
         <div className="mt-3">
           <PageHeader title="New buyer" intro="After saving you can add the people you deal with there, and notes about the buyer." />
         </div>
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-5xl">
           <EntityForm action={saveBuyer} listHref="/admin/buyers">
             <BuyerFields buyer={null} types={types} />
           </EntityForm>
@@ -450,7 +500,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   // Everything here is shown as plain text by React (escaped); links are only made from values that passed a strict check.
   return (
     <>
-      <Link href="/admin/buyers" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/buyers" className="back-link">
         All buyers
       </Link>
       <div className="mt-3">
@@ -466,14 +516,14 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link href={`/admin/quotations/new?buyer=${buyer.id}`} className="btn btn-secondary">
-          Make a quotation
-        </Link>
         {canSendTemplate ? (
           <Link href={`/admin/buyers/${buyer.id}/email`} className="btn btn-primary">
             Send an email
           </Link>
         ) : null}
+        <Link href={`/admin/quotations/new?buyer=${buyer.id}`} className="btn-sm">
+          Make a quotation
+        </Link>
         {call ? (
           <a href={call} className={contactLink}>
             Call
@@ -504,16 +554,25 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         ) : null}
       </div>
 
-      <GoogleListingSection buyer={buyer} />
-
-      <DataSourcesSection buyer={buyer} />
-
-      <section id="activity" aria-labelledby="activity-heading" className="mt-8 max-w-3xl scroll-mt-20">
-        <h2 id="activity-heading" className="text-lg font-semibold text-navy">
+      <div className="record">
+        <div className="record-main">
+          <PageParts
+            parts={[
+              { id: "activity", label: "Activity" },
+              { id: "people", label: "People" },
+              { id: "portal", label: "Portal" },
+              { id: "delivery", label: "Delivery" },
+              ...(portalRequests.length > 0 ? [{ id: "requests", label: "Requests" }] : []),
+              { id: "details", label: "Edit details" },
+              { id: "google", label: "Google and sources" },
+            ]}
+          />
+      <section id="activity" aria-labelledby="activity-heading" className="record-section">
+        <h2 id="activity-heading" className="admin-h2">
           Activity
         </h2>
-        <p className="mt-1 text-sm text-slate-600">Four separate logs, each with its own status. Tap one to open it.</p>
-        <nav aria-label="Buyer logs" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <p className="mt-1 text-sm text-mute">Four separate logs, each with its own status. Tap one to open it.</p>
+        <nav aria-label="Buyer logs" className="mt-3 grid grid-cols-2 sm:grid-cols-4">
           {BUYER_TABS.map((key) => {
             const card =
               key === "company"
@@ -533,21 +592,21 @@ export default async function BuyerPage({ params, searchParams }: Props) {
           })}
         </nav>
 
-        <section aria-labelledby="log-heading" className="mt-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <section aria-labelledby="log-heading" className="bg-tint p-4 sm:p-6">
           {tab === "company" ? (
             <>
               <h3 id="log-heading" className="text-base font-semibold text-navy">
                 Company log
               </h3>
-              <p className="mt-1 text-sm text-slate-600">Notes about the buyer, and where they are with us. Only you change the company status; calls, emails and campaigns never do.</p>
+              <p className="mt-1 text-sm text-mute">Notes about the buyer, and where they are with us. Only you change the company status; calls, emails and campaigns never do.</p>
               <div className="mt-4">
                 {/* A new key after each saved note (or status change) brings the form back empty. */}
                 <BuyerNoteForm key={`${notes[0]?.id ?? "none"}-${buyer.status}`} buyerId={buyer.id} status={buyer.status} add={addBuyerNote} />
               </div>
               {notes.length === 0 ? (
-                <p className="mt-6 text-slate-600">No notes yet.</p>
+                <p className="mt-6 text-mute">No notes yet.</p>
               ) : (
-                <ol className="mt-6 divide-y divide-slate-200 border-t border-slate-200">
+                <ol className="mt-6 divide-y divide-rule border-t border-rule">
                   {notes.map((note) => (
                     <li key={`${note.id}-${note.status}-${note.method}-${note.body}`} className="py-4">
                       <BuyerNoteEntry
@@ -556,10 +615,10 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                         update={updateBuyerNote}
                         remove={deleteBuyerNote}
                         heading={
-                          <p className="text-sm font-semibold text-slate-700">
+                          <p className="text-sm font-semibold text-ink">
                             {formatDateTimeIst(note.created_at)}
                             {isContactMethod(note.method) ? (
-                              <span className="ml-2 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
+                              <span className="ml-2 badge bg-sky-100 text-sky-900">
                                 {CONTACT_METHOD_LABELS[note.method]}
                               </span>
                             ) : null}
@@ -583,7 +642,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
               <h3 id="log-heading" className="text-base font-semibold text-navy">
                 {tab === "emails" ? "Email log" : "Call log"}
               </h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-mute">
                 {tab === "emails"
                   ? "Emails you send or get by hand. Emails sent from this page are added as Sent; campaign emails are in Campaigns."
                   : "Phone calls and WhatsApp. The newest entry's status shows on the buyers list."}
@@ -598,9 +657,9 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                 />
               </div>
               {(tab === "emails" ? emailLog : callLog).length === 0 ? (
-                <p className="mt-6 text-slate-600">{tab === "emails" ? "No emails logged yet." : "No calls logged yet."}</p>
+                <p className="mt-6 text-mute">{tab === "emails" ? "No emails logged yet." : "No calls logged yet."}</p>
               ) : (
-                <ol className="mt-6 space-y-5 border-t border-slate-200 pt-5">
+                <ol className="mt-6 space-y-5 border-t border-rule pt-5">
                   {(tab === "emails" ? emailLog : callLog).map((entry) => (
                     <li key={`${entry.id}-${entry.status}-${entry.happened_at}-${entry.body}-${entry.follow_up_on}-${entry.channel}`}>
                       <BuyerLogEntry entry={entry} buyerId={buyer.id} update={updateBuyerLog} remove={deleteBuyerLog} />
@@ -609,8 +668,8 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                 </ol>
               )}
               {tab === "emails" ? (
-                <div className="mt-8 border-t border-slate-200 pt-5">
-                  <h4 className="text-sm font-semibold text-slate-800">In the info@ mailbox</h4>
+                <div className="mt-8 border-t border-rule pt-5">
+                  <h4 className="text-sm font-semibold text-ink">In the info@ mailbox</h4>
                   <Suspense fallback={<ContactEmailsLoading />}>
                     <ContactEmails email={buyer.email} />
                   </Suspense>
@@ -624,14 +683,14 @@ export default async function BuyerPage({ params, searchParams }: Props) {
               <h3 id="log-heading" className="text-base font-semibold text-navy">
                 Campaign log
               </h3>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-mute">
                 Filled in by itself from the campaigns you send. Mark &quot;They replied&quot; and follow-up campaigns leave this buyer out.
                 {buyer.email_opt_out ? " This buyer unsubscribed, so no more campaigns go to them." : ""}
               </p>
               {campaignEmails.length === 0 ? (
-                <p className="mt-6 text-slate-600">No campaign emails sent yet.</p>
+                <p className="mt-6 text-mute">No campaign emails sent yet.</p>
               ) : (
-                <ol className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
+                <ol className="mt-5 divide-y divide-rule border-y border-rule">
                   {campaignEmails.map((sent) => (
                     <li key={sent.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
                       <div className="min-w-0">
@@ -641,7 +700,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
                             {sent.email_campaigns?.name ?? "Deleted campaign"}
                           </Link>
                         </p>
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 text-xs text-mute">
                           {sent.sent_at ? `Sent ${formatDateTimeIst(sent.sent_at)}` : "Sent"}
                           {sent.opened_at ? ` · opened ${formatDateIst(sent.opened_at)}` : ""}
                           {sent.clicked_at ? ` · clicked ${formatDateIst(sent.clicked_at)}` : ""}
@@ -656,17 +715,17 @@ export default async function BuyerPage({ params, searchParams }: Props) {
               )}
               {whatsappMessages.length > 0 ? (
                 <>
-                  <h4 className="mt-6 text-sm font-semibold text-slate-800">WhatsApp campaigns</h4>
-                  <ol className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
+                  <h4 className="mt-6 text-sm font-semibold text-ink">WhatsApp campaigns</h4>
+                  <ol className="mt-2 divide-y divide-rule border-y border-rule">
                     {whatsappMessages.map((sent) => (
                       <li key={sent.id} className="py-3">
                         <p className="flex flex-wrap items-center gap-2">
-                          <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-900">WhatsApp</span>
+                          <span className="badge bg-green-100  text-green-900">WhatsApp</span>
                           <Link href={`/admin/whatsapp/${sent.campaign_id}`} className="font-semibold text-navy underline underline-offset-4 [overflow-wrap:anywhere]">
                             {sent.whatsapp_campaigns?.name ?? "Deleted campaign"}
                           </Link>
                         </p>
-                        <p className="mt-1 text-xs text-slate-600">Messaged {formatDateTimeIst(sent.sent_at)}</p>
+                        <p className="mt-1 text-xs text-mute">Messaged {formatDateTimeIst(sent.sent_at)}</p>
                       </li>
                     ))}
                   </ol>
@@ -681,25 +740,25 @@ export default async function BuyerPage({ params, searchParams }: Props) {
 
       <PortalAccessSection buyerId={buyer.id} members={portalMembers} people={portalPeople} note={portalNote} />
 
-      <section aria-labelledby="delivery-heading" className="mt-10 max-w-2xl">
-        <h2 id="delivery-heading" className="text-lg font-semibold text-navy">
+      <section id="delivery" aria-labelledby="delivery-heading" className="record-section">
+        <h2 id="delivery-heading" className="admin-h2">
           Delivery locations
         </h2>
-        <p className="mt-1 text-sm text-slate-600">The buyer keeps these in the portal. A new quotation uses the default port as the port of discharge.</p>
+        <p className="mt-1 text-sm text-mute">The buyer keeps these in the portal. A new quotation uses the default port as the port of discharge.</p>
         {locations.length === 0 ? (
-          <p className="mt-3 text-slate-600">None yet.</p>
+          <p className="mt-3 text-mute">None yet.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+          <ul className="mt-3 divide-y divide-rule border-y border-rule">
             {locations.map((location) => (
               <li key={location.id} className="py-3">
-                <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                <p className="font-semibold text-ink [overflow-wrap:anywhere]">
                   {locationLine(location)}
                   {location.is_default ? (
-                    <span className="ml-2 inline-block rounded-full bg-navy/10 px-2 py-0.5 align-middle text-xs font-semibold text-navy">Default</span>
+                    <span className="ml-2 badge bg-navy/10 align-middle  text-navy">Default</span>
                   ) : null}
                 </p>
                 {[location.address, location.contact_name, location.contact_phone, location.notes].filter(Boolean).length > 0 ? (
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 [overflow-wrap:anywhere]">
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-ink [overflow-wrap:anywhere]">
                     {[location.address, [location.contact_name, location.contact_phone].filter(Boolean).join(", "), location.notes].filter(Boolean).join("\n")}
                   </p>
                 ) : null}
@@ -710,18 +769,18 @@ export default async function BuyerPage({ params, searchParams }: Props) {
       </section>
 
       {portalRequests.length > 0 ? (
-        <section aria-labelledby="portal-requests-heading" className="mt-10 max-w-2xl">
-          <h2 id="portal-requests-heading" className="text-lg font-semibold text-navy">
+        <section id="requests" aria-labelledby="portal-requests-heading" className="record-section">
+          <h2 id="portal-requests-heading" className="admin-h2">
             Quote requests from the portal
           </h2>
-          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+          <ul className="mt-3 divide-y divide-rule border-y border-rule">
             {portalRequests.map((request) => (
               <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <span className="[overflow-wrap:anywhere]">
                   <Link href={`/admin/quotes/${request.id}`} className="font-semibold text-navy underline underline-offset-4">
                     {formatDateTimeIst(request.created_at)}
                   </Link>
-                  <span className="block text-sm text-slate-600">By {request.requested_by}</span>
+                  <span className="block text-sm text-mute">By {request.requested_by}</span>
                 </span>
                 <QuoteStatusBadge status={request.status} />
               </li>
@@ -730,8 +789,8 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </section>
       ) : null}
 
-      <section aria-labelledby="details-heading" className="mt-10 max-w-2xl">
-        <h2 id="details-heading" className="text-lg font-semibold text-navy">
+      <section id="details" aria-labelledby="details-heading" className="record-section">
+        <h2 id="details-heading" className="admin-h2">
           Details
         </h2>
         <div className="mt-4">
@@ -741,6 +800,19 @@ export default async function BuyerPage({ params, searchParams }: Props) {
         </div>
         <DeleteButton id={buyer.id} name={buyer.company} noun="buyer" action={deleteBuyer} listHref="/admin/buyers" />
       </section>
+        </div>
+
+        <div className="record-side">
+          <section aria-labelledby="contact-heading">
+            <h2 id="contact-heading" className="admin-h2">
+              Contact
+            </h2>
+            <ContactFacts buyer={buyer} />
+          </section>
+          <GoogleListingSection buyer={buyer} />
+          <DataSourcesSection buyer={buyer} />
+        </div>
+      </div>
     </>
   );
 }

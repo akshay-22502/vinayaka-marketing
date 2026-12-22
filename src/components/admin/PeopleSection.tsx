@@ -23,7 +23,7 @@ export type PersonCard = {
 export const PERSON_CARD_COLUMNS = "id, title, name, position, department, phone, mobile, whatsapp, email, linkedin, address, notes, is_primary";
 
 const contactLink =
-  "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-navy hover:bg-slate-50";
+  "btn-sm";
 
 /** The quick contact buttons for one person: Call, WhatsApp, Email, LinkedIn. */
 export function PersonLinks({ person }: { person: Omit<PersonCard, "id" | "title" | "name" | "position" | "department" | "address" | "notes" | "is_primary"> }) {
@@ -65,9 +65,9 @@ export function PersonLinks({ person }: { person: Omit<PersonCard, "id" | "title
  */
 export function PeopleSection({ company, people }: { company: CompanyRef; people: PersonCard[] }) {
   return (
-    <section aria-labelledby="people-heading" className="mt-10 max-w-2xl scroll-mt-6">
+    <section id="people" aria-labelledby="people-heading" className="record-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="people-heading" className="text-lg font-semibold text-navy">
+        <h2 id="people-heading" className="admin-h2">
           People
         </h2>
         <Link href={newPersonHref(company)} className="btn btn-secondary">
@@ -75,9 +75,9 @@ export function PeopleSection({ company, people }: { company: CompanyRef; people
         </Link>
       </div>
       {people.length === 0 ? (
-        <p className="mt-3 text-slate-600">No people yet. Add the people you deal with here, with their position, phone and email.</p>
+        <p className="mt-3 text-mute">No people yet. Add the people you deal with here, with their position, phone and email.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+        <ul className="mt-3 divide-y divide-rule border-y border-rule">
           {people.map((person) => {
             const details = [
               person.phone ? `Phone ${person.phone}` : "",
@@ -89,14 +89,14 @@ export function PeopleSection({ company, people }: { company: CompanyRef; people
               <li key={person.id} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                    <p className="font-semibold text-ink [overflow-wrap:anywhere]">
                       {personName(person)}
                       {person.is_primary ? (
-                        <span className="ml-2 inline-block rounded-full bg-navy/10 px-2 py-0.5 align-middle text-xs font-semibold text-navy">Main contact</span>
+                        <span className="ml-2 badge bg-navy/10 align-middle  text-navy">Main contact</span>
                       ) : null}
                     </p>
                     {person.position || person.department ? (
-                      <p className="text-sm text-slate-700 [overflow-wrap:anywhere]">{[person.position, person.department].filter(Boolean).join(", ")}</p>
+                      <p className="text-sm text-ink [overflow-wrap:anywhere]">{[person.position, person.department].filter(Boolean).join(", ")}</p>
                     ) : null}
                   </div>
                   <Link
@@ -107,9 +107,9 @@ export function PeopleSection({ company, people }: { company: CompanyRef; people
                     Edit
                   </Link>
                 </div>
-                {details.length > 0 ? <p className="mt-1 text-sm text-slate-700 [overflow-wrap:anywhere]">{details.join(" · ")}</p> : null}
-                {person.address ? <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600 [overflow-wrap:anywhere]">{person.address}</p> : null}
-                {person.notes ? <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600 [overflow-wrap:anywhere]">{person.notes}</p> : null}
+                {details.length > 0 ? <p className="mt-1 text-sm text-ink [overflow-wrap:anywhere]">{details.join(" · ")}</p> : null}
+                {person.address ? <p className="mt-1 whitespace-pre-wrap text-sm text-mute [overflow-wrap:anywhere]">{person.address}</p> : null}
+                {person.notes ? <p className="mt-1 whitespace-pre-wrap text-sm text-mute [overflow-wrap:anywhere]">{person.notes}</p> : null}
                 <PersonLinks person={person} />
               </li>
             );

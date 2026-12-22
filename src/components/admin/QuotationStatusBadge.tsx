@@ -2,7 +2,7 @@ import { QUOTATION_STATUS_LABELS, type QuotationStatus } from "@/lib/admin/quota
 
 // Where a quotation to a buyer is. The text carries the meaning; the colour only helps.
 
-const badge = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
+const badge = "badge";
 
 const CLASSES: Record<QuotationStatus, string> = {
   draft: "bg-slate-200 text-slate-800",

@@ -336,7 +336,9 @@ test.describe("who can open the screens", () => {
   test("the sidebar links to both screens", async ({ page }) => {
     await page.goto("/admin/quotes");
     await expect(page.getByRole("heading", { level: 1, name: "Quote requests" })).toBeVisible();
-    await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+    const nav = page.getByRole("navigation", { name: "Admin" });
+    await nav.getByRole("button", { name: "Setup and team" }).click();
+    await nav.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(`${BASE_URL}/admin/settings`);
     await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   });

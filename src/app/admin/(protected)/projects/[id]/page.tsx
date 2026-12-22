@@ -81,16 +81,16 @@ export default async function ProjectPage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/projects" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/projects" className="back-link">
         All projects
       </Link>
       <div className="mt-3">
         <PageHeader title={project ? "Edit project" : "New project"} />
       </div>
 
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-3xl">
         <EntityForm action={saveProject} id={project?.id} listHref="/admin/projects">
-          <div key={project?.updated_at ?? "new"} className="space-y-6">
+          <div key={project?.updated_at ?? "new"} className="form-fields">
             <Field label="Title" name="title" required maxLength={200} defaultValue={project?.title} />
             <Field
               label="URL slug"

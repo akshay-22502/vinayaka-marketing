@@ -30,19 +30,19 @@ export default async function RolePage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/team/roles" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/team/roles" className="back-link">
         Back to Roles
       </Link>
       <PageHeader
         title={role.name}
         intro={people.length ? `Changes apply at once to: ${people.map((person) => person.name || person.email).join(", ")}.` : "Nobody has this role yet."}
       />
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6 max-w-3xl">
         <EntityForm key={JSON.stringify(role.levels)} action={saveRole} id={role.id} listHref="/admin/team/roles">
           <RoleFields role={role} levels={role.levels} />
         </EntityForm>
       </div>
-      <section className="mt-10 max-w-2xl border-t border-slate-200 pt-6">
+      <section className="mt-10 max-w-2xl border-t border-rule pt-6">
         <DeleteButton id={role.id} name={role.name} noun="role" action={deleteRole} listHref="/admin/team/roles" />
       </section>
     </>

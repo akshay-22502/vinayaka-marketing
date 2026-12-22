@@ -59,7 +59,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
 
   return (
     <>
-      <Link href={`/admin/campaigns/${campaign.id}`} className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href={`/admin/campaigns/${campaign.id}`} className="back-link">
         Back to {campaign.name}
       </Link>
       <div className="mt-3">
@@ -73,7 +73,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
       ) : null}
 
       {audience.ready.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           No {noun(2)} to send to: every match has had this campaign, had another email from us in the last 24 hours,
           unsubscribed or has no email address.
         </p>
@@ -84,7 +84,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
               1. Choose a template
             </h2>
             {templates.length === 0 ? (
-              <p className="mt-2 text-slate-700">
+              <p className="mt-2 text-ink">
                 There are no templates yet.{" "}
                 <Link href="/admin/campaigns/templates/new" className="font-semibold text-navy underline underline-offset-4">
                   Add one
@@ -100,10 +100,10 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
                       <Link
                         href={sendHref(entry.id, previewBuyer?.id)}
                         aria-current={active ? "true" : undefined}
-                        className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+                        className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-rule-strong bg-white hover:bg-tint"}`}
                       >
                         <span className="block font-semibold text-navy">{active ? "✓ " : ""}{entry.name}</span>
-                        <span className="mt-0.5 block text-sm text-slate-600 [overflow-wrap:anywhere]">{entry.subject}</span>
+                        <span className="mt-0.5 block text-sm text-mute [overflow-wrap:anywhere]">{entry.subject}</span>
                       </Link>
                     </li>
                   );
@@ -121,14 +121,14 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
                 <form method="get" action={`/admin/campaigns/${campaign.id}/send`} className="mt-3 flex max-w-xl flex-wrap items-end gap-2">
                   <input type="hidden" name="template" value={template.id} />
                   <div className="min-w-0 flex-1">
-                    <label htmlFor="preview-buyer" className="text-sm font-semibold text-slate-800">
+                    <label htmlFor="preview-buyer" className="text-sm font-semibold text-ink">
                       Preview as
                     </label>
                     <select
                       id="preview-buyer"
                       name="buyer"
                       defaultValue={previewBuyer.id}
-                      className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm"
+                      className="mt-1.5 block min-h-11 w-full rounded-md border border-rule-strong bg-white px-3 py-2 text-base text-ink shadow-sm"
                     >
                       {audience.ready.map((buyer) => (
                         <option key={buyer.id} value={buyer.id}>
@@ -141,22 +141,22 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
                     Show
                   </button>
                 </form>
-                <dl className="mt-4 space-y-1 rounded-lg border border-slate-200 bg-white p-4 text-sm [overflow-wrap:anywhere]">
+                <dl className="mt-4 space-y-1 rounded-lg border border-rule bg-white p-4 text-sm [overflow-wrap:anywhere]">
                   <div>
-                    <dt className="inline font-semibold text-slate-700">From: </dt>
-                    <dd className="inline text-slate-900">{from}</dd>
+                    <dt className="inline font-semibold text-ink">From: </dt>
+                    <dd className="inline text-ink">{from}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-semibold text-slate-700">Replies go to: </dt>
-                    <dd className="inline text-slate-900">{CAMPAIGN_REPLY_TO}</dd>
+                    <dt className="inline font-semibold text-ink">Replies go to: </dt>
+                    <dd className="inline text-ink">{CAMPAIGN_REPLY_TO}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-semibold text-slate-700">To: </dt>
-                    <dd className="inline text-slate-900">{firstEmail(previewBuyer.email)}</dd>
+                    <dt className="inline font-semibold text-ink">To: </dt>
+                    <dd className="inline text-ink">{firstEmail(previewBuyer.email)}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-semibold text-slate-700">Subject: </dt>
-                    <dd className="inline text-slate-900">{fillMergeTags(template.subject, values, { html: false })}</dd>
+                    <dt className="inline font-semibold text-ink">Subject: </dt>
+                    <dd className="inline text-ink">{fillMergeTags(template.subject, values, { html: false })}</dd>
                   </div>
                 </dl>
                 <div className="mt-4">
@@ -168,7 +168,7 @@ export default async function SendCampaignPage({ params, searchParams }: Props) 
                 <h2 id="step-send" className={stepHeading}>
                   3. Send
                 </h2>
-                <p className="mt-1 text-sm text-slate-700">
+                <p className="mt-1 text-sm text-ink">
                   {forSuppliers
                     ? "Each supplier gets their own copy with their name and an unsubscribe link."
                     : "Each buyer gets their own copy with their name and an unsubscribe link. Buyers who were Not contacted move to Contacted."}

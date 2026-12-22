@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { AddBox } from "@/components/admin/AddBox";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { EntityForm } from "@/components/admin/EntityForm";
 import { Field } from "@/components/admin/Field";
@@ -152,12 +153,10 @@ const STEP_COSTS_HINT: Record<PurchaseStep, string> = {
   payment: "What the bank charged for the transfer.",
 };
 
-const stepHeading = "text-xl font-bold text-navy";
-const subHeading = "font-semibold text-slate-900";
-const card = "rounded-lg border border-slate-200 bg-white p-4";
-const addBox = "mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4";
-const editToggle =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
+const stepHeading = "admin-h2";
+const subHeading = "font-semibold text-ink";
+const row = "py-4";
+const editToggle = "fold-toggle";
 
 const rateText = (value: number | string | null) => (value === null || value === undefined ? "" : String(value));
 
@@ -169,7 +168,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Step 1's fields: the supplier's quotation. A new purchase starts here. */
 function QuotationFields({ purchase, suppliers, supplierId }: { purchase: PurchaseRow | null; suppliers: Option[]; supplierId: string }) {
   return (
-    <div key={purchase?.updated_at ?? "new"} className="space-y-6">
+    <div key={purchase?.updated_at ?? "new"} className="form-fields">
       <input type="hidden" name="step" value="quotation" />
       <Field label="Supplier" name="supplier_id" type="select" required options={suppliers} defaultValue={supplierId} />
       <Field label="Quotation number" name="quotation_number" maxLength={200} defaultValue={purchase?.quotation_number} hint="The supplier's quotation or proforma invoice number." />
@@ -198,7 +197,7 @@ function QuotationFields({ purchase, suppliers, supplierId }: { purchase: Purcha
 
 function PortFields({ purchase }: { purchase: PurchaseRow }) {
   return (
-    <div key={purchase.updated_at} className="space-y-6">
+    <div key={purchase.updated_at} className="form-fields">
       <input type="hidden" name="step" value="port" />
       <Field label="Container" name="container_type" type="select" options={CONTAINER_OPTIONS} defaultValue={purchase.container_type ?? ""} />
       <Field label="Number of containers" name="container_count" inputMode="numeric" maxLength={5} defaultValue={purchase.container_count} />
@@ -214,7 +213,7 @@ function PortFields({ purchase }: { purchase: PurchaseRow }) {
 
 function DeliveryFields({ purchase }: { purchase: PurchaseRow }) {
   return (
-    <div key={purchase.updated_at} className="space-y-6">
+    <div key={purchase.updated_at} className="form-fields">
       <input type="hidden" name="step" value="delivery" />
       <Field label="Delivery date" name="delivery_date" type="date" defaultValue={purchase.delivery_date} />
       <Field label="Delivered to" name="delivered_to" maxLength={300} defaultValue={purchase.delivered_to} hint="Your warehouse, or the buyer's site." />
@@ -227,7 +226,7 @@ function PaymentFields({ purchase }: { purchase: PurchaseRow }) {
   const local = localCurrency(purchase.destination);
   const other = local === "INR" ? "dirhams" : "rupees";
   return (
-    <div key={purchase.updated_at} className="space-y-6">
+    <div key={purchase.updated_at} className="form-fields">
       <input type="hidden" name="step" value="payment" />
       <Field label="Payment date" name="payment_date" type="date" defaultValue={purchase.payment_date} />
       <Field label="Bank" name="bank_name" maxLength={200} defaultValue={purchase.bank_name} />
@@ -263,7 +262,7 @@ function PaymentFields({ purchase }: { purchase: PurchaseRow }) {
 
 function ItemFields({ purchaseId, item, products, currency }: { purchaseId: string; item: ItemRow | null; products: Option[]; currency: string }) {
   return (
-    <div className="space-y-6">
+    <div className="form-fields">
       <input type="hidden" name="purchase_id" value={purchaseId} />
       <Field label="Product" name="product_id" type="select" options={products} defaultValue={item?.product_id ?? ""} />
       <Field
@@ -293,7 +292,7 @@ function ItemFields({ purchaseId, item, products, currency }: { purchaseId: stri
 function CostFields({ purchaseId, step, cost, currency, local }: { purchaseId: string; step: PurchaseStep; cost: CostRow | null; currency: string; local: string }) {
   const kinds = STEP_COST_KINDS[step].map((value) => ({ value, label: COST_KIND_LABELS[value] }));
   return (
-    <div className="space-y-6">
+    <div className="form-fields">
       <input type="hidden" name="purchase_id" value={purchaseId} />
       <input type="hidden" name="stage" value={step} />
       <Field label="Cost" name="kind" type="select" options={kinds} defaultValue={cost?.kind ?? kinds[0].value} />
@@ -309,11 +308,11 @@ function CostFields({ purchaseId, step, cost, currency, local }: { purchaseId: s
         ]}
         defaultValue={cost?.in_purchase_currency ? "purchase" : "local"}
       />
-      <label className="flex items-start gap-3 rounded-md border border-slate-300 bg-slate-50 p-4">
+      <label className="flex items-start gap-3 rounded-md border border-rule-strong bg-tint p-4">
         <input type="checkbox" name="in_landed_cost" defaultChecked={cost?.in_landed_cost ?? true} className="mt-0.5 size-5 shrink-0 accent-navy" />
         <span>
-          <span className="block text-base font-semibold text-slate-900">Count in the landed cost</span>
-          <span className="block text-sm text-slate-600">Untick for tax you claim back, such as IGST credit or UAE VAT.</span>
+          <span className="block text-base font-semibold text-ink">Count in the landed cost</span>
+          <span className="block text-sm text-mute">Untick for tax you claim back, such as IGST credit or UAE VAT.</span>
         </span>
       </label>
     </div>
@@ -333,7 +332,7 @@ function DocumentFields({
   categories: Option[];
 }) {
   return (
-    <div className="space-y-6">
+    <div className="form-fields">
       <input type="hidden" name="purchase_id" value={purchaseId} />
       <input type="hidden" name="stage" value={step} />
       {document ? null : (
@@ -386,10 +385,12 @@ async function documentLinks(supabase: SupabaseClient, documents: DocumentRow[])
 
 function Figure({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <dt className="text-sm font-semibold text-slate-700">{label}</dt>
-      <dd className="mt-1 text-xl font-bold tabular-nums text-navy">{value}</dd>
-      {detail ? <dd className="mt-0.5 text-sm text-slate-600">{detail}</dd> : null}
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <span className="tabular-nums">{value}</span>
+        {detail ? <span className="block font-normal text-mute">{detail}</span> : null}
+      </dd>
     </div>
   );
 }
@@ -417,15 +418,15 @@ function ThreeCurrencies({ amount, purchase }: { amount: number; purchase: Purch
 /** One step of a purchase: its own fields, then its costs and its documents. */
 function StepSection({ number, step, done, children }: { number: number; step: PurchaseStep; done: boolean; children: ReactNode }) {
   return (
-    <section id={`step-${step}`} aria-labelledby={`step-${step}-heading`} className="mt-10 max-w-3xl scroll-mt-20 border-t-4 border-navy/15 pt-6">
+    <section id={`step-${step}`} aria-labelledby={`step-${step}-heading`} className="mt-12 max-w-3xl scroll-mt-20 border-t-2 border-navy pt-5 first:mt-0">
       <h2 id={`step-${step}-heading`} className={stepHeading}>
-        <span className="mr-2 inline-grid size-8 place-items-center rounded-full bg-navy text-base text-white" aria-hidden="true">
-          {done ? "✓" : number}
+        <span className={done ? "text-green-700" : undefined} aria-hidden="true">
+          {done ? "✓" : `${number}.`}{" "}
         </span>
         <span className="sr-only">Step {number}: </span>
         {PURCHASE_STEP_LABELS[step]}
       </h2>
-      <p className="mt-1 text-slate-600">{STEP_INTROS[step]}</p>
+      <p className="mt-1 text-mute">{STEP_INTROS[step]}</p>
       {children}
     </section>
   );
@@ -445,7 +446,7 @@ export default async function PurchasePage({ params, searchParams }: Props) {
     const preselected = typeof wanted === "string" && supplierRows.some((row) => row.id === wanted) ? wanted : "";
     return (
       <>
-        <Link href="/admin/purchases" className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href="/admin/purchases" className="back-link">
           All purchases
         </Link>
         <div className="mt-3">
@@ -455,14 +456,14 @@ export default async function PurchasePage({ params, searchParams }: Props) {
           />
         </div>
         {supplierRows.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+          <p className="admin-empty">
             Add the supplier first.{" "}
             <Link href="/admin/suppliers/new" className="font-semibold text-navy underline underline-offset-4">
               New supplier
             </Link>
           </p>
         ) : (
-          <div className="mt-8 max-w-2xl">
+          <div className="mt-8 max-w-3xl">
             <EntityForm action={savePurchase} listHref="/admin/purchases">
               <QuotationFields purchase={null} suppliers={supplierOptions} supplierId={preselected} />
             </EntityForm>
@@ -556,21 +557,21 @@ export default async function PurchasePage({ params, searchParams }: Props) {
     return (
       <div className="mt-6">
         <h3 className={subHeading}>Costs</h3>
-        <p className="text-sm text-slate-600">{STEP_COSTS_HINT[step]}</p>
+        <p className="text-sm text-mute">{STEP_COSTS_HINT[step]}</p>
         {list.length === 0 ? (
-          <p className="mt-2 text-slate-600">No costs at this step yet.</p>
+          <p className="mt-2 text-mute">No costs at this step yet.</p>
         ) : (
           <>
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-3 divide-y divide-rule border-y border-rule">
               {list.map((cost) => {
                 const amount = Number(cost.amount);
                 return (
-                  <li key={cost.id} className={card}>
+                  <li key={cost.id} className={row}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <p className="font-semibold text-slate-900">{COST_KIND_LABELS[cost.kind as CostKind] ?? cost.kind}</p>
-                        {cost.description ? <p className="text-sm text-slate-700">{cost.description}</p> : null}
-                        <p className="mt-1 tabular-nums text-slate-900">
+                        <p className="font-semibold text-ink">{COST_KIND_LABELS[cost.kind as CostKind] ?? cost.kind}</p>
+                        {cost.description ? <p className="text-sm text-ink">{cost.description}</p> : null}
+                        <p className="mt-1 tabular-nums text-ink">
                           {cost.in_purchase_currency ? (
                             <>
                               {formatMoney(amount, currency)} = {formatMoney(toLocal(cost), local)}
@@ -578,7 +579,7 @@ export default async function PurchasePage({ params, searchParams }: Props) {
                           ) : (
                             formatMoney(amount, local)
                           )}
-                          {cost.in_landed_cost ? null : <span className="ml-2 text-sm text-slate-600">(not counted in the landed cost)</span>}
+                          {cost.in_landed_cost ? null : <span className="ml-2 text-sm text-mute">(not counted in the landed cost)</span>}
                         </p>
                       </div>
                       <NoteDeleteButton id={cost.id} action={deletePurchaseCost} noun="cost" />
@@ -595,19 +596,14 @@ export default async function PurchasePage({ params, searchParams }: Props) {
                 );
               })}
             </ul>
-            <p className="mt-2 text-sm font-semibold tabular-nums text-slate-800">Counted at this step: {formatMoney(total, local)}</p>
+            <p className="mt-2 text-sm font-semibold tabular-nums text-ink">Counted at this step: {formatMoney(total, local)}</p>
           </>
         )}
-        <div className={addBox}>
-          <h4 id={`add-cost-${step}-heading`} className={subHeading}>
-            Add a cost
-          </h4>
-          <div className="mt-4" role="region" aria-labelledby={`add-cost-${step}-heading`}>
-            <EntityForm key={`cost-${step}-${list.length}-${list.at(-1)?.id ?? "none"}`} action={savePurchaseCost} listHref={purchaseHref} submitLabel="Add cost">
-              <CostFields purchaseId={purchase.id} step={step} cost={null} currency={currency} local={local} />
-            </EntityForm>
-          </div>
-        </div>
+        <AddBox title="Add a cost">
+          <EntityForm key={`cost-${step}-${list.length}-${list.at(-1)?.id ?? "none"}`} action={savePurchaseCost} listHref={purchaseHref} submitLabel="Add cost">
+            <CostFields purchaseId={purchase.id} step={step} cost={null} currency={currency} local={local} />
+          </EntityForm>
+        </AddBox>
       </div>
     );
   }
@@ -624,27 +620,27 @@ export default async function PurchasePage({ params, searchParams }: Props) {
           </Link>
         </div>
         {list.length === 0 ? (
-          <p className="mt-1 text-slate-600">No documents at this step yet.</p>
+          <p className="mt-1 text-mute">No documents at this step yet.</p>
         ) : (
           <div className="mt-2 space-y-4">
             {groups.map((group) => (
               <div key={group.category?.id ?? "none"}>
-                <h4 className="text-sm font-semibold text-slate-600">
+                <h4 className="text-sm font-semibold text-mute">
                   {group.category?.name ?? "No category"} <span className="font-normal normal-case">({group.documents.length})</span>
                 </h4>
-                <ul className="mt-2 space-y-3">
+                <ul className="mt-2 divide-y divide-rule border-y border-rule">
                   {group.documents.map((document) => {
                     const link = links.get(document.id);
                     return (
-                      <li key={document.id} className={card}>
+                      <li key={document.id} className={row}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 [overflow-wrap:anywhere]">
-                            <p className="font-semibold text-slate-900">{document.title}</p>
-                            <p className="text-sm text-slate-600">
+                            <p className="font-semibold text-ink">{document.title}</p>
+                            <p className="text-sm text-mute">
                               {displayName(document.file_path)}
                               {document.document_date ? ` · ${formatDate(document.document_date)}` : null}
                             </p>
-                            {document.notes ? <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{document.notes}</p> : null}
+                            {document.notes ? <p className="mt-1 whitespace-pre-line text-sm text-ink">{document.notes}</p> : null}
                             {link ? (
                               <a href={link.url} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4">
                                 Download<span className="sr-only"> {document.title}</span>
@@ -671,28 +667,23 @@ export default async function PurchasePage({ params, searchParams }: Props) {
             ))}
           </div>
         )}
-        <div className={addBox}>
-          <h4 id={`add-document-${step}-heading`} className={subHeading}>
-            Add a document
-          </h4>
-          <div className="mt-4" role="region" aria-labelledby={`add-document-${step}-heading`}>
-            <EntityForm
-              key={`document-${step}-${list.length}-${list.map((document) => document.id).join(",")}`}
-              action={savePurchaseDocument}
-              listHref={purchaseHref}
-              submitLabel="Add document"
-            >
-              <DocumentFields purchaseId={purchase.id} step={step} document={null} categories={categoryOptions} />
-            </EntityForm>
-          </div>
-        </div>
+        <AddBox title="Add a document">
+          <EntityForm
+            key={`document-${step}-${list.length}-${list.map((document) => document.id).join(",")}`}
+            action={savePurchaseDocument}
+            listHref={purchaseHref}
+            submitLabel="Add document"
+          >
+            <DocumentFields purchaseId={purchase.id} step={step} document={null} categories={categoryOptions} />
+          </EntityForm>
+        </AddBox>
       </div>
     );
   }
 
   function stepForm(fields: ReactNode, open: boolean) {
     return (
-      <details className="mt-4 rounded-lg border border-slate-200 bg-white p-4" open={open}>
+      <details className="mt-3" open={open}>
         <summary className={editToggle}>Details of this step</summary>
         <div className="mt-3">
           <EntityForm action={savePurchase} id={purchase.id} listHref="/admin/purchases">
@@ -712,7 +703,7 @@ export default async function PurchasePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href="/admin/purchases" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/purchases" className="back-link">
         All purchases
       </Link>
       <div className="mt-3">
@@ -722,7 +713,7 @@ export default async function PurchasePage({ params, searchParams }: Props) {
           action={<PurchaseStatusBadge status={purchase.status} />}
         />
       </div>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-ink">
         <Link href={`/admin/suppliers/${purchase.supplier_id}`} className="inline-flex min-h-11 items-center font-semibold text-navy underline underline-offset-4">
           {supplierName}
         </Link>
@@ -730,18 +721,15 @@ export default async function PurchasePage({ params, searchParams }: Props) {
       </p>
 
       <nav aria-label="Steps of this purchase" className="mt-4">
-        <ol className="grid gap-2 sm:grid-cols-5">
+        <ol className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           {PURCHASE_STEPS.map((step, index) => (
             <li key={step}>
               <a
                 href={`#step-${step}`}
-                className="flex min-h-11 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-slate-50"
+                className={`flex min-h-11 gap-1.5 border-t-4 pt-2 text-sm font-semibold hover:underline ${stepDone[step] ? "border-green-700 text-ink" : "border-rule-strong text-mute"}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`inline-grid size-6 shrink-0 place-items-center rounded-full text-xs ${stepDone[step] ? "bg-green-700 text-white" : "bg-slate-200 text-slate-800"}`}
-                >
-                  {stepDone[step] ? "✓" : index + 1}
+                <span aria-hidden="true" className={stepDone[step] ? "text-green-700" : undefined}>
+                  {stepDone[step] ? "✓" : `${index + 1}.`}
                 </span>
                 <span>
                   {PURCHASE_STEP_LABELS[step]}
@@ -750,173 +738,165 @@ export default async function PurchasePage({ params, searchParams }: Props) {
               </a>
             </li>
           ))}
-          <li>
-            <a href="#final-price" className="flex min-h-11 items-center rounded-md border border-navy bg-navy px-3 py-2 text-sm font-semibold text-white">
-              Final price per m²
-            </a>
-          </li>
         </ol>
       </nav>
 
-      <StepSection number={1} step="quotation" done={stepDone.quotation}>
-        {stepForm(<QuotationFields purchase={purchase} suppliers={supplierOptions} supplierId={purchase.supplier_id} />, false)}
+      <div className="record">
+        <section id="final-price" aria-labelledby="final-heading" className="record-side scroll-mt-20 xl:sticky xl:top-6 xl:self-start">
+          <h2 id="final-heading" className={stepHeading}>
+            Final price
+          </h2>
+          <p className="mt-1 text-sm text-ink">
+            {hasBankRate
+              ? `At the bank's rate: 1 ${currency} = ${formatQuantity(rate, 6)} ${local}.`
+              : `Estimate at the expected rate (1 ${currency} = ${formatQuantity(rate, 6)} ${local}). Enter the bank's rate in step 4 for the final price.`}{" "}
+            Costs are shared between the products in proportion to their value.
+          </p>
 
-        <section aria-labelledby="items-heading" className="mt-6">
-          <h3 id="items-heading" className={subHeading}>
-            Products
-          </h3>
-          {items.length === 0 ? (
-            <p className="mt-2 text-slate-600">No products yet. Add what the supplier quoted below.</p>
+          {sums.landedPerSqm !== null ? (
+            <div className="mt-4">
+              <p className="text-sm font-semibold text-ink">Landed cost per m², all products</p>
+              <p className="mt-1 font-site text-[1.75rem] leading-tight font-extrabold tracking-[-0.03em] text-navy">
+                <ThreeCurrencies amount={sums.landedPerSqm} purchase={purchase} />
+              </p>
+              {quotedSums && quotedSums.landedPerSqm !== null ? (
+                <p className="mt-1 text-sm text-mute">
+                  At the expected rate it would have been {formatMoney(quotedSums.landedPerSqm, local)} per m² (
+                  {sums.landedPerSqm >= quotedSums.landedPerSqm ? "+" : "−"}
+                  {formatMoney(Math.abs(sums.landedPerSqm - quotedSums.landedPerSqm), local)}).
+                </p>
+              ) : null}
+              {missingRate ? <p className="mt-1 text-sm text-mute">Add the missing rates in step 4 to see every currency.</p> : null}
+            </div>
           ) : (
-            <ul className="mt-3 space-y-3">
+            <p className="mt-4 text-mute">Add the products in step 1 to see the price per m².</p>
+          )}
+
+          {sums.lines.length > 1 ? (
+            <ul className="mt-4 space-y-3">
               {items.map((item) => {
                 const line = lineSums.get(item.id);
+                if (!line) return null;
                 return (
-                  <li key={item.id} className={card}>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <p className="font-semibold text-slate-900">{itemName(item)}</p>
-                        {item.description && item.products ? <p className="text-sm text-slate-700">{item.description}</p> : null}
-                      </div>
-                      <NoteDeleteButton id={item.id} action={deletePurchaseItem} noun="product line" />
-                    </div>
-                    {line ? (
-                      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                        <div>
-                          <dt className="text-slate-600">Quantity</dt>
-                          <dd className="tabular-nums text-slate-900">
-                            {formatQuantity(line.rolls, 0)} rolls × {formatQuantity(Number(item.sqm_per_roll), 3)} m² = {formatQuantity(line.area)} m²
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-600">Supplier price</dt>
-                          <dd className="tabular-nums text-slate-900">
-                            {formatMoney(line.pricePerSqm, currency, 4)} / m²
-                            <span className="block">{formatMoney(line.pricePerRoll, currency)} / roll</span>
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-600">Goods</dt>
-                          <dd className="tabular-nums text-slate-900">
-                            {formatMoney(line.goods, currency)}
-                            <span className="block">{formatMoney(line.goodsLocal, local)}</span>
-                          </dd>
-                        </div>
-                      </dl>
-                    ) : null}
-                    <details className="mt-2">
-                      <summary className={editToggle}>Edit this product line</summary>
-                      <div className="mt-3">
-                        <EntityForm action={savePurchaseItem} id={item.id} listHref={purchaseHref}>
-                          <ItemFields purchaseId={purchase.id} item={item} products={productOptions} currency={currency} />
-                        </EntityForm>
-                      </div>
-                    </details>
+                  <li key={item.id} className={row}>
+                    <p className="font-semibold text-ink [overflow-wrap:anywhere]">{itemName(item)}</p>
+                    {item.description && item.products ? <p className="text-sm text-ink">{item.description}</p> : null}
+                    <p className="mt-1 font-semibold tabular-nums text-navy">
+                      <ThreeCurrencies amount={line.landedPerSqm} purchase={purchase} /> <span className="font-normal text-mute">per m²</span>
+                    </p>
+                    <p className="text-sm tabular-nums text-mute">
+                      {formatMoney(line.landedPerRoll, local)} per roll · {formatQuantity(line.area)} m²
+                    </p>
                   </li>
                 );
               })}
             </ul>
-          )}
-          <div className={addBox}>
-            <h4 id="add-item-heading" className={subHeading}>
-              Add a product
-            </h4>
-            <div className="mt-4" role="region" aria-labelledby="add-item-heading">
-              {/* A new key after each saved line brings the form back empty. */}
-              <EntityForm key={`item-${items.length}-${items.at(-1)?.id ?? "none"}`} action={savePurchaseItem} listHref={purchaseHref} submitLabel="Add product">
-                <ItemFields purchaseId={purchase.id} item={null} products={productOptions} currency={currency} />
-              </EntityForm>
-            </div>
-          </div>
+          ) : null}
+
+          <dl className="record-facts mt-5">
+            <Figure label="Quantity" value={`${formatQuantity(sums.area)} m²`} detail={`${formatQuantity(sums.rolls, 0)} rolls`} />
+            <Figure label="Goods" value={formatMoney(sums.goodsLocal, local)} detail={formatMoney(sums.goods, currency)} />
+            {stepCosts.map(({ step, total }) => (
+              <Figure key={step} label={`Costs: ${PURCHASE_STEP_LABELS[step].toLowerCase()}`} value={formatMoney(total, local)} />
+            ))}
+            <Figure
+              label="Landed cost"
+              value={formatMoney(sums.landed, local)}
+              detail={sums.excludedCosts > 0 ? `Not counted (tax claimed back): ${formatMoney(sums.excludedCosts, local)}` : "Goods plus counted costs"}
+            />
+          </dl>
         </section>
+        <div className="record-main">
+          <StepSection number={1} step="quotation" done={stepDone.quotation}>
+            {stepForm(<QuotationFields purchase={purchase} suppliers={supplierOptions} supplierId={purchase.supplier_id} />, false)}
 
-        {costsBlock("quotation")}
-        {documentsBlock("quotation")}
-      </StepSection>
+            <section aria-labelledby="items-heading" className="mt-6">
+              <h3 id="items-heading" className={subHeading}>
+                Products
+              </h3>
+              {items.length === 0 ? (
+                <p className="mt-2 text-mute">No products yet. Add what the supplier quoted below.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-rule border-y border-rule">
+                  {items.map((item) => {
+                    const line = lineSums.get(item.id);
+                    return (
+                      <li key={item.id} className={row}>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 [overflow-wrap:anywhere]">
+                            <p className="font-semibold text-ink">{itemName(item)}</p>
+                            {item.description && item.products ? <p className="text-sm text-ink">{item.description}</p> : null}
+                          </div>
+                          <NoteDeleteButton id={item.id} action={deletePurchaseItem} noun="product line" />
+                        </div>
+                        {line ? (
+                          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                            <div>
+                              <dt className="text-mute">Quantity</dt>
+                              <dd className="tabular-nums text-ink">
+                                {formatQuantity(line.rolls, 0)} rolls × {formatQuantity(Number(item.sqm_per_roll), 3)} m² = {formatQuantity(line.area)} m²
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-mute">Supplier price</dt>
+                              <dd className="tabular-nums text-ink">
+                                {formatMoney(line.pricePerSqm, currency, 4)} / m²
+                                <span className="block">{formatMoney(line.pricePerRoll, currency)} / roll</span>
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-mute">Goods</dt>
+                              <dd className="tabular-nums text-ink">
+                                {formatMoney(line.goods, currency)}
+                                <span className="block">{formatMoney(line.goodsLocal, local)}</span>
+                              </dd>
+                            </div>
+                          </dl>
+                        ) : null}
+                        <details className="mt-2">
+                          <summary className={editToggle}>Edit this product line</summary>
+                          <div className="mt-3">
+                            <EntityForm action={savePurchaseItem} id={item.id} listHref={purchaseHref}>
+                              <ItemFields purchaseId={purchase.id} item={item} products={productOptions} currency={currency} />
+                            </EntityForm>
+                          </div>
+                        </details>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <AddBox title="Add a product" startOpen={items.length === 0}>
+                {/* A new key after each saved line brings the form back empty. */}
+                <EntityForm key={`item-${items.length}-${items.at(-1)?.id ?? "none"}`} action={savePurchaseItem} listHref={purchaseHref} submitLabel="Add product">
+                  <ItemFields purchaseId={purchase.id} item={null} products={productOptions} currency={currency} />
+                </EntityForm>
+              </AddBox>
+            </section>
 
-      <StepSection number={2} step="port" done={stepDone.port}>
-        {stepForm(<PortFields purchase={purchase} />, !stepDone.port && stepDone.quotation)}
-        {costsBlock("port")}
-        {documentsBlock("port")}
-      </StepSection>
+            {costsBlock("quotation")}
+            {documentsBlock("quotation")}
+          </StepSection>
 
-      <StepSection number={3} step="delivery" done={stepDone.delivery}>
-        {stepForm(<DeliveryFields purchase={purchase} />, !stepDone.delivery && stepDone.port)}
-        {costsBlock("delivery")}
-        {documentsBlock("delivery")}
-      </StepSection>
+          <StepSection number={2} step="port" done={stepDone.port}>
+            {stepForm(<PortFields purchase={purchase} />, !stepDone.port && stepDone.quotation)}
+            {costsBlock("port")}
+            {documentsBlock("port")}
+          </StepSection>
 
-      <StepSection number={4} step="payment" done={stepDone.payment}>
-        {stepForm(<PaymentFields purchase={purchase} />, !stepDone.payment || missingRate)}
-        {costsBlock("payment")}
-        {documentsBlock("payment")}
-      </StepSection>
+          <StepSection number={3} step="delivery" done={stepDone.delivery}>
+            {stepForm(<DeliveryFields purchase={purchase} />, !stepDone.delivery && stepDone.port)}
+            {costsBlock("delivery")}
+            {documentsBlock("delivery")}
+          </StepSection>
 
-      <section id="final-price" aria-labelledby="final-heading" className="mt-10 max-w-3xl scroll-mt-20 rounded-xl border-2 border-navy bg-slate-50 p-4 sm:p-6">
-        <h2 id="final-heading" className={stepHeading}>
-          Final price
-        </h2>
-        <p className="mt-1 text-sm text-slate-700">
-          {hasBankRate
-            ? `At the bank's rate: 1 ${currency} = ${formatQuantity(rate, 6)} ${local}.`
-            : `Estimate at the expected rate (1 ${currency} = ${formatQuantity(rate, 6)} ${local}). Enter the bank's rate in step 4 for the final price.`}{" "}
-          Costs are shared between the products in proportion to their value.
-        </p>
-
-        {sums.landedPerSqm !== null ? (
-          <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4">
-            <p className="text-sm font-semibold text-slate-700">Landed cost per m², all products</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-navy">
-              <ThreeCurrencies amount={sums.landedPerSqm} purchase={purchase} />
-            </p>
-            {quotedSums && quotedSums.landedPerSqm !== null ? (
-              <p className="mt-1 text-sm text-slate-600">
-                At the expected rate it would have been {formatMoney(quotedSums.landedPerSqm, local)} per m² (
-                {sums.landedPerSqm >= quotedSums.landedPerSqm ? "+" : "−"}
-                {formatMoney(Math.abs(sums.landedPerSqm - quotedSums.landedPerSqm), local)}).
-              </p>
-            ) : null}
-            {missingRate ? <p className="mt-1 text-sm text-slate-600">Add the missing rates in step 4 to see every currency.</p> : null}
-          </div>
-        ) : (
-          <p className="mt-4 text-slate-600">Add the products in step 1 to see the price per m².</p>
-        )}
-
-        {sums.lines.length > 1 ? (
-          <ul className="mt-4 space-y-3">
-            {items.map((item) => {
-              const line = lineSums.get(item.id);
-              if (!line) return null;
-              return (
-                <li key={item.id} className={card}>
-                  <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{itemName(item)}</p>
-                  {item.description && item.products ? <p className="text-sm text-slate-700">{item.description}</p> : null}
-                  <p className="mt-1 font-semibold tabular-nums text-navy">
-                    <ThreeCurrencies amount={line.landedPerSqm} purchase={purchase} /> <span className="font-normal text-slate-600">per m²</span>
-                  </p>
-                  <p className="text-sm tabular-nums text-slate-600">
-                    {formatMoney(line.landedPerRoll, local)} per roll · {formatQuantity(line.area)} m²
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Figure label="Quantity" value={`${formatQuantity(sums.area)} m²`} detail={`${formatQuantity(sums.rolls, 0)} rolls`} />
-          <Figure label="Goods" value={formatMoney(sums.goodsLocal, local)} detail={formatMoney(sums.goods, currency)} />
-          {stepCosts.map(({ step, total }) => (
-            <Figure key={step} label={`Costs: ${PURCHASE_STEP_LABELS[step].toLowerCase()}`} value={formatMoney(total, local)} />
-          ))}
-          <Figure
-            label="Landed cost"
-            value={formatMoney(sums.landed, local)}
-            detail={sums.excludedCosts > 0 ? `Not counted (tax claimed back): ${formatMoney(sums.excludedCosts, local)}` : "Goods plus counted costs"}
-          />
-        </dl>
-      </section>
-
+          <StepSection number={4} step="payment" done={stepDone.payment}>
+            {stepForm(<PaymentFields purchase={purchase} />, !stepDone.payment || missingRate)}
+            {costsBlock("payment")}
+            {documentsBlock("payment")}
+          </StepSection>
+        </div>
+      </div>
       <div className="mt-10 max-w-2xl">
         <DeleteButton
           id={purchase.id}

@@ -14,7 +14,7 @@ export function shortDate(iso: string | null, now = new Date()): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
 }
 
-const chip = "inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold";
+const chip = "inline-flex max-w-full items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold";
 
 /** A small "Buyer: <company>" / "Supplier: <name>" label; a link to their page unless `plain`. */
 export function ContactChip({ contact, plain = false }: { contact: LinkedContact; plain?: boolean }) {

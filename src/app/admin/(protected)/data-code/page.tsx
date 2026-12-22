@@ -38,13 +38,13 @@ export default async function DataCodePage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Link href="/admin" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin" className="back-link">
         Dashboard
       </Link>
       <div className="mt-3">
         <PageHeader title={target.purpose === "export" ? "Enter the export code" : "Enter the list code"} intro={intro} />
       </div>
-      <div className="mt-6 max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="mt-6 max-w-md rounded-lg border border-rule bg-white p-6 shadow-sm">
         <DataCodeForm next={target.next} purpose={target.purpose} what={target.what} alreadyUnlocked={unlocked} />
       </div>
     </>

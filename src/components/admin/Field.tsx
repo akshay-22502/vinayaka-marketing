@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 import { useFormErrors } from "./EntityForm";
 
 export const controlClass =
-  "mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm placeholder:text-slate-500 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-red-600";
+  "mt-1.5 block min-h-11 w-full rounded-md border border-rule-strong bg-white px-3 py-2 text-base text-ink shadow-sm placeholder:text-slate-500 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-red-600";
 
 type Option = { value: string; label: string };
 
@@ -26,6 +26,8 @@ type Props = {
   inputMode?: "numeric" | "decimal" | "text" | "email" | "tel";
   placeholder?: string;
   spellCheck?: boolean;
+  /** Takes the whole line in a two-column form. A text area always does unless told not to. */
+  wide?: boolean;
 };
 
 /**
@@ -48,6 +50,7 @@ export function Field({
   placeholder,
   spellCheck,
   autoComplete = "off",
+  wide,
 }: Props) {
   const errors = useFormErrors();
   const error = errorOverride ?? errors[name];
@@ -94,9 +97,9 @@ export function Field({
   }
 
   return (
-    <div>
+    <div data-span={wide ?? type === "textarea" ? "full" : "half"}>
       <div className="flex items-baseline gap-1">
-        <label htmlFor={id} className="text-sm font-semibold text-slate-800">
+        <label htmlFor={id} className="text-sm font-semibold text-ink">
           {label}
         </label>
         {required ? (
@@ -105,12 +108,12 @@ export function Field({
           </span>
         ) : null}
       </div>
+      {control}
       {hint ? (
-        <p id={hintId} className="mt-0.5 text-sm text-slate-600">
+        <p id={hintId} className="mt-1.5 text-sm text-mute">
           {hint}
         </p>
       ) : null}
-      {control}
       {error ? (
         <p id={errorId} role="alert" className="mt-1.5 text-sm font-medium text-red-700">
           {error}

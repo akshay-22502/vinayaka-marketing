@@ -9,9 +9,9 @@ export function PageHeader({ title, intro, action }: { title: string; intro?: st
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="admin-title min-w-0 break-words">{title}</h1>
-        {action ? <div className="page-action flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
+        {action ? <div className="page-action flex flex-wrap items-center gap-2">{action}</div> : null}
       </div>
-      {intro ? <p className="mt-1.5 max-w-[65ch] text-sm text-slate-600 sm:text-[15px]">{intro}</p> : null}
+      {intro ? <p className="mt-1.5 max-w-[65ch] text-sm text-mute sm:text-[15px]">{intro}</p> : null}
     </div>
   );
 }

@@ -31,7 +31,7 @@ const NOTES: Record<string, { text: string; good: boolean }> = {
 };
 
 const smallButton =
-  "inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-navy hover:bg-slate-50";
+  "btn-sm";
 
 /**
  * "Buyer portal" on a buyer's page: who at this company can sign in to /portal, with their role and
@@ -51,11 +51,11 @@ export function PortalAccessSection({
   const shown = note ? NOTES[note] : undefined;
   const live = members.filter((m) => m.status !== "removed");
   return (
-    <section aria-labelledby="portal-heading" className="mt-10 max-w-2xl scroll-mt-6">
-      <h2 id="portal-heading" className="text-lg font-semibold text-navy">
+    <section id="portal" aria-labelledby="portal-heading" className="record-section">
+      <h2 id="portal-heading" className="admin-h2">
         Buyer portal
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-mute">
         People here can sign in at /portal with a code emailed to them, and see only this company&apos;s own information.
       </p>
       {shown ? (
@@ -68,14 +68,14 @@ export function PortalAccessSection({
       ) : null}
 
       {members.length === 0 ? (
-        <p className="mt-3 text-slate-600">Nobody has portal access yet.</p>
+        <p className="mt-3 text-mute">Nobody has portal access yet.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+        <ul className="mt-3 divide-y divide-rule border-y border-rule">
           {members.map((member) => (
             <li key={member.id} className="py-4">
-              <p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{member.name || member.email}</p>
-              {member.name ? <p className="text-sm text-slate-700 [overflow-wrap:anywhere]">{member.email}</p> : null}
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="font-semibold text-ink [overflow-wrap:anywhere]">{member.name || member.email}</p>
+              {member.name ? <p className="text-sm text-ink [overflow-wrap:anywhere]">{member.email}</p> : null}
+              <p className="mt-1 text-sm text-mute">
                 {PORTAL_ROLE_LABELS[member.role]} · {PORTAL_MEMBER_STATUS_LABELS[member.status]}
                 {member.last_sign_in_at ? ` · Last signed in ${formatDateTimeIst(member.last_sign_in_at)}` : ` · Invited ${formatDateTimeIst(member.invited_at)}`}
               </p>
@@ -83,9 +83,9 @@ export function PortalAccessSection({
                 {member.status !== "removed" ? (
                   <form action={setPortalMemberRole} className="flex items-end gap-2">
                     <input type="hidden" name="id" value={member.id} />
-                    <label className="text-sm font-semibold text-slate-800">
+                    <label className="text-sm font-semibold text-ink">
                       <span className="sr-only">Role for {member.email}</span>
-                      <select name="role" defaultValue={member.role} className="block min-h-11 rounded-md border border-slate-300 bg-white px-2 text-sm">
+                      <select name="role" defaultValue={member.role} className="block min-h-11 rounded-md border border-rule-strong bg-white px-2 text-sm">
                         {PORTAL_ROLES.map((role) => (
                           <option key={role} value={role}>
                             {PORTAL_ROLE_LABELS[role]}
@@ -118,7 +118,7 @@ export function PortalAccessSection({
         </ul>
       )}
 
-      <h3 className="mt-6 font-semibold text-slate-900">Invite someone</h3>
+      <h3 className="mt-6 font-semibold text-ink">Invite someone</h3>
       <div className="mt-3">
         <InvitePortalForm buyerId={buyerId} people={people} hasOwner={live.some((m) => m.role === "owner")} />
       </div>

@@ -59,13 +59,13 @@ function QuoteFields({
   supplierId: string;
 }) {
   return (
-    <div key={quote?.updated_at ?? "new"} className="space-y-6">
+    <div key={quote?.updated_at ?? "new"} className="form-fields">
       <input type="hidden" name="comparison_id" value={comparison.id} />
       <Field label="Supplier" name="supplier_id" type="select" required options={suppliers} defaultValue={supplierId} />
       <Field label="What they offer" name="product_offered" maxLength={500} defaultValue={quote?.product_offered} hint="As the supplier describes it, for example HDPE smooth 1.5 mm, GRI-GM13." />
 
-      <fieldset className="space-y-6 rounded-lg border border-slate-300 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-800">Price</legend>
+      <fieldset className="space-y-6 rounded-lg border border-rule-strong p-4">
+        <legend className="px-1 text-sm font-semibold text-ink">Price</legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Price" name="unit_price" required inputMode="decimal" maxLength={20} defaultValue={text(quote?.unit_price)} />
           <Field
@@ -90,8 +90,8 @@ function QuoteFields({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-6 rounded-lg border border-slate-300 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-800">Delivery</legend>
+      <fieldset className="space-y-6 rounded-lg border border-rule-strong p-4">
+        <legend className="px-1 text-sm font-semibold text-ink">Delivery</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Delivery terms"
@@ -191,7 +191,7 @@ export default async function SupplierQuotePage({ params, searchParams }: Props)
   ];
   const backHref = `/admin/supplier-quotes/${comparison.id}`;
   const back = (
-    <Link href={backHref} className="text-sm font-semibold text-navy underline underline-offset-4">
+    <Link href={backHref} className="back-link">
       Back to {comparison.title}
     </Link>
   );
@@ -205,7 +205,7 @@ export default async function SupplierQuotePage({ params, searchParams }: Props)
         <div className="mt-3">
           <PageHeader title="Add a supplier quote" intro={`For ${comparison.title}. Type the prices as the supplier quoted them; the comparison turns them into ${comparison.currency} per m².`} />
         </div>
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-3xl">
           <EntityForm action={saveSupplierQuote} listHref={backHref} submitLabel="Save and compare">
             <QuoteFields comparison={comparison} quote={null} suppliers={suppliers} supplierId={supplierId} />
           </EntityForm>
@@ -238,27 +238,27 @@ export default async function SupplierQuotePage({ params, searchParams }: Props)
         </p>
       </div>
 
-      <section aria-labelledby="purchase-heading" className="mt-6 max-w-2xl rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <h2 id="purchase-heading" className="text-lg font-semibold text-navy">
+      <section aria-labelledby="purchase-heading" className="mt-6 max-w-2xl rounded-md bg-tint p-4 sm:p-5">
+        <h2 id="purchase-heading" className="admin-h2">
           Go ahead with this supplier
         </h2>
         {quote.purchase_id ? (
-          <p className="mt-2 text-slate-800">
+          <p className="mt-2 text-ink">
             A purchase was started from this quote.{" "}
             <Link href={`/admin/purchases/${quote.purchase_id}`} className="font-semibold text-navy underline underline-offset-4">
               Open the purchase
             </Link>
           </p>
         ) : line === null ? (
-          <p className="mt-2 text-slate-700">Add the roll width and length below to start a purchase from this quote: a purchase is counted in rolls.</p>
+          <p className="mt-2 text-ink">Add the roll width and length below to start a purchase from this quote: a purchase is counted in rolls.</p>
         ) : (
           <div className="mt-3">
-            <p className="mb-4 text-sm text-slate-700">
+            <p className="mb-4 text-sm text-ink">
               Marks this quote accepted and starts a purchase in Purchases with this supplier, the quotation&rsquo;s terms and one product line at the quoted price. You then follow it through port, delivery and payment there.
             </p>
             <EntityForm action={startPurchaseFromQuote} listHref={backHref} submitLabel="Start the purchase">
               <input type="hidden" name="quote_id" value={quote.id} />
-              <div className="space-y-6">
+              <div className="form-fields">
                 <Field
                   label="Bought by"
                   name="destination"
@@ -293,7 +293,7 @@ export default async function SupplierQuotePage({ params, searchParams }: Props)
       </section>
 
       <section aria-labelledby="quote-heading" className="mt-10 max-w-2xl">
-        <h2 id="quote-heading" className="text-lg font-semibold text-navy">
+        <h2 id="quote-heading" className="admin-h2">
           Quote details
         </h2>
         {sums.missing.length > 0 ? (

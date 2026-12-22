@@ -72,7 +72,7 @@ async function companyOptions(supabase: Awaited<ReturnType<typeof requireAdmin>>
 
 function PersonFields({ person, company, companies }: { person: PersonRow | null; company: CompanyRef | null; companies: CompanyOption[] }) {
   return (
-    <div key={person?.updated_at ?? "new"} className="space-y-6">
+    <div key={person?.updated_at ?? "new"} className="form-fields">
       <Field
         label="Company"
         name="company"
@@ -94,7 +94,7 @@ function PersonFields({ person, company, companies }: { person: PersonRow | null
       <Field label="LinkedIn" name="linkedin" maxLength={300} spellCheck={false} defaultValue={person?.linkedin} hint="Their profile address, for example linkedin.com/in/name." />
       <Field label="Address" name="address" type="textarea" rows={3} maxLength={500} defaultValue={person?.address} hint="Only when they sit somewhere other than the company's address." />
       <Field label="Notes" name="notes" type="textarea" rows={4} maxLength={5000} defaultValue={person?.notes} hint="For example how you met, languages, best time to call." />
-      <div className="flex items-start gap-3 rounded-md border border-slate-300 bg-slate-50 p-4">
+      <div className="flex items-start gap-3 rounded-md border border-rule-strong bg-tint p-4">
         <input
           id="person-primary"
           type="checkbox"
@@ -104,10 +104,10 @@ function PersonFields({ person, company, companies }: { person: PersonRow | null
           className="mt-0.5 size-5 shrink-0 accent-navy"
         />
         <div>
-          <label htmlFor="person-primary" className="block text-base font-semibold text-slate-900">
+          <label htmlFor="person-primary" className="block text-base font-semibold text-ink">
             Main contact
           </label>
-          <p id="person-primary-hint" className="text-sm text-slate-600">
+          <p id="person-primary-hint" className="text-sm text-mute">
             Campaign emails greet the main contact by first name, and quotations are addressed to them. The first person added to a company becomes the main
             contact by itself.
           </p>
@@ -130,13 +130,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
     const back = known ? companyHref(known) : "/admin/people";
     return (
       <>
-        <Link href={back} className="text-sm font-semibold text-navy underline underline-offset-4">
+        <Link href={back} className="back-link">
           {companyName ? `Back to ${companyName}` : "All people"}
         </Link>
         <div className="mt-3">
           <PageHeader title="Add a person" intro={companyName ? `At ${companyName}.` : "Someone at one of your buyers or suppliers."} />
         </div>
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-3xl">
           <EntityForm action={savePerson} listHref={back}>
             <PersonFields person={null} company={known} companies={companies} />
           </EntityForm>
@@ -161,14 +161,14 @@ export default async function PersonPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href={back} className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href={back} className="back-link">
         {companyName ? `Back to ${companyName}` : "All people"}
       </Link>
       <div className="mt-3">
         <PageHeader title={personName(person)} intro={intro || undefined} />
       </div>
       <PersonLinks person={person} />
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-3xl">
         <EntityForm action={savePerson} id={person.id} listHref={back}>
           <PersonFields person={person} company={company} companies={companies} />
         </EntityForm>

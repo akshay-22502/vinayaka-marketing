@@ -47,11 +47,11 @@ export function CountriesField({ countries }: { countries: string[] | null }) {
     });
   }
 
-  const radio = "flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-slate-800";
+  const radio = "flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-ink";
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-semibold text-slate-800">Countries they see</legend>
-      <p className="mt-0.5 text-sm text-slate-600">
+      <legend className="text-sm font-semibold text-ink">Countries they see</legend>
+      <p className="mt-0.5 text-sm text-mute">
         Buyers, people, quote requests, quotations and campaign emails follow the buyer&apos;s country; suppliers and supplier quotes
         the supplier&apos;s; purchases where the goods go. In the Inbox they only see emails with those buyers and suppliers.
       </p>
@@ -80,10 +80,10 @@ export function CountriesField({ countries }: { countries: string[] | null }) {
                   </button>
                 ) : null}
               </div>
-              <ul className="mt-1 grid grid-cols-1 gap-x-2 rounded-md border border-slate-300 bg-white px-1 sm:grid-cols-2">
+              <ul className="mt-1 grid grid-cols-1 gap-x-2 rounded-md border border-rule-strong bg-white px-1 sm:grid-cols-2">
                 {group.codes.map((code) => (
                   <li key={code}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-3 px-2 text-sm text-slate-800">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 px-2 text-sm text-ink">
                       <input
                         type="checkbox"
                         name="countries"

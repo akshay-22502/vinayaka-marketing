@@ -5,7 +5,7 @@ import { Field } from "./Field";
 // meaning; the red only helps.
 
 export function ScamBadge() {
-  return <span className="inline-block whitespace-nowrap rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white uppercase">Scam</span>;
+  return <span className="badge bg-red-700 text-white">Scam</span>;
 }
 
 /** The warning at the top of a scam company's page. */
@@ -24,15 +24,15 @@ export function ScamWarning({ reason, noun }: { reason: string; noun: "buyer" | 
 /** The tick box and the reason, in the details form. Posts is_scam=on when ticked and nothing when not. */
 export function ScamFields({ isScam, reason }: { isScam: boolean; reason: string }) {
   return (
-    <fieldset className="rounded-md border border-red-200 bg-red-50/60 p-4">
+    <fieldset className="rounded-md bg-tint p-4 has-checked:bg-red-50">
       <legend className="sr-only">Scam</legend>
       <div className="flex items-start gap-3">
         <input id="is-scam" type="checkbox" name="is_scam" defaultChecked={isScam} aria-describedby="is-scam-hint" className="mt-0.5 size-5 shrink-0 accent-red-600" />
         <div>
-          <label htmlFor="is-scam" className="block text-base font-semibold text-slate-900">
+          <label htmlFor="is-scam" className="block text-base font-semibold text-ink">
             Mark as scam
           </label>
-          <p id="is-scam-hint" className="text-sm text-slate-600">
+          <p id="is-scam-hint" className="text-sm text-mute">
             Shows a red Scam mark on the lists and this page, and campaign emails skip it.
           </p>
         </div>

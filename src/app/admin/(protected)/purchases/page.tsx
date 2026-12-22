@@ -119,7 +119,7 @@ export default async function PurchasesPage({ searchParams }: Props) {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           {anyFilter ? "No purchases match these filters." : "There are no purchases yet. Add a supplier first, then the first purchase."}
         </p>
       ) : (
@@ -140,7 +140,7 @@ export default async function PurchasesPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-ink">
             Page {page} of {pages}
           </p>
           {page < pages ? (

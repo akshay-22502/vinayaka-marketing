@@ -82,6 +82,7 @@ test("a purchase from a supplier adds up to a landed cost per square metre", asy
   // Freight of $1,000 (₹80,000) counts; IGST that is claimed back does not.
   const costs = page.getByRole("region", { name: "Step 2: At the port" });
   const addCost = costs.getByRole("region", { name: "Add a cost" });
+  await addCost.getByRole("button", { name: "Add a cost" }).click();
   await addCost.getByLabel("Cost", { exact: true }).selectOption({ label: "Sea freight" });
   await addCost.getByLabel("Amount").fill("1,000");
   await addCost.getByLabel("Paid in").selectOption({ label: "USD (supplier's currency)" });

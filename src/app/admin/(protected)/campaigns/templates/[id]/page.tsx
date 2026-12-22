@@ -34,7 +34,7 @@ export default async function TemplatePage({ params }: Props) {
 
   return (
     <>
-      <Link href="/admin/campaigns/templates" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/campaigns/templates" className="back-link">
         All templates
       </Link>
       <div className="mt-3">

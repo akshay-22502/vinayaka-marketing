@@ -37,8 +37,8 @@ type QuoteListRow = {
 
 const LIST_COLUMNS = "id, name, company, country, products, categories, status, email_sent, source, created_at";
 
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+const cell = "px-3 py-3 align-top text-sm text-ink";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-mute";
 /** Names for the category and product slugs on this page's requests. A failed lookup only means slugs are shown instead. */
 async function productNames(
   supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
@@ -127,7 +127,7 @@ export default async function QuotesPage({ searchParams }: Props) {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           {filtered
             ? "No quote requests match these filters."
             : "There are no quote requests yet. They appear here when someone sends the quote form."}
@@ -140,7 +140,7 @@ export default async function QuotesPage({ searchParams }: Props) {
           <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Quote requests, newest first</caption>
-              <thead className="border-b border-slate-200 bg-slate-50">
+              <thead className="border-b border-rule bg-tint">
                 <tr>
                   <th scope="col" className={headCell}>
                     Name
@@ -162,16 +162,16 @@ export default async function QuotesPage({ searchParams }: Props) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
+              <tbody className="divide-y divide-rule bg-white">
                 {rows.map((row) => {
                   const products = [...productLabels(row.categories, names.categories), ...productLabels(row.products, names.products)];
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50">
+                    <tr key={row.id} className="hover:bg-tint">
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
                         <Link href={`/admin/quotes/${row.id}`} className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                           {row.name}
                         </Link>
-                        <span className="mt-1 block text-xs text-slate-600 sm:hidden">
+                        <span className="mt-1 block text-xs text-mute sm:hidden">
                           {countryName(row.country)} · {formatDateIst(row.created_at)} IST
                         </span>
                         {row.source ? (
@@ -208,7 +208,7 @@ export default async function QuotesPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-ink">
             Page {page} of {pages}
           </p>
           {page < pages ? (

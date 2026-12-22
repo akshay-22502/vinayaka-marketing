@@ -8,6 +8,7 @@ import { canView } from "@/lib/admin/access";
 import { FilterMenu, type FilterOption } from "@/components/admin/FilterMenu";
 import { ListSummary, ListToolbar } from "@/components/admin/ListToolbar";
 import { LogStatusBadge } from "@/components/admin/LogStatusBadge";
+import { QuickContact } from "@/components/admin/QuickContact";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ScamBadge } from "@/components/admin/ScamFlag";
 import {
@@ -28,6 +29,7 @@ import {
   SCAM_FILTER_LABELS,
   SCAM_FILTER_SUMMARY,
   buyerPlace,
+  companyWhatsapp,
   buyersHref,
   googleMapsHref,
   distinctCities,
@@ -48,7 +50,7 @@ import { sentCampaignOptions } from "@/lib/campaigns/buyer-campaigns";
 import { CALL_LOG_STATUSES, CAMPAIGN_LOG_STATUSES, EMAIL_LOG_STATUSES, logFilterSummary } from "@/lib/admin/buyer-logs";
 import { applyBuyerFilters, loadBuyerFilterIds, sortedBuyerIds } from "@/lib/admin/buyer-list-query";
 import { BUYER_SORT_LABELS, headingSort, sortLabel } from "@/lib/admin/buyer-sort";
-import { telHref } from "@/lib/contact";
+import { telHref, whatsappHref } from "@/lib/contact";
 import { countryName, formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Wholesale buyers" };
@@ -71,15 +73,19 @@ type BuyerListRow = {
   call_status: string | null;
   call_back_on: string | null;
   campaign_status: string | null;
+  phone: string;
+  mobile: string;
+  whatsapp: string;
   google_maps_url: string | null;
   google_hours: string | null;
   google_phone: string | null;
 };
 
 const LIST_COLUMNS =
-  "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam, email_status, call_status, call_back_on, campaign_status, google_maps_url, google_hours, google_phone";
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+  "id, company, country, buyer_type, buyer_types(name), location, city, state, priority, status, is_scam, email_status, call_status, call_back_on, campaign_status, phone, mobile, whatsapp, google_maps_url, google_hours, google_phone";
+const cell = "px-3 py-3 align-top text-sm text-ink";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-mute";
+const dash = <span className="text-slate-400">–</span>;
 const mapLink = "font-semibold text-navy underline underline-offset-4 hover:text-navy/80";
 
 /**
@@ -91,7 +97,7 @@ function GoogleListing({ row }: { row: BuyerListRow }) {
   const phone = row.google_phone?.trim() ?? "";
   const call = telHref(phone);
   const hours = row.google_hours?.trim() ?? "";
-  if (!map && phone === "" && hours === "") return <span className="text-slate-500">–</span>;
+  if (!map && phone === "" && hours === "") return dash;
   return (
     <div className="flex flex-col items-start gap-1">
       {map ? (
@@ -101,14 +107,14 @@ function GoogleListing({ row }: { row: BuyerListRow }) {
       ) : null}
       {phone !== "" ? (
         call ? (
-          <a href={call} className="whitespace-nowrap text-slate-700 underline underline-offset-4 hover:text-navy">
+          <a href={call} className="whitespace-nowrap text-ink underline underline-offset-4 hover:text-navy">
             {phone}
           </a>
         ) : (
           <span className="[overflow-wrap:anywhere]">{phone}</span>
         )
       ) : null}
-      {hours !== "" ? <span className="text-xs text-slate-600 [overflow-wrap:anywhere]">{hours}</span> : null}
+      {hours !== "" ? <span className="text-xs text-mute [overflow-wrap:anywhere]">{hours}</span> : null}
     </div>
   );
 }
@@ -316,6 +322,8 @@ export default async function BuyersPage({ searchParams }: Props) {
   }
 
   const anyFilter = filters.country.length > 0 || filters.city !== "" || filters.status !== null || filters.q !== "" || filters.campaign !== "" || filters.has.length > 0 || filters.emailLog !== "" || filters.callLog !== "" || filters.campaignLog !== "" || filters.scam !== "" || filters.maps !== "" || filters.type !== "" || filters.priority !== "";
+  // How many of the filters behind "More filters" are on.
+  const moreOn = [filters.type, filters.priority, filters.emailLog, filters.campaignLog, filters.campaign, filters.scam, filters.maps].filter((value) => value !== "").length;
   const sorted = { sort: filters.sort, dir: filters.dir };
 
   const countryValue = buyerCountryLabel(filters.country, countryName);
@@ -348,9 +356,14 @@ export default async function BuyersPage({ searchParams }: Props) {
               options={sortOptions(filters)}
             />
             <FilterMenu label="Country" groupLabel="Filter by country" multi hint={COUNTRY_FILTER_HINT} value={countryValue} narrowed={filters.country.length > 0} options={countryOptions(filters)} />
-            <FilterMenu label="Type" groupLabel="Filter by type" value={typeValue} narrowed={filters.type !== ""} options={typeOptions(filters, types)} />
-            <FilterMenu label="Priority" groupLabel="Filter by priority" value={priorityValue} narrowed={filters.priority !== ""} options={priorityOptions(filters)} />
             <FilterMenu label="Company status" groupLabel="Filter by company status" value={statusValue} narrowed={filters.status !== null} options={statusOptions(filters)} />
+            <FilterMenu
+              label="Call log"
+              groupLabel="Filter by call log"
+              value={logFilterSummary("call", filters.callLog)}
+              narrowed={filters.callLog !== ""}
+              options={logFilterOptions("call", filters, "callLog")}
+            />
             <FilterMenu
               label="Contact"
               groupLabel="Filter by contact"
@@ -367,51 +380,53 @@ export default async function BuyersPage({ searchParams }: Props) {
                 })),
               ]}
             />
-            <FilterMenu
-              label="Email log"
-              groupLabel="Filter by email log"
-              value={logFilterSummary("email", filters.emailLog)}
-              narrowed={filters.emailLog !== ""}
-              options={logFilterOptions("email", filters, "emailLog")}
-            />
-            <FilterMenu
-              label="Call log"
-              groupLabel="Filter by call log"
-              value={logFilterSummary("call", filters.callLog)}
-              narrowed={filters.callLog !== ""}
-              options={logFilterOptions("call", filters, "callLog")}
-            />
-            <FilterMenu
-              label="Campaign log"
-              groupLabel="Filter by campaign log"
-              value={logFilterSummary("campaign", filters.campaignLog)}
-              narrowed={filters.campaignLog !== ""}
-              options={logFilterOptions("campaign", filters, "campaignLog")}
-            />
-            <FilterMenu
-              label="Campaign"
-              groupLabel="Filter by campaign"
-              value={campaignSummary(filters.campaign, campaignOptions)}
-              narrowed={filters.campaign !== ""}
-              options={[
-                { href: buyersHref({ ...filters, campaign: "", page: 1 }), label: "All buyers", active: filters.campaign === "" },
-                { href: buyersHref({ ...filters, campaign: "none", page: 1 }), label: "No campaign yet", active: filters.campaign === "none" },
-                { href: buyersHref({ ...filters, campaign: "any", page: 1 }), label: "Got a campaign", active: filters.campaign === "any" },
-                ...campaignOptions.map((campaign) => ({
-                  href: buyersHref({ ...filters, campaign: campaign.id, page: 1 }),
-                  label: `Got ${campaign.name}`,
-                  active: filters.campaign === campaign.id,
-                })),
-              ]}
-            />
-            <FilterMenu label="Scam" groupLabel="Filter by scam companies" value={SCAM_FILTER_SUMMARY[filters.scam]} narrowed={filters.scam !== ""} options={scamOptions(filters)} />
-            <FilterMenu label="Google Maps" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
           </>
         }
+        more={{
+          activeCount: moreOn,
+          filters: (
+            <>
+              <FilterMenu label="Type" groupLabel="Filter by type" value={typeValue} narrowed={filters.type !== ""} options={typeOptions(filters, types)} />
+              <FilterMenu label="Priority" groupLabel="Filter by priority" value={priorityValue} narrowed={filters.priority !== ""} options={priorityOptions(filters)} />
+              <FilterMenu
+                label="Email log"
+                groupLabel="Filter by email log"
+                value={logFilterSummary("email", filters.emailLog)}
+                narrowed={filters.emailLog !== ""}
+                options={logFilterOptions("email", filters, "emailLog")}
+              />
+              <FilterMenu
+                label="Campaign log"
+                groupLabel="Filter by campaign log"
+                value={logFilterSummary("campaign", filters.campaignLog)}
+                narrowed={filters.campaignLog !== ""}
+                options={logFilterOptions("campaign", filters, "campaignLog")}
+              />
+              <FilterMenu
+                label="Campaign"
+                groupLabel="Filter by campaign"
+                value={campaignSummary(filters.campaign, campaignOptions)}
+                narrowed={filters.campaign !== ""}
+                options={[
+                  { href: buyersHref({ ...filters, campaign: "", page: 1 }), label: "All buyers", active: filters.campaign === "" },
+                  { href: buyersHref({ ...filters, campaign: "none", page: 1 }), label: "No campaign yet", active: filters.campaign === "none" },
+                  { href: buyersHref({ ...filters, campaign: "any", page: 1 }), label: "Got a campaign", active: filters.campaign === "any" },
+                  ...campaignOptions.map((campaign) => ({
+                    href: buyersHref({ ...filters, campaign: campaign.id, page: 1 }),
+                    label: `Got ${campaign.name}`,
+                    active: filters.campaign === campaign.id,
+                  })),
+                ]}
+              />
+              <FilterMenu label="Scam" groupLabel="Filter by scam companies" value={SCAM_FILTER_SUMMARY[filters.scam]} narrowed={filters.scam !== ""} options={scamOptions(filters)} />
+              <FilterMenu label="Google Maps" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
+            </>
+          ),
+        }}
       />
 
       {rows.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           {anyFilter ? "No buyers match these filters." : "There are no buyers yet. Add the first one."}
         </p>
       ) : (
@@ -422,7 +437,7 @@ export default async function BuyersPage({ searchParams }: Props) {
           <div className="admin-table-wrap">
             <table className="w-full min-w-0 border-collapse text-left">
               <caption className="sr-only">Wholesale buyers, sorted by {sortLabel(filters.sort, filters.dir)}</caption>
-              <thead className="border-b border-slate-200 bg-slate-50">
+              <thead className="border-b border-rule bg-tint">
                 <tr>
                   <SortHeading
                     filters={filters}
@@ -460,13 +475,16 @@ export default async function BuyersPage({ searchParams }: Props) {
                       <FilterMenu compact label="Google listing" groupLabel="Filter by Google Maps link" value={MAPS_FILTER_SUMMARY[filters.maps]} narrowed={filters.maps !== ""} options={mapsOptions(filters)} />
                     </div>
                   </th>
+                  <th scope="col" className={headCell}>
+                    <span className="sr-only">Call or message</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
+              <tbody className="divide-y divide-rule bg-white">
                 {rows.map((row) => {
                   const map = googleMapsHref(row.google_maps_url);
                   return (
-                    <tr key={row.id} className={row.is_scam ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-slate-50"}>
+                    <tr key={row.id} className={row.is_scam ? "bg-red-50" : undefined}>
                       <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
                         {row.is_scam ? (
                           <span className="mr-2 align-middle">
@@ -476,7 +494,7 @@ export default async function BuyersPage({ searchParams }: Props) {
                         <Link href={`/admin/buyers/${row.id}`} className="font-semibold text-navy underline underline-offset-4 hover:text-navy/80">
                           {row.company}
                         </Link>
-                        <span className="mt-1 block text-xs text-slate-600">{buyerPlace(row, countryName(row.country))}</span>
+                        <span className="mt-1 block text-xs text-mute">{buyerPlace(row, countryName(row.country))}</span>
                         {row.call_back_on ? (
                           <span className="mt-1 block text-xs font-semibold text-violet-800">Call back {formatDateIst(`${row.call_back_on}T12:00:00+05:30`)}</span>
                         ) : null}
@@ -495,20 +513,23 @@ export default async function BuyersPage({ searchParams }: Props) {
                       </td>
                       <td className={`${cell} hidden sm:table-cell`}>{countryName(row.country)}</td>
                       <td className={`${cell} hidden min-w-0 [overflow-wrap:anywhere] md:table-cell`}>
-                        {row.buyer_types?.name ?? "–"}
-                        {row.buyer_type ? <span className="mt-1 block text-xs text-slate-600">{row.buyer_type}</span> : null}
+                        {row.buyer_types?.name ?? (row.buyer_type ? null : dash)}
+                        {row.buyer_type ? <span className={`block ${row.buyer_types ? "mt-1 text-xs text-mute" : ""}`}>{row.buyer_type}</span> : null}
                       </td>
-                      <td className={`${cell} hidden sm:table-cell`}>{row.priority ? BUYER_PRIORITY_LABELS[row.priority] : "–"}</td>
+                      <td className={`${cell} hidden sm:table-cell`}>{row.priority ? BUYER_PRIORITY_LABELS[row.priority] : dash}</td>
                       <td className={cell}>
-                        <div className="flex flex-col items-start gap-1">
+                        <div className="flex flex-col items-start gap-1.5">
                           <BuyerStatusBadge status={row.status} />
-                          <LogStatusBadge kind="email" status={row.email_status} prefix="Email:" />
-                          <LogStatusBadge kind="call" status={row.call_status} prefix="Call:" />
-                          <LogStatusBadge kind="campaign" status={row.campaign_status} prefix="Campaign:" />
+                          <LogStatusBadge kind="email" status={row.email_status} prefix="Email:" plain />
+                          <LogStatusBadge kind="call" status={row.call_status} prefix="Call:" plain />
+                          <LogStatusBadge kind="campaign" status={row.campaign_status} prefix="Campaign:" plain />
                         </div>
                       </td>
                       <td className={`${cell} hidden min-w-0 lg:table-cell`}>
                         <GoogleListing row={row} />
+                      </td>
+                      <td className={`${cell} w-px`}>
+                        <QuickContact name={row.company} call={telHref(row.mobile) ?? telHref(row.phone)} whatsapp={whatsappHref(companyWhatsapp(row))} />
                       </td>
                     </tr>
                   );
@@ -528,7 +549,7 @@ export default async function BuyersPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-ink">
             Page {page} of {pages}
           </p>
           {page < pages ? (

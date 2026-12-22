@@ -33,26 +33,26 @@ export default async function RolesPage() {
       <TeamTabs current="roles" />
 
       {roles.length === 0 ? (
-        <p className="mt-6 max-w-2xl rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           No roles yet. Add one, for example “UAE sales” with Buyers, People, Quote maker and Inbox.
         </p>
       ) : (
-        <ul className="mt-6 max-w-3xl space-y-3">
+        <ul className="mt-6 max-w-3xl row-list">
           {roles.map((role) => {
             const given = ADMIN_SECTIONS.filter((section) => role.levels[section]);
             const people = count.get(role.id) ?? 0;
             return (
-              <li key={role.id} className="rounded-lg border border-slate-200 bg-white p-4">
+              <li key={role.id} className="px-3 py-4">
                 <p className="font-semibold">
                   <Link href={`/admin/team/roles/${role.id}`} className="text-navy underline underline-offset-4">
                     {role.name}
                   </Link>
-                  <span className="ml-2 text-sm font-normal text-slate-600">
+                  <span className="ml-2 text-sm font-normal text-mute">
                     {people} {people === 1 ? "person" : "people"}
                   </span>
                 </p>
-                {role.description ? <p className="text-sm text-slate-600">{role.description}</p> : null}
-                <p className="mt-1 text-sm text-slate-700 [overflow-wrap:anywhere]">
+                {role.description ? <p className="text-sm text-mute">{role.description}</p> : null}
+                <p className="mt-1 text-sm text-ink [overflow-wrap:anywhere]">
                   {given.length
                     ? given.map((section) => `${SECTION_LABELS[section]} (${LEVEL_LABELS[role.levels[section]!].toLowerCase()})`).join(", ")
                     : "No sections yet"}

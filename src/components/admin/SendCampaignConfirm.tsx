@@ -45,7 +45,7 @@ export function SendCampaignConfirm({ campaignId, templateId, count, from, actio
       ) : null}
       {confirming ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-          <p className="font-semibold text-slate-900">
+          <p className="font-semibold text-ink">
             Send this email to {buyers} now, from {from}? Sent emails cannot be called back.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">

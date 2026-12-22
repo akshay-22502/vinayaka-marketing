@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { FormSection, FormSections } from "@/components/admin/FormSection";
+import { PageParts } from "@/components/admin/PageParts";
 import { EntityForm } from "@/components/admin/EntityForm";
 import { Field } from "@/components/admin/Field";
 import { MarkdownField } from "@/components/admin/MarkdownField";
@@ -53,10 +55,11 @@ function OfficeFields({ office, values, recipient }: { office: Office; values: S
   const get = (field: "address" | "phone" | "whatsapp" | "email") => values[`${office}_${field}`];
 
   return (
-    <section aria-labelledby={`${office}-heading`} className="space-y-6 border-t border-slate-200 pt-8">
-      <h2 id={`${office}-heading`} className="text-xl font-bold text-navy">
-        {label} office
-      </h2>
+    <FormSection
+      id={office}
+      title={`${label} office`}
+      note="Text in [square brackets] is a placeholder: the website shows it as plain text, without a link. Replace it with the real details."
+    >
       <Field
         label={`${label} address`}
         name={`${office}_address`}
@@ -102,7 +105,7 @@ function OfficeFields({ office, values, recipient }: { office: Office; values: S
         defaultValue={recipient}
         hint={`Quote requests from ${label} are emailed to this address. Visitors never see it. Leave it blank to stop these emails; the requests are still saved in Quote requests.`}
       />
-    </section>
+    </FormSection>
   );
 }
 
@@ -145,16 +148,23 @@ export default async function SettingsPage() {
         </section>
       ) : null}
 
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-6">
+        <PageParts
+          parts={[
+            { id: "home", label: "Home page" },
+            { id: "about", label: "About page" },
+            { id: "india", label: "India office" },
+            { id: "uae", label: "UAE office" },
+          ]}
+        />
         <EntityForm action={saveSettings} listHref="/admin">
           {/* Keyed by the last save, so after a save the fields show what is stored. */}
-          <div key={values.updated_at} className="space-y-8">
-            <section aria-labelledby="home-heading" className="space-y-6">
-              <h2 id="home-heading" className="text-xl font-bold text-navy">
-                Home page
-              </h2>
+          <div key={values.updated_at}>
+            <FormSections>
+            <FormSection id="home" title="Home page">
               <Field
                 label="Tagline"
+                wide
                 name="tagline"
                 maxLength={200}
                 defaultValue={values.tagline}
@@ -162,6 +172,7 @@ export default async function SettingsPage() {
               />
               <Field
                 label="Home page title"
+                wide
                 name="hero_title"
                 maxLength={200}
                 defaultValue={values.hero_title}
@@ -176,12 +187,9 @@ export default async function SettingsPage() {
                 defaultValue={values.hero_text}
                 hint="A short introduction under the heading."
               />
-            </section>
+            </FormSection>
 
-            <section aria-labelledby="about-heading" className="space-y-6 border-t border-slate-200 pt-8">
-              <h2 id="about-heading" className="text-xl font-bold text-navy">
-                About page
-              </h2>
+            <FormSection id="about" title="About page">
               <MarkdownField
                 label="About page text"
                 name="about_md"
@@ -191,14 +199,11 @@ export default async function SettingsPage() {
                 previewLabel="Preview of the About page text"
                 hint="Use ## for a heading and - for a bullet point. Raw HTML is shown as text."
               />
-            </section>
+            </FormSection>
 
-            <p className="border-t border-slate-200 pt-8 text-sm text-slate-700">
-              Office details: text in [square brackets] is a placeholder. The website shows it as plain text and does not make a
-              link from it. Replace it with the real details.
-            </p>
             <OfficeFields office="india" values={values} recipient={indiaRecipient} />
             <OfficeFields office="uae" values={values} recipient={uaeRecipient} />
+            </FormSections>
           </div>
         </EntityForm>
       </div>

@@ -10,7 +10,7 @@ const STATUS_CLASSES: Record<QuoteStatus, string> = {
   closed: "bg-slate-200 text-slate-800",
 };
 
-const badge = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
+const badge = "badge";
 
 export function QuoteStatusBadge({ status }: { status: string }) {
   const known = status in STATUS_CLASSES;

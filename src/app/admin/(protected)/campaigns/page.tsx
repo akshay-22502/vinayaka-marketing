@@ -12,8 +12,8 @@ import { formatDateIst } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Campaigns" };
 
-const cell = "px-3 py-3 align-top text-sm text-slate-700";
-const headCell = "px-3 py-2.5 text-[13px] font-semibold text-slate-600";
+const cell = "px-3 py-3 align-top text-sm text-ink";
+const headCell = "px-3 py-2.5 text-[13px] font-semibold text-mute";
 
 export default async function CampaignsPage() {
   const { supabase } = await requireAdmin("campaigns", "view");
@@ -54,14 +54,14 @@ export default async function CampaignsPage() {
       />
 
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <p className="admin-empty">
           There are no campaigns yet. Create one, then press Send campaign to choose a template and preview it.
         </p>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="admin-table-wrap">
           <table className="w-full min-w-0 border-collapse text-left">
             <caption className="sr-only">Campaigns, newest first</caption>
-            <thead className="border-b border-slate-200 bg-slate-50">
+            <thead className="border-b border-rule bg-tint">
               <tr>
                 <th scope="col" className={headCell}>
                   Campaign
@@ -80,20 +80,20 @@ export default async function CampaignsPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
+            <tbody className="divide-y divide-rule bg-white">
               {rows.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50">
+                <tr key={row.id} className="hover:bg-tint">
                   <td className={`${cell} min-w-0 [overflow-wrap:anywhere]`}>
                     <Link href={`/admin/campaigns/${row.id}`} className="font-semibold text-navy underline underline-offset-4">
                       {row.name}
                     </Link>
-                    <span className="mt-1 block text-xs text-slate-600">
+                    <span className="mt-1 block text-xs text-mute">
                       {campaignAudienceText(row, BUYER_STATUS_LABELS)}
                     </span>
                   </td>
                   <td className={cell}>
                     <CampaignStatusBadge status={row.status} />
-                    {row.last_sent_at ? <span className="mt-1 block text-xs text-slate-600">{formatDateIst(row.last_sent_at)}</span> : null}
+                    {row.last_sent_at ? <span className="mt-1 block text-xs text-mute">{formatDateIst(row.last_sent_at)}</span> : null}
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>{stats.get(row.id)?.sent ?? 0}</td>
                   <td className={`${cell} whitespace-nowrap text-right tabular-nums`}>{rateCell(stats.get(row.id), "opened")}</td>
@@ -105,7 +105,7 @@ export default async function CampaignsPage() {
         </div>
       )}
       {rows.length > 0 ? (
-        <p className="mt-3 max-w-3xl text-sm text-slate-600">
+        <p className="mt-3 max-w-3xl text-sm text-mute">
           Opened and clicked count only emails sent with tracking. Opens are approximate: Apple Mail opens every email by itself, and
           some inboxes block images. Clicks are more reliable.
         </p>

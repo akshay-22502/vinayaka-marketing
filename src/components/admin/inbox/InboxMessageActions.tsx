@@ -40,7 +40,7 @@ export function InboxMessageActions({ folder, uid, markUnread, trash }: Props) {
       ) : null}
       {confirming ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3">
-          <span className="text-sm font-semibold text-slate-900">Move this email to Trash?</span>
+          <span className="text-sm font-semibold text-ink">Move this email to Trash?</span>
           <button type="button" disabled={pending} onClick={() => run(() => trash(folder, uid))} className="btn btn-primary">
             {pending ? "Deleting…" : "Yes, delete"}
           </button>

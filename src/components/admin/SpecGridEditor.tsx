@@ -37,9 +37,9 @@ const LEAVE_MESSAGE = "You have unsaved changes to the specification table. Leav
 const FIRST_PROBLEM = ":first-problem";
 
 const inputClass =
-  "block w-full min-h-11 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-red-600";
-const headCell = "border-b border-slate-300 bg-slate-100 px-2 py-2.5 align-top text-left";
-const bodyCell = "border-b border-slate-200 bg-white px-2 py-2 align-top";
+  "block w-full min-h-11 rounded-md border border-rule-strong bg-white px-2.5 py-2 text-sm text-ink aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-red-600";
+const headCell = "border-b border-rule-strong bg-slate-100 px-2 py-2.5 align-top text-left";
+const bodyCell = "border-b border-rule bg-white px-2 py-2 align-top";
 // First column: pinned while scrolling sideways. Opaque, or the cells scrolling underneath show through.
 const pinned = "sticky left-0 z-10 w-44 min-w-44 sm:w-64 sm:min-w-64";
 
@@ -68,7 +68,7 @@ function IconButton({
       data-focus={focusId}
       onClick={disabled ? undefined : onClick}
       className={`inline-flex size-11 shrink-0 items-center justify-center rounded-md border bg-white text-base font-semibold aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${
-        danger ? "border-red-300 text-red-800 hover:bg-red-50" : "border-slate-300 text-slate-800 hover:bg-slate-100"
+        danger ? "border-red-300 text-red-800 hover:bg-red-50" : "border-rule-strong text-ink hover:bg-slate-100"
       }`}
     >
       <span aria-hidden="true">{glyph}</span>
@@ -317,7 +317,7 @@ export function SpecGridEditor({ initial, onSave }: Props) {
           </span>
         ) : null}
       </div>
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-sm text-mute">
         Models (such as BX1515) are the columns and properties (such as Tensile strength) are the rows. Leave a cell empty when a
         model has no value; the website shows a dash. Up to {SPEC_LIMITS.models} models and {SPEC_LIMITS.rows} properties.
       </p>
@@ -339,7 +339,7 @@ export function SpecGridEditor({ initial, onSave }: Props) {
       ) : null}
 
       {empty ? (
-        <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-700">
+        <p className="mt-4 rounded-lg border border-dashed border-rule-strong bg-tint p-4 text-sm text-ink">
           This product has no specification table yet. Add a model (a column) and a property (a row) to start. A product
           without a table shows &ldquo;being prepared&rdquo; on the website.
         </p>
@@ -348,7 +348,7 @@ export function SpecGridEditor({ initial, onSave }: Props) {
           role="region"
           aria-label="Specification table editor (scrolls sideways)"
           tabIndex={0}
-          className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white"
+          className="admin-table-wrap"
         >
           <table className="w-full border-separate border-spacing-0 text-sm">
             <caption className="sr-only">
@@ -356,13 +356,13 @@ export function SpecGridEditor({ initial, onSave }: Props) {
             </caption>
             <thead>
               <tr>
-                <th scope="col" className={`${headCell} ${pinned} text-[13px] font-semibold text-slate-600 shadow-[1px_0_0_0_var(--color-slate-300)]`}>
+                <th scope="col" className={`${headCell} ${pinned} text-[13px] font-semibold text-mute shadow-[1px_0_0_0_var(--color-slate-300)]`}>
                   Property
                 </th>
-                <th scope="col" className={`${headCell} min-w-24 text-[13px] font-semibold text-slate-600`}>
+                <th scope="col" className={`${headCell} min-w-24 text-[13px] font-semibold text-mute`}>
                   Unit
                 </th>
-                <th scope="col" className={`${headCell} min-w-36 text-[13px] font-semibold text-slate-600`}>
+                <th scope="col" className={`${headCell} min-w-36 text-[13px] font-semibold text-mute`}>
                   Test method
                 </th>
                 {columns.map((column, index) => (
@@ -413,7 +413,7 @@ export function SpecGridEditor({ initial, onSave }: Props) {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={3 + columns.length} className={`${bodyCell} text-slate-600`}>
+                  <td colSpan={3 + columns.length} className={`${bodyCell} text-mute`}>
                     No properties yet. Use &ldquo;Add property&rdquo; to add the first row.
                   </td>
                 </tr>
@@ -494,7 +494,7 @@ export function SpecGridEditor({ initial, onSave }: Props) {
         <button type="button" onClick={save} disabled={saving} className="btn btn-primary disabled:cursor-wait disabled:opacity-70">
           Save specification table
         </button>
-        <p role="status" className={`text-sm font-semibold ${dirty ? "text-amber-800" : justSaved ? "text-green-800" : "text-slate-700"}`}>
+        <p role="status" className={`text-sm font-semibold ${dirty ? "text-amber-800" : justSaved ? "text-green-800" : "text-ink"}`}>
           {statusText}
         </p>
       </div>

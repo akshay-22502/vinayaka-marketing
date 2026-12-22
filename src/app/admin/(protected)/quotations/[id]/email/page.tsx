@@ -46,7 +46,7 @@ export default async function EmailQuotationPage({ params }: Props) {
 
   return (
     <>
-      <Link href={`/admin/quotations/${quote.id}`} className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href={`/admin/quotations/${quote.id}`} className="back-link">
         Back to {quote.quote_number}
       </Link>
       <div className="mt-3">
@@ -70,7 +70,7 @@ export default async function EmailQuotationPage({ params }: Props) {
             Sending is off until email sending is set up (SMTP_PASSWORD on Vercel).
           </p>
         )}
-        <p className="mt-6 text-sm text-slate-700">
+        <p className="mt-6 text-sm text-ink">
           Answering an email they sent?{" "}
           <Link href={`/admin/inbox?attach=${quote.id}`} className="font-semibold text-navy underline underline-offset-4">
             Reply to an email instead

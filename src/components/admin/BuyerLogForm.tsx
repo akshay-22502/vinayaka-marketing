@@ -62,7 +62,7 @@ function ChipGroup({
   const errorId = useId();
   return (
     <fieldset aria-describedby={error ? errorId : undefined}>
-      <legend className="text-sm font-semibold text-slate-800">{legend}</legend>
+      <legend className="text-sm font-semibold text-ink">{legend}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((option) => (
           <label key={option.value} className="relative">
@@ -75,7 +75,7 @@ function ChipGroup({
               className="peer sr-only"
             />
             <span
-              className={`inline-flex min-h-11 cursor-pointer items-center rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy ${CHIP_TONES[option.tone]}`}
+              className={`inline-flex min-h-11 cursor-pointer items-center rounded-md border border-rule-strong bg-white px-4 text-sm font-semibold text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy ${CHIP_TONES[option.tone]}`}
             >
               {option.label}
             </span>

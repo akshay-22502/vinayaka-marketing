@@ -18,7 +18,7 @@ export default async function NewMemberPage() {
         title="Add team member"
         intro="They sign in with this email and password. Their sign-in code comes to your email with their name, and you pass it on."
       />
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6 max-w-3xl">
         <EntityForm action={createMember} listHref="/admin/team" submitLabel="Add team member">
           <MemberFields member={null} roles={roles} ownLevels={{}} />
         </EntityForm>

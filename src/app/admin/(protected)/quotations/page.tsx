@@ -88,12 +88,12 @@ export default async function QuotationsPage({ searchParams }: Props) {
       />
 
       {quotes.length === 0 ? (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">
+        <div className="admin-empty">
           {filters.status ? (
             <p>No quotations with this status.</p>
           ) : (
             <>
-              <p className="font-semibold text-slate-900">No quotations yet.</p>
+              <p className="font-semibold text-ink">No quotations yet.</p>
               <p className="mt-1">
                 <Link href="/admin/quotations/new" className="font-semibold text-navy underline underline-offset-4">
                   Make the first one
@@ -104,25 +104,25 @@ export default async function QuotationsPage({ searchParams }: Props) {
           )}
         </div>
       ) : (
-        <ul className="mt-6 space-y-3">
+        <ul className="mt-6 row-list">
           {quotes.map((quote) => {
             const items = itemsOf.get(quote.id) ?? [];
             const sums = quotationSums(items, quote.tax_percent);
             const totalSqm = items.reduce((sum, item) => sum + Number(item.quantity_sqm), 0);
             return (
-              <li key={quote.id} className="rounded-lg border border-slate-200 bg-white p-4">
+              <li key={quote.id} className="px-3 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <Link href={`/admin/quotations/${quote.id}`} className="min-w-0 text-base font-semibold text-navy underline-offset-4 hover:underline [overflow-wrap:anywhere]">
                     {quote.company}
                   </Link>
                   <QuotationStatusBadge status={quote.status} />
                 </div>
-                <p className="mt-1 text-sm text-slate-700">
+                <p className="mt-1 text-sm text-ink">
                   {items.map(itemTitle).join(" · ")} · {quantityText(totalSqm, quote.currency)} m²
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-mute">
                   {quote.quote_number} · {formatDate(quote.quote_date)} ·{" "}
-                  <span className="font-semibold tabular-nums text-slate-900">{moneyText(sums.total, quote.currency)}</span>
+                  <span className="font-semibold tabular-nums text-ink">{moneyText(sums.total, quote.currency)}</span>
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a href={`/admin/quotations/${quote.id}/pdf?download=1`} className="btn btn-primary">
@@ -147,7 +147,7 @@ export default async function QuotationsPage({ searchParams }: Props) {
           ) : (
             <span />
           )}
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-ink">
             Page {page} of {pages}
           </p>
           {page < pages ? (

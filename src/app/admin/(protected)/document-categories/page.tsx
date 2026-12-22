@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Document categories" };
 
 const LIST_HREF = "/admin/document-categories";
 const editToggle =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
+  "-ml-3 inline-flex min-h-11 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-navy hover:bg-slate-100";
 
 function CategoryFields({ category }: { category: CategoryRow | null }) {
   return (
@@ -46,7 +46,7 @@ export default async function DocumentCategoriesPage() {
 
   return (
     <>
-      <Link href="/admin/purchases" className="text-sm font-semibold text-navy underline underline-offset-4">
+      <Link href="/admin/purchases" className="back-link">
         All purchases
       </Link>
       <div className="mt-3">
@@ -54,28 +54,28 @@ export default async function DocumentCategoriesPage() {
       </div>
 
       <section aria-labelledby="categories-heading" className="mt-8 max-w-2xl">
-        <h2 id="categories-heading" className="text-lg font-semibold text-navy">
+        <h2 id="categories-heading" className="admin-h2">
           Categories
         </h2>
         {categories.length === 0 ? (
-          <p className="mt-3 text-slate-600">No categories yet. Add one below.</p>
+          <p className="mt-3 text-mute">No categories yet. Add one below.</p>
         ) : (
-          <ul className="mt-3 space-y-3">
+          <ul className="mt-3 row-list">
             {categories.map((category) => {
               const count = counts.get(category.id) ?? 0;
               return (
-                <li key={category.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                <li key={category.id} className="px-3 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <p className="font-semibold text-slate-900">{category.name}</p>
-                      <p className="text-sm text-slate-600">
+                      <p className="font-semibold text-ink">{category.name}</p>
+                      <p className="text-sm text-mute">
                         {count === 1 ? "1 document" : `${count} documents`} · order {category.sort_order}
                       </p>
                     </div>
                     <NoteDeleteButton id={category.id} action={deleteDocumentCategory} noun="category" />
                   </div>
-                  {count > 0 ? <p className="mt-1 text-sm text-slate-600">Deleting it keeps its documents, without a category.</p> : null}
-                  <details className="mt-2">
+                  {count > 0 ? <p className="mt-1 text-sm text-mute">Deleting it keeps its documents, without a category.</p> : null}
+                  <details>
                     <summary className={editToggle}>Rename or reorder</summary>
                     <div className="mt-3">
                       <EntityForm key={`${category.name}-${category.sort_order}`} action={saveDocumentCategory} id={category.id} listHref={LIST_HREF}>
@@ -89,8 +89,8 @@ export default async function DocumentCategoriesPage() {
           </ul>
         )}
 
-        <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h3 id="add-category-heading" className="font-semibold text-slate-900">
+        <div className="mt-6 rounded-md bg-tint p-4 sm:p-5">
+          <h3 id="add-category-heading" className="font-semibold text-ink">
             Add a category
           </h3>
           <div className="mt-4" role="region" aria-labelledby="add-category-heading">

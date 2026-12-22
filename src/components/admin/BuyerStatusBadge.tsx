@@ -11,7 +11,7 @@ const STATUS_CLASSES: Record<BuyerStatus, string> = {
   not_interested: "bg-red-100 text-red-900",
 };
 
-const badge = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
+const badge = "badge";
 
 export function BuyerStatusBadge({ status }: { status: string }) {
   const known = status in STATUS_CLASSES;

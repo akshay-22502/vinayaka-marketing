@@ -12,7 +12,7 @@ import { contactFiltersParam } from "@/lib/admin/contact-filters";
 const SEARCH_DELAY_MS = 300;
 
 const control =
-  "block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-navy";
+  "block min-h-11 w-full rounded-lg border border-rule-strong bg-white py-2 text-base text-ink placeholder:text-slate-500 focus:border-navy";
 
 type Props = {
   filters: BuyerFilters;

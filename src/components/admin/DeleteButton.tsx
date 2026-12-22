@@ -54,11 +54,11 @@ export function DeleteButton({ id, name, noun, action, listHref }: Props) {
   }
 
   return (
-    <div className="mt-12 border-t border-slate-200 pt-6">
+    <div className="mt-12 border-t border-rule pt-6">
       <form onSubmit={onSubmit} className="space-y-3">
         {confirming ? (
           <>
-            <p className="text-base font-semibold text-slate-900">
+            <p className="text-base font-semibold text-ink">
               Delete {name}? This cannot be undone.
             </p>
             {error ? (

@@ -18,7 +18,7 @@ type Props = {
 };
 
 const buttonClass =
-  "min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-white";
+  "min-h-11 rounded-md border border-rule-strong bg-white px-3 text-sm font-semibold text-ink hover:bg-slate-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-white";
 
 /**
  * Several images for one item (a project's photos): one upload row each, with buttons to add a
@@ -50,13 +50,13 @@ export function ImagesField({ name = "images", folder, initial, max = 20 }: Prop
 
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-semibold text-slate-800">Images</legend>
-      <p className="mt-0.5 text-sm text-slate-600">The first image is the cover. Use the arrows to change the order.</p>
+      <legend className="text-sm font-semibold text-ink">Images</legend>
+      <p className="mt-0.5 text-sm text-mute">The first image is the cover. Use the arrows to change the order.</p>
 
       {rows.length > 0 ? (
         <ol className="mt-3 space-y-4">
           {rows.map((row, index) => (
-            <li key={row.key} className="rounded-md border border-slate-200 p-3">
+            <li key={row.key} className="rounded-md border border-rule p-3">
               <MediaUpload
                 bucket="public-media"
                 folder={folder}

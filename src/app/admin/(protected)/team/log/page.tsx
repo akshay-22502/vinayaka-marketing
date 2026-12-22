@@ -30,14 +30,14 @@ export default async function SignInLogPage({ searchParams }: Props) {
   const entries = (log.data ?? []) as Entry[];
   const people = (members.data ?? []) as { user_id: string; name: string; email: string }[];
 
-  const chip = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
+  const chip = "inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold";
   return (
     <>
       <PageHeader title="Sign-in log" intro="Every password, code and sign-out, with the time (India time), device and IP address. Newest first." />
       <TeamTabs current="log" />
 
       <nav aria-label="Person" className="mt-4 flex flex-wrap gap-2">
-        <Link href="/admin/team/log" aria-current={person ? undefined : "page"} className={`${chip} ${person ? "border-slate-300 bg-white text-slate-800" : "border-navy bg-navy text-white"}`}>
+        <Link href="/admin/team/log" aria-current={person ? undefined : "page"} className={`${chip} ${person ? "border-rule-strong bg-white text-ink" : "border-navy bg-navy text-white"}`}>
           Everyone
         </Link>
         {people.map((member) => (
@@ -45,7 +45,7 @@ export default async function SignInLogPage({ searchParams }: Props) {
             key={member.user_id}
             href={`/admin/team/log?person=${member.user_id}`}
             aria-current={person === member.user_id ? "page" : undefined}
-            className={`${chip} ${person === member.user_id ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-800"}`}
+            className={`${chip} ${person === member.user_id ? "border-navy bg-navy text-white" : "border-rule-strong bg-white text-ink"}`}
           >
             {member.name || member.email}
           </Link>
@@ -53,22 +53,22 @@ export default async function SignInLogPage({ searchParams }: Props) {
       </nav>
 
       {entries.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">Nothing logged yet.</p>
+        <p className="admin-empty">Nothing logged yet.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white" data-testid="sign-in-log">
+        <ul className="mt-6 row-list" data-testid="sign-in-log">
           {entries.map((entry) => (
             <li key={entry.id} className="px-4 py-3 text-sm [overflow-wrap:anywhere]">
               <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="font-semibold text-slate-900">{entry.name || entry.email || "Unknown"}</span>
-                <span className="tabular-nums text-slate-600">{formatDateTimeIst(entry.at)}</span>
+                <span className="font-semibold text-ink">{entry.name || entry.email || "Unknown"}</span>
+                <span className="tabular-nums text-mute">{formatDateTimeIst(entry.at)}</span>
               </p>
-              <p className={WARN.has(entry.event) ? "font-medium text-red-700" : "text-slate-800"}>{LOGIN_EVENT_LABELS[entry.event] ?? entry.event}</p>
-              {entry.device || entry.ip ? <p className="text-slate-600">{[entry.device, entry.ip].filter(Boolean).join(" · ")}</p> : null}
+              <p className={WARN.has(entry.event) ? "font-medium text-red-700" : "text-ink"}>{LOGIN_EVENT_LABELS[entry.event] ?? entry.event}</p>
+              {entry.device || entry.ip ? <p className="text-mute">{[entry.device, entry.ip].filter(Boolean).join(" · ")}</p> : null}
             </li>
           ))}
         </ul>
       )}
-      {entries.length === LIMIT ? <p className="mt-2 text-sm text-slate-600">Showing the latest {LIMIT}.</p> : null}
+      {entries.length === LIMIT ? <p className="mt-2 text-sm text-mute">Showing the latest {LIMIT}.</p> : null}
     </>
   );
 }

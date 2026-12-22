@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Analytics" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-const pill = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold";
-const pillIdle = "border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
+const pill = "inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold";
+const pillIdle = "border-rule-strong bg-white text-ink hover:bg-slate-100";
 const pillActive = "border-navy bg-navy text-white";
 
 /** What to do about each problem, in the words of the setup steps in the README. */
@@ -19,8 +19,8 @@ function ProblemNotice({ problem }: { problem: GaProblem }) {
   const box = "mt-6 rounded-lg border p-5 text-base leading-relaxed";
   if (problem.kind === "not-configured") {
     return (
-      <div role="status" className={`${box} border-slate-300 bg-slate-50 text-slate-800`}>
-        <p className="font-semibold text-slate-900">Google Analytics is not connected yet.</p>
+      <div role="status" className={`${box} border-rule-strong bg-tint text-ink`}>
+        <p className="font-semibold text-ink">Google Analytics is not connected yet.</p>
         <p className="mt-2">
           Add {problem.missing.map((name, index) => (
             <span key={name}>
@@ -85,7 +85,7 @@ export default async function AnalyticsPage({ searchParams }: Props) {
       ) : (
         <div className="mt-6">
           <AnalyticsReport report={result} />
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-sm text-mute">
             Loaded {formatDateTimeIst(result.fetchedAt)}. For more detail, open{" "}
             <a href="https://analytics.google.com" className="font-medium text-navy underline" target="_blank" rel="noreferrer">
               Google Analytics

@@ -16,7 +16,7 @@ type Props = {
 export function ExportLinks({ listHref, total, noun }: Props) {
   return (
     <div role="group" aria-label={`Download this list of ${noun}`} className="flex flex-wrap items-center gap-2">
-      <span className="hidden text-sm text-slate-600 sm:inline">
+      <span className="hidden text-sm text-mute sm:inline">
         Download {total === 1 ? `1 ${noun.replace(/s$/, "")}` : `all ${total} ${noun}`}:
       </span>
       <a href={exportHref(listHref, "xlsx")} className="btn-sm">
