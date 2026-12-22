@@ -95,7 +95,7 @@ export default async function SupplierProductsPage() {
                   )}
 
                   <details className="mt-4 group" open={!latest}>
-                    <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-orange px-4 text-sm font-semibold text-on-orange hover:bg-orange-hover">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-copper px-4 text-sm font-semibold text-white hover:bg-copper-deep">
                       {latest ? "Update price" : "Add price"}
                     </summary>
                     <div className="mt-4">

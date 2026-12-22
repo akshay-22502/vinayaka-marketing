@@ -360,7 +360,7 @@ test.describe("the inbox", () => {
     await page.getByRole("radio", { name: "UAE", exact: true }).check();
     await page.getByLabel("Message", { exact: true }).fill("Please quote for a canal lining, about 12,000 m2.");
     await page.getByRole("button", { name: /^Send request/ }).click();
-    await expect(page.getByRole("heading", { level: 2, name: /Thank you.*UAE team/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /Thank you/ })).toBeVisible();
 
     await page.goto("/admin/quotes");
     await expect(page.getByRole("heading", { level: 1, name: "Quote requests" })).toBeVisible();

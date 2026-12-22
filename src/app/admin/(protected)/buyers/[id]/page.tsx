@@ -170,7 +170,7 @@ function LogCard({ tab, active, href, status, line }: { tab: BuyerTab; active: b
         active ? "border-navy ring-2 ring-navy" : "border-slate-200 hover:border-slate-400"
       }`}
     >
-      <span className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-slate-600">
         {BUYER_TAB_LABELS[tab]}
         <span aria-hidden className={`size-1.5 rounded-full ${active ? "bg-orange" : "bg-transparent"}`} />
       </span>

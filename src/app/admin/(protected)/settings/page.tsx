@@ -158,7 +158,7 @@ export default async function SettingsPage() {
                 name="tagline"
                 maxLength={200}
                 defaultValue={values.tagline}
-                hint="A short line shown in the footer, above the home page heading and on the About page."
+                hint="A short line shown in the footer, at the top of the About page and in search results."
               />
               <Field
                 label="Home page title"

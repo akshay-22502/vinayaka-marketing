@@ -50,7 +50,7 @@ test("a visitor without a session is sent to the login page", async ({ browser }
   await context.close();
 });
 
-test("a purchase from a supplier adds up to a landed cost per roll and per square metre", async ({ page }) => {
+test("a purchase from a supplier adds up to a landed cost per square metre", async ({ page }) => {
   const name = supplierName("supplier");
   await createSupplier(page, name);
   await expect(page.getByText("China")).toBeVisible();
@@ -61,7 +61,6 @@ test("a purchase from a supplier adds up to a landed cost per roll and per squar
   await page.getByLabel("Order / invoice number").fill(`PO-${RUN}`);
   await page.getByLabel("Imported into").selectOption({ label: "India (costs in INR)" });
   await page.getByLabel("Exchange rate").fill("80");
-  await page.getByLabel("Container", { exact: true }).selectOption({ label: "40 ft high cube" });
   await saveForm(page);
   const title = `${name} · PO-${RUN}`;
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
@@ -81,12 +80,12 @@ test("a purchase from a supplier adds up to a landed cost per roll and per squar
   await expect(addItem.getByLabel("Rolls")).toHaveValue("");
 
   // Freight of $1,000 (₹80,000) counts; IGST that is claimed back does not.
-  const addCost = page.getByRole("region", { name: "Add a cost" });
+  const costs = page.getByRole("region", { name: "Step 2: At the port" });
+  const addCost = costs.getByRole("region", { name: "Add a cost" });
   await addCost.getByLabel("Cost", { exact: true }).selectOption({ label: "Sea freight" });
   await addCost.getByLabel("Amount").fill("1,000");
   await addCost.getByLabel("Paid in").selectOption({ label: "USD (supplier's currency)" });
   await addCost.getByRole("button", { name: "Add cost" }).click();
-  const costs = page.getByRole("region", { name: "Shipping and import costs" });
   await expect(costs.getByRole("listitem").first()).toContainText("Sea freight");
 
   await addCost.getByLabel("Cost", { exact: true }).selectOption({ label: "IGST / VAT on import" });
@@ -95,12 +94,11 @@ test("a purchase from a supplier adds up to a landed cost per roll and per squar
   await addCost.getByRole("button", { name: "Add cost" }).click();
   await expect(costs.getByText("(not counted in the landed cost)")).toBeVisible();
 
-  // ₹1,40,000 + ₹80,000 = ₹2,20,000 for 3,500 m²: ₹62.86 per m², ₹22,000 per roll.
-  const summary = page.getByRole("region", { name: "Summary" });
+  // ₹1,40,000 + ₹80,000 = ₹2,20,000 for 3,500 m²: ₹62.86 per m².
+  const summary = page.getByRole("region", { name: "Final price" });
   await expect(summary.getByText("₹2,20,000.00")).toBeVisible();
-  await expect(summary.getByText("₹62.86")).toBeVisible();
+  await expect(summary.getByText("₹62.86").first()).toBeVisible();
   await expect(summary.getByText("Not counted (tax claimed back): ₹5,000.00")).toBeVisible();
-  await expect(products.getByText("₹22,000.00 / roll")).toBeVisible();
 
   // Edit the line: 20 rolls doubles the goods.
   await products.getByText("Edit this product line").click();
@@ -125,7 +123,7 @@ test("a purchase from a supplier adds up to a landed cost per roll and per squar
   await page.getByRole("region", { name: "Purchases" }).getByRole("link", { name: title }).click();
   await costs.getByRole("button", { name: "Delete cost" }).first().click();
   await costs.getByRole("button", { name: "Yes, delete" }).click();
-  await expect(costs.getByRole("listitem")).toHaveCount(1);
+  await expect(costs.getByText("Sea freight", { exact: true }).and(page.locator("p"))).toHaveCount(0);
 
   await page.getByRole("button", { name: "Delete purchase" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();

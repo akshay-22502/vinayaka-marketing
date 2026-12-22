@@ -234,7 +234,9 @@ test.describe("dashboard", () => {
     expect(clock, "the idle clock cookie").toBeDefined();
     expect(clock!.httpOnly).toBe(true);
 
-    // Pretend the last request was 61 minutes ago.
+    // Pretend the last request was 61 minutes ago, once the dashboard's own requests have finished:
+    // one that is still open would set the clock again.
+    await page.waitForLoadState("networkidle");
     await context.addCookies([{ name: "tt-admin-last-active", value: String(Date.now() - 61 * 60 * 1000), domain: "localhost", path: "/admin" }]);
     await page.goto("/admin/quotes");
 

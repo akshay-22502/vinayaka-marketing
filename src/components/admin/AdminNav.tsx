@@ -101,7 +101,7 @@ export function AdminNav({ allowed, name }: { allowed: readonly string[]; name?:
     <aside className="sticky top-0 z-30 bg-navy-deep text-white lg:h-screen lg:w-60 lg:shrink-0 lg:overflow-y-auto">
       <div className="flex h-14 items-center justify-between gap-3 px-4 lg:h-[72px]">
         <Link href="/admin" className="flex min-w-0 items-center gap-2 rounded-md">
-          <Image src="/brand/logo.png" alt="" width={382} height={314} unoptimized className="h-9 w-auto shrink-0" />
+          <Image src="/brand/emblem.svg" alt="" width={136} height={148} unoptimized className="h-9 w-auto shrink-0" />
           <span className="min-w-0 leading-tight">
             <span className="block text-[15px] font-bold tracking-tight">TerraTechBharat</span>
             <span className="block text-xs font-medium text-on-navy">Admin</span>

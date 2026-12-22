@@ -56,7 +56,7 @@ export function EntityTable<T extends { id: string; published: boolean; sort_ord
               <th
                 key={column.header}
                 scope="col"
-                className={`px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-700 ${column.hideOnMobile ? "hidden sm:table-cell" : ""}`}
+                className={`px-3 py-2.5 text-[13px] font-semibold text-slate-600 ${column.hideOnMobile ? "hidden sm:table-cell" : ""}`}
               >
                 {column.header}
               </th>

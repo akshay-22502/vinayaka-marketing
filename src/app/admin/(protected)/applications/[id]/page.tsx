@@ -94,7 +94,7 @@ export default async function ApplicationPage({ params }: Props) {
               label="Image"
               accept={IMAGE_ACCEPT}
               value={application?.image_path ?? null}
-              hint="PNG, JPEG or WebP, up to 10 MB."
+              hint="PNG, JPEG or WebP, up to 10 MB. It replaces the stock photo or drawing on the website, so your own site photo is best."
             />
             <Field
               label="Sort order"
