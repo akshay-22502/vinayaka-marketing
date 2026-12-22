@@ -182,7 +182,7 @@ export default async function QuotationPage({ params, searchParams }: Props) {
             Saved as {quote.quote_number}. Your PDF is ready.
           </p>
         ) : null}
-        <h2 id="pdf-heading" className="text-sm font-semibold uppercase tracking-wide text-slate-600">
+        <h2 id="pdf-heading" className="text-sm font-semibold text-slate-600">
           Total
         </h2>
         <p className="text-2xl font-bold tabular-nums text-navy">{moneyText(sums.total, quote.currency)}</p>

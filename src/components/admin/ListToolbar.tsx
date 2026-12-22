@@ -20,7 +20,7 @@ export function ListToolbar({ search, filters, clearHref, activeCount = 0 }: Pro
     <section aria-label="Search and filters" className="list-toolbar">
       {search}
       {filters || clearHref ? (
-        <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+        <div className={`-mx-3 flex items-center gap-2 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 ${search ? "mt-3" : ""}`}>
           {filters}
           {clearHref ? (
             <Link

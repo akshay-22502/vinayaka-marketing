@@ -75,7 +75,7 @@ export function DailyChart({ daily }: { daily: GaDay[] }) {
         <summary className="cursor-pointer font-medium text-navy">Show as a table</summary>
         <table className="mt-2 w-full text-left">
           <thead>
-            <tr className="text-xs uppercase tracking-wide text-slate-600">
+            <tr className="text-[13px] text-slate-600">
               <th className="py-1 font-semibold">Day</th>
               <th className="py-1 text-right font-semibold">Visitors</th>
             </tr>
@@ -103,7 +103,7 @@ function RankedList({ id, title, unit, rows, empty }: { id: string; title: strin
         <h2 id={id} className="text-base font-semibold text-slate-900">
           {title}
         </h2>
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{unit}</span>
+        <span className="text-[13px] font-semibold text-slate-600">{unit}</span>
       </div>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-slate-600">{empty}</p>

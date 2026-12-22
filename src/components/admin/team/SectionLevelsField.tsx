@@ -36,7 +36,7 @@ export function SectionLevelsField({ levels, roleLevels }: Props) {
       <div className="mt-3 space-y-5">
         {SECTION_GROUPS.map((group) => (
           <div key={group.title}>
-            <p className="text-[13px] font-semibold tracking-wide text-slate-500 uppercase">{group.title}</p>
+            <p className="text-[13px] font-semibold text-slate-500">{group.title}</p>
             <ul className="mt-1 divide-y divide-slate-200 rounded-md border border-slate-300 bg-white">
               {group.sections.map((section) => {
                 const name = sectionFieldName(section);

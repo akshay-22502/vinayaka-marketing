@@ -18,7 +18,7 @@ export default async function SupplierMemberLayout({ children }: { children: Rea
       <header className="bg-navy text-white">
         <div className="container-page flex min-h-16 flex-wrap items-center gap-3 py-2">
           <Link href="/supplier" className="flex items-center gap-3">
-            <Image src="/brand/logo.png" alt="" width={382} height={314} unoptimized className="h-9 w-auto shrink-0" />
+            <Image src="/brand/emblem.svg" alt="" width={136} height={148} unoptimized className="h-9 w-auto shrink-0" />
             <span className="font-bold tracking-tight">Supplier portal</span>
           </Link>
           <form action={signOutSupplier} className="ml-auto">

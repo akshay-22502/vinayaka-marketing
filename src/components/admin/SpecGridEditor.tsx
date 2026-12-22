@@ -356,13 +356,13 @@ export function SpecGridEditor({ initial, onSave }: Props) {
             </caption>
             <thead>
               <tr>
-                <th scope="col" className={`${headCell} ${pinned} text-xs font-semibold uppercase tracking-wide text-slate-700 shadow-[1px_0_0_0_var(--color-slate-300)]`}>
+                <th scope="col" className={`${headCell} ${pinned} text-[13px] font-semibold text-slate-600 shadow-[1px_0_0_0_var(--color-slate-300)]`}>
                   Property
                 </th>
-                <th scope="col" className={`${headCell} min-w-24 text-xs font-semibold uppercase tracking-wide text-slate-700`}>
+                <th scope="col" className={`${headCell} min-w-24 text-[13px] font-semibold text-slate-600`}>
                   Unit
                 </th>
-                <th scope="col" className={`${headCell} min-w-36 text-xs font-semibold uppercase tracking-wide text-slate-700`}>
+                <th scope="col" className={`${headCell} min-w-36 text-[13px] font-semibold text-slate-600`}>
                   Test method
                 </th>
                 {columns.map((column, index) => (

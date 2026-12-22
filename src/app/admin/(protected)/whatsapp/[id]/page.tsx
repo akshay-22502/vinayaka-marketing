@@ -180,7 +180,7 @@ export default async function WhatsappCampaignPage({ params, searchParams }: Pro
           ["No WhatsApp number", audience.noNumber.length],
         ].map(([label, value]) => (
           <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</dt>
+            <dt className="text-[13px] font-semibold text-slate-600">{label}</dt>
             <dd className="mt-1 text-2xl font-bold tabular-nums text-navy">{value}</dd>
           </div>
         ))}

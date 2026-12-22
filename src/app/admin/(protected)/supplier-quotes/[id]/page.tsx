@@ -138,7 +138,7 @@ function QuoteCard({ entry, comparison }: { entry: RankedQuote<QuoteRow>; compar
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <p className="text-[13px] font-semibold text-slate-600">
             {rank !== null ? `#${rank}` : rejected ? "Rejected" : "Not ranked yet"}
             {isBest ? <span className="ml-2 rounded bg-green-700 px-1.5 py-0.5 text-white">Best price</span> : null}
           </p>

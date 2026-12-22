@@ -629,7 +629,7 @@ export default async function PurchasePage({ params, searchParams }: Props) {
           <div className="mt-2 space-y-4">
             {groups.map((group) => (
               <div key={group.category?.id ?? "none"}>
-                <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
+                <h4 className="text-sm font-semibold text-slate-600">
                   {group.category?.name ?? "No category"} <span className="font-normal normal-case">({group.documents.length})</span>
                 </h4>
                 <ul className="mt-2 space-y-3">

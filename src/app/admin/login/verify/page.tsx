@@ -36,7 +36,7 @@ export default async function VerifyPage({
     <div className="flex min-h-screen flex-col bg-slate-50">
       <header className="bg-navy text-white">
         <div className="container-page flex h-16 items-center gap-3">
-          <Image src="/brand/logo.png" alt="" width={382} height={314} unoptimized className="h-10 w-auto shrink-0" />
+          <Image src="/brand/emblem.svg" alt="" width={136} height={148} unoptimized className="h-10 w-auto shrink-0" />
           <span className="text-lg font-bold tracking-tight">TerraTechBharat Admin</span>
         </div>
       </header>

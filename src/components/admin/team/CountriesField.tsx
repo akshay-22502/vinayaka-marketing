@@ -73,7 +73,7 @@ export function CountriesField({ countries }: { countries: string[] | null }) {
           return (
             <div key={group.title}>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-semibold tracking-wide text-slate-500 uppercase">{group.title}</p>
+                <p className="text-[13px] font-semibold text-slate-500">{group.title}</p>
                 {group.codes.length > 2 ? (
                   <button type="button" onClick={() => toggleGroup(group.codes, !all)} className="min-h-11 px-2 text-sm font-semibold text-navy underline underline-offset-4">
                     {all ? "Untick all" : "Tick all"}

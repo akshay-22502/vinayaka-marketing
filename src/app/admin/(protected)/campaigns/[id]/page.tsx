@@ -294,7 +294,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
             ["Unsubscribed", audience.optedOut.length],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</dt>
+              <dt className="text-[13px] font-semibold text-slate-600">{label}</dt>
               <dd className="mt-1 text-2xl font-bold tabular-nums text-navy">{value}</dd>
             </div>
           ))}
@@ -334,7 +334,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                 ["Clicked", stats.tracked > 0 ? `${stats.clicked} · ${formatRate(stats.clickRate)}` : "–", "email-stat-clicked"],
               ].map(([label, value, testId]) => (
                 <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</dt>
+                  <dt className="text-[13px] font-semibold text-slate-600">{label}</dt>
                   <dd data-testid={testId} className="mt-1 text-2xl font-bold tabular-nums text-navy">
                     {value}
                   </dd>
