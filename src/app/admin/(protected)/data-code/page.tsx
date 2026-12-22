@@ -33,8 +33,8 @@ export default async function DataCodePage({ searchParams }: { searchParams: Pro
   const unlocked = await dataUnlocked(userId, await currentSessionId(supabase), target.purpose);
   const intro =
     target.purpose === "export"
-      ? `To download the ${target.what}, type a code that we email to the admin inbox. After the code, downloads stay open in this browser for ${UNLOCK_MINUTES.export} minutes.`
-      : `To open the ${target.what}, type a code that we email to the admin inbox. After the code, the suppliers list stays open in this browser until ${UNLOCK_MINUTES.lists} minutes after you last open it.`;
+      ? `To download the ${target.what}, type a code that we email to the inbox set for your codes. After the code, downloads stay open in this browser for ${UNLOCK_MINUTES.export} minutes.`
+      : `To open the ${target.what}, type a code that we email to the inbox set for your codes. After the code, the suppliers list stays open in this browser until ${UNLOCK_MINUTES.lists} minutes after you last open it.`;
 
   return (
     <>

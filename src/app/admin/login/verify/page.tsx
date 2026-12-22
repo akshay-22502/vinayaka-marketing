@@ -46,7 +46,7 @@ export default async function VerifyPage({
           <h1 className="text-2xl font-bold tracking-tight text-navy">Enter your sign-in code</h1>
           <p className="mt-1 text-sm text-slate-600">
             {sent === "1" && !initialError
-              ? "We emailed a 6-digit code to the admin inbox. It works for 10 minutes."
+              ? "We emailed a 6-digit code to the inbox set for your codes. It works for 10 minutes."
               : "Type the 6-digit code from the latest sign-in email."}
           </p>
           <div className="mt-6">

@@ -50,16 +50,20 @@ test("the super admin adds a role and a UAE team member, who sees only UAE buyer
   await page.getByLabel("Name").fill("Ravi");
   await page.getByLabel("Email").fill(memberEmail);
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByLabel("Codes go to").fill(`Ravi-Codes-${RUN}@e2e.test`);
   await page.getByLabel("Role").selectOption({ label: roleName });
   await page.getByLabel("Only some countries").check();
   await page.getByLabel("UAE", { exact: true }).check();
   await page.getByRole("button", { name: "Add team member" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ravi" })).toBeVisible();
   await expect(page.getByText("Added. Give them the admin link")).toBeVisible();
+  await expect(page.getByText(`Their codes go to ravi-codes-${RUN}@e2e.test.`)).toBeVisible();
+  await expect(page.getByLabel("Codes go to")).toHaveValue(`ravi-codes-${RUN}@e2e.test`);
 
   await page.goto("/admin/team");
   const row = page.getByTestId("team-list").getByRole("listitem").filter({ hasText: memberEmail });
   await expect(row).toContainText(`${roleName} · UAE`);
+  await expect(row).toContainText(`Codes go to ravi-codes-${RUN}@e2e.test`);
   await expectNoHorizontalScroll(page);
 
   // The team member, in a browser of their own.
@@ -84,4 +88,31 @@ test("the super admin adds a role and a UAE team member, who sees only UAE buyer
     await expect(theirs.getByRole("alert").filter({ hasText: "You do not have access" })).toBeVisible();
   }
   await context.close();
+});
+
+test("a team member's code email can be changed, cleared, and must be a real address", async ({ page }) => {
+  const db = service();
+  const email = `code-email-${RUN}@e2e.test`;
+  const created = await db.auth.admin.createUser({ email, password: E2E_PASSWORD, email_confirm: true });
+  expect(created.error).toBeNull();
+  const id = created.data.user!.id;
+  try {
+    expect((await db.from("admins").insert({ user_id: id, email, name: "Code email", is_super: false })).error).toBeNull();
+    await signInWithCookie(page.context(), E2E_ADMIN_EMAIL);
+    await page.goto(`/admin/team/${id}`);
+
+    await page.getByLabel("Codes go to").fill("not an email");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Enter a valid email address, or leave it blank")).toBeVisible();
+
+    await page.getByLabel("Codes go to").fill(`own-${RUN}@e2e.test`);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect.poll(async () => (await db.from("admins").select("code_email").eq("user_id", id).single()).data?.code_email).toBe(`own-${RUN}@e2e.test`);
+
+    await page.getByLabel("Codes go to").fill("");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect.poll(async () => (await db.from("admins").select("code_email").eq("user_id", id).single()).data?.code_email).toBe("");
+  } finally {
+    await db.auth.admin.deleteUser(id);
+  }
 });

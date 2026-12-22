@@ -2,10 +2,12 @@ import "server-only";
 import { createHash, randomInt } from "node:crypto";
 import { createMailer } from "@/lib/quote/mailer";
 import { getServiceClient } from "@/lib/supabase/service";
+import { codeAddressFor } from "./code-address";
 import { findTeamMember, requestOrigin } from "./login-log";
 
-// The emailed sign-in code: the second step after the password. The code goes to one fixed
-// address (admin_security.login_code_email in the database), whoever is signing in. It is bound
+// The emailed sign-in code: the second step after the password. The code goes to the team
+// member's own code address (admins.code_email) when the super admin set one, otherwise to the
+// main address (admin_security.login_code_email); see code-address.ts. It is bound
 // to the Supabase session that entered the password; once typed in, that session is recorded in
 // admin_verified_sessions and is_admin() lets it in. See the migration
 // 20261201000001_admin_login_codes_and_limits.sql.
@@ -61,12 +63,12 @@ export type SendCodeResult = { ok: true; maskedTo: string } | { ok: false; error
 /** Makes a new code for the session (retiring older ones) and emails it. */
 export async function sendLoginCode(userId: string, sessionId: string, accountEmail: string): Promise<SendCodeResult> {
   const service = getServiceClient();
-  const settings = await service.from("admin_security").select("login_code_email").maybeSingle();
-  const to = (settings.data as { login_code_email?: string } | null)?.login_code_email?.trim();
-  if (settings.error || !to) {
-    console.error("No address for sign-in codes", settings.error);
+  const address = await codeAddressFor(userId);
+  if (!address) {
+    console.error("No address for sign-in codes");
     return { ok: false, error: "Sign-in codes are not set up. See README: Admin sign-in codes." };
   }
+  const { to } = address;
 
   const code = newCode();
   const stored = await service.rpc("create_admin_login_code", {
@@ -82,8 +84,8 @@ export async function sendLoginCode(userId: string, sessionId: string, accountEm
 
   const minutes = CODE_TTL_SECONDS / 60;
   const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
-  // Every code comes to the one address, so say whose sign-in it is: a team member's code is for
-  // Akshay to pass on, only if he expects them to be signing in now.
+  // A team member's code goes to their own code address when one is set; otherwise it comes to the
+  // main address, so say whose sign-in it is: Akshay passes it on only if he expects them now.
   const [member, origin] = await Promise.all([findTeamMember({ userId }), requestOrigin()]);
   const content = loginCodeEmail({
     code,
@@ -92,7 +94,7 @@ export async function sendLoginCode(userId: string, sessionId: string, accountEm
     accountEmail,
     name: member?.name ?? "",
     roleName: member?.roleName ?? null,
-    teamMember: member !== null && !(await isSuperAdminAccount(userId)),
+    teamMember: !address.own && member !== null && !(await isSuperAdminAccount(userId)),
     ip: origin.ip,
     device: origin.device,
   });
