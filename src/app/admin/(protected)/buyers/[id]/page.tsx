@@ -424,7 +424,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
     return (
       <>
         <Link href="/admin/buyers" className="back-link">
-          All buyers
+          Buyers
         </Link>
         <div className="mt-3">
           <PageHeader title="New buyer" intro="After saving you can add the people you deal with there, and notes about the buyer." />
@@ -501,7 +501,7 @@ export default async function BuyerPage({ params, searchParams }: Props) {
   return (
     <>
       <Link href="/admin/buyers" className="back-link">
-        All buyers
+        Buyers
       </Link>
       <div className="mt-3">
         <PageHeader title={buyer.company} intro={[buyer.buyer_types?.name, place].filter(Boolean).join(" · ")} action={<BuyerStatusBadge status={buyer.status} />} />

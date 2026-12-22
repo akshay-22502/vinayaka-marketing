@@ -198,7 +198,7 @@ test("the buyer list and page do not scroll sideways on a phone", async ({ page 
   const name = company("phone");
   await createBuyer(page, name, "India");
   await expectNoHorizontalScroll(page);
-  await page.goto("/admin/buyers");
+  await page.goto("/admin/buyers?country=all");
   await expect(rowLink(page, name)).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
@@ -214,14 +214,24 @@ test("the list searches as you type and filters by a city of the chosen country"
     ]);
   expect(error).toBeNull();
 
-  // Typing is enough: there is no Search button to press.
+  // The list opens on the UAE.
   await page.goto("/admin/buyers");
+  await expect(page.getByRole("button", { name: "Country: UAE", exact: true })).toBeVisible();
+
+  // Typing is enough: there is no Search button to press. A buyer elsewhere is one tap away.
   await expect(page.getByRole("button", { name: "Search" })).toHaveCount(0);
   await page.getByLabel("Search by company").pressSequentially(`jaipur ${RUN}`);
-  await expect(page).toHaveURL(new RegExp(`q=jaipur(\\+|%20)${RUN}`));
+  await expect(page).toHaveURL(new RegExp(`country=AE&q=jaipur(\\+|%20)${RUN}`));
+  await expect(page.getByText("No buyers match these filters.")).toBeVisible();
+  await expect(page.getByLabel("Search by company")).toBeFocused();
+  await page.getByRole("link", { name: "Look in all countries" }).click();
   await expect(rowLink(page, jaipur)).toBeVisible();
   await expect(rowLink(page, dubai)).toHaveCount(0);
-  await expect(page.getByLabel("Search by company")).toBeFocused();
+
+  // Clear filters shows every country, and stays there.
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/admin\/buyers\?country=all$/);
+  await expect(page.getByRole("button", { name: "Country: All", exact: true })).toBeVisible();
 
   // The City filter offers only the chosen country's cities.
   await page.goto("/admin/buyers?country=IN");
