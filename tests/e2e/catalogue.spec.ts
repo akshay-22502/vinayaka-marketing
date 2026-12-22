@@ -54,8 +54,18 @@ test.describe("catalogue", () => {
     await expect(table.getByRole("columnheader", { name: "Test method" })).toBeVisible();
 
     // The in-page call to action pre-fills the quote form.
-    const quoteLink = page.getByRole("main").getByRole("link", { name: "Request a quote" });
-    await expect(quoteLink).toHaveAttribute("href", "/quote?product=pp-biaxial-geogrid");
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: "Request a quote", exact: true })).toHaveAttribute(
+      "href",
+      "/quote?product=pp-biaxial-geogrid",
+    );
+
+    // Choosing a grade updates the roll label, its column in the table, and the quote link.
+    await main.getByRole("radio", { name: "BX4040" }).check({ force: true });
+    await expect(main.getByRole("link", { name: "Request a quote for BX4040" })).toHaveAttribute(
+      "href",
+      "/quote?product=pp-biaxial-geogrid&grade=BX4040",
+    );
   });
 
   test("product page sections appear in order, and the datasheet button is hidden without a file", async ({

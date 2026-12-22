@@ -7,22 +7,21 @@ type Props = {
   href?: string;
 };
 
-/** Closing call to action: a navy card with a Request a quote button. */
+/** Closing call to action on inner pages, edge to edge above the footer. */
 export function QuoteCta({ heading, text, href = "/quote" }: Props) {
   return (
-    <section
-      aria-labelledby="quote-cta-heading"
-      className="flex flex-col gap-6 rounded-xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8"
-    >
-      <div className="max-w-2xl">
-        <h2 id="quote-cta-heading" className="text-2xl font-bold tracking-tight">
-          {heading}
-        </h2>
-        <p className="mt-2 text-white/85">{text}</p>
+    <section aria-labelledby="quote-cta-heading" className="on-earth text-white">
+      <div className="container-page flex flex-col gap-7 py-16 lg:flex-row lg:items-end lg:justify-between lg:gap-16 lg:py-24">
+        <div>
+          <h2 id="quote-cta-heading" className="t-h2 max-w-[18ch] text-white">
+            {heading}
+          </h2>
+          <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-on-earth">{text}</p>
+        </div>
+        <Link href={href} className="btn-site btn-site-primary shrink-0 self-start lg:self-auto">
+          Request a quote
+        </Link>
       </div>
-      <Link href={href} className="btn btn-primary shrink-0">
-        Request a quote
-      </Link>
     </section>
   );
 }

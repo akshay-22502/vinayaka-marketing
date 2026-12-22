@@ -1,5 +1,5 @@
-// Typical build-ups, drawn as labelled cross-sections (components/site/CrossSection.tsx).
-// Layers run top to bottom. A layer with `product` is one of ours: it is drawn in orange and links
+// Typical build-ups, drawn as labelled cross-sections (components/site/GroundCut.tsx).
+// Layers run top to bottom. A layer with `product` is one of ours: it is drawn in copper and links
 // to that product, if it is published. The rest (soil, fill, surfacing) is supplied by others.
 
 export type LayerKind =
@@ -8,6 +8,7 @@ export type LayerKind =
   | "ballast"
   | "blocks"
   | "clay"
+  | "fill"
   | "soil"
   | "topsoil"
   | "waste"
@@ -29,7 +30,7 @@ export type Layer = {
 export const HOME_BUILD_UP: Layer[] = [
   { kind: "asphalt", label: "Asphalt wearing course" },
   { kind: "aggregate", label: "Granular base" },
-  { kind: "geogrid", label: "Base reinforcement", product: "polyester-biaxial-geogrid" },
+  { kind: "geogrid", label: "Base reinforcement", product: "pp-biaxial-geogrid" },
   { kind: "geotextile", label: "Separator", product: "woven-geotextile" },
   { kind: "soil", label: "Soft subgrade" },
 ];
@@ -47,7 +48,7 @@ export const APPLICATION_BUILD_UPS: Record<string, Layer[]> = {
   "slopes-and-retaining-walls": [
     { kind: "blocks", label: "Facing blocks" },
     { kind: "geogrid", label: "Soil reinforcement", product: "hdpe-uniaxial-geogrid" },
-    { kind: "aggregate", label: "Compacted fill" },
+    { kind: "fill", label: "Compacted fill" },
     { kind: "geotextile", label: "Drainage filter", product: "nonwoven-geotextile" },
     { kind: "soil", label: "Retained soil" },
   ],
@@ -90,5 +91,12 @@ export function layerProducts(
 ): Record<string, { name: string; href: string }> {
   return Object.fromEntries(
     options.map((option) => [option.slug, { name: option.name, href: `/products/${option.category.slug}/${option.slug}` }]),
+  );
+}
+
+/** The applications whose build-up uses one of these products, for "where it goes" on product and line pages. */
+export function buildUpsWith(products: string[]): string[] {
+  return Object.keys(APPLICATION_BUILD_UPS).filter((slug) =>
+    APPLICATION_BUILD_UPS[slug].some((layer) => layer.product && products.includes(layer.product)),
   );
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { PageHead } from "@/components/site/PageHead";
 import { QuoteForm } from "@/components/site/QuoteForm";
-import { SectionHeading } from "@/components/site/SectionHeading";
-import { categoryOptions, getProductOptions } from "@/lib/content/queries";
+import { categoryOptions, getProduct, getProductOptions } from "@/lib/content/queries";
 import { env } from "@/lib/env";
+import { quoteOpening } from "@/lib/quote/link";
 import { pageMetadata } from "@/lib/seo";
 
 // Reading searchParams makes this page render per request. That is intended: the rest of the
@@ -11,16 +12,16 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata({
   title: "Request a quote",
   description:
-    "Tell us about your project and the geosynthetic products you need. Our team in India or the UAE replies with recommendations and a quotation.",
+    "Tell us about your project and the geosynthetic products you need. We reply with recommendations and a quotation.",
   path: "/quote",
 });
 
-type Props = { searchParams: Promise<{ product?: string | string[]; category?: string | string[] }> };
+type Props = { searchParams: Promise<{ product?: string | string[]; category?: string | string[]; grade?: string | string[] }> };
 
 const list = (value: string | string[] | undefined): string[] => (Array.isArray(value) ? value : value ? [value] : []);
 
 export default async function QuotePage({ searchParams }: Props) {
-  const [{ product, category }, products] = await Promise.all([searchParams, getProductOptions()]);
+  const [{ product, category, grade }, products] = await Promise.all([searchParams, getProductOptions()]);
   const options = categoryOptions(products);
 
   // The form offers categories. `?product=<slug>` (the quote button on a product page) ticks that
@@ -31,31 +32,40 @@ export default async function QuotePage({ searchParams }: Props) {
   const requested = [...list(product).map((slug) => categoryOf.get(slug)), ...list(category)];
   const preselected = [...new Set(requested)].filter((slug): slug is string => slug !== undefined && offered.has(slug));
 
+  // A product page's quote button also names the grade. It opens the message, but only when the
+  // product really has that grade, so a made-up link cannot put its own words in the form.
+  const [wanted] = list(product);
+  const [wantedGrade] = list(grade);
+  const wantedProduct = products.find((option) => option.slug === wanted);
+  const models =
+    wantedProduct && wantedGrade ? (await getProduct(wantedProduct.category.slug, wantedProduct.slug))?.specGrid.models : undefined;
+  const opening = wantedProduct && wantedGrade && models?.includes(wantedGrade) ? quoteOpening(wantedProduct.name, wantedGrade) : "";
+
   return (
-    <div className="container-page py-12 sm:py-16">
-      <SectionHeading
-        level={1}
+    <>
+      <PageHead
         title="Request a quote"
-        intro="Tell us about your project and what you need. The team in India or the UAE replies with recommendations and a quotation."
+        lead="Tell us about your project and what you need. We reply with a recommended grade and a quotation."
       />
-
-      <div className="mt-8">
-        {/* A new key remounts the form, so a changed ?product= is not hidden behind ticks the visitor already made. */}
-        <QuoteForm
-          key={preselected.join(",")}
-          options={options}
-          preselected={preselected}
-          siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
-        />
+      <div className="bg-tint py-12 lg:py-20">
+        <div className="container-page">
+          {/* A new key remounts the form, so a changed link is not hidden behind what the visitor already chose. */}
+          <QuoteForm
+            key={`${preselected.join(",")}|${opening}`}
+            options={options}
+            preselected={preselected}
+            opening={opening}
+            siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+          />
+          <p className="mt-8 text-lg text-mute">
+            Prefer to talk first?{" "}
+            <Link href="/contact" className="link-site">
+              See our India and UAE numbers
+            </Link>
+            .
+          </p>
+        </div>
       </div>
-
-      <p className="mt-6 text-slate-600">
-        Prefer to talk first?{" "}
-        <Link href="/contact" className="font-medium text-navy underline underline-offset-2 hover:text-slate-900">
-          See our India and UAE offices
-        </Link>
-        .
-      </p>
-    </div>
+    </>
   );
 }

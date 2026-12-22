@@ -4,7 +4,11 @@ type Props = {
   grid: SpecGrid;
   /** Names the table for screen readers, e.g. "PP Biaxial Geogrid specifications". */
   caption?: string;
+  /** Index of the model to mark, when the page has a chosen grade. */
+  selected?: number;
 };
+
+const MARKED = "bg-copper-wash font-bold text-navy";
 
 /** A cell with no value shows a dash and is announced as "No value". */
 function Cell({
@@ -41,7 +45,7 @@ const PINNED = "sticky left-0 z-10 w-36 min-w-36 max-w-36 sm:w-64 sm:min-w-64 sm
  * the Property column pinned while you scroll across the models. The container
  * can take keyboard focus, so arrow keys scroll it.
  */
-export function SpecTable({ grid, caption = "Specifications" }: Props) {
+export function SpecTable({ grid, caption = "Specifications", selected }: Props) {
   if (grid.rows.length === 0) return null;
 
   return (
@@ -54,7 +58,7 @@ export function SpecTable({ grid, caption = "Specifications" }: Props) {
         role="region"
         aria-label={`${caption} (scrolls sideways)`}
         tabIndex={0}
-        className="overflow-x-auto rounded-lg border border-slate-200 bg-white"
+        className="overflow-x-auto border border-rule-strong bg-white"
       >
         <table className="w-full border-separate border-spacing-0 text-sm">
           <caption className="sr-only">{caption}</caption>
@@ -70,7 +74,7 @@ export function SpecTable({ grid, caption = "Specifications" }: Props) {
                 Test method
               </th>
               {grid.models.map((model, column) => (
-                <th key={`${column}-${model}`} scope="col" className={`${HEAD} min-w-24 whitespace-nowrap text-center`}>
+                <th key={`${column}-${model}`} scope="col" aria-current={column === selected || undefined} className={`${HEAD} min-w-24 whitespace-nowrap text-center ${column === selected ? "bg-copper text-white" : ""}`}>
                   {model}
                 </th>
               ))}
@@ -91,7 +95,7 @@ export function SpecTable({ grid, caption = "Specifications" }: Props) {
                   <Cell
                     key={`${column}-${model}`}
                     value={row.values[column] ?? null}
-                    className={`${CELL} whitespace-nowrap text-center tabular-nums`}
+                    className={`${CELL} whitespace-nowrap text-center tabular-nums ${column === selected ? MARKED : ""}`}
                   />
                 ))}
               </tr>

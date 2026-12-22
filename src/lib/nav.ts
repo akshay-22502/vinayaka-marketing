@@ -17,3 +17,6 @@ export function mainNavLinks(visibility: {
     { href: "/contact", label: "Contact" },
   ];
 }
+
+/** The company brochure, linked from the products page and the footer. */
+export const BROCHURE_HREF = "/brochure/terratechbharat-brochure.pdf";

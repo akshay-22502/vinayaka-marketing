@@ -48,8 +48,8 @@ test.describe("applications", () => {
     }
     // The summary is on the card.
     await expect(main).toContainText("Separation and reinforcement layers");
-    // Seed applications have no photo, so each card shows its default cross-section drawing.
-    await expect(main.locator('img[src*="railways.webp"]')).toBeVisible();
+    // Seed applications have no photo of their own, so each card shows its credited site photo.
+    await expect(main.locator('img[src*="rail-ballast.webp"]')).toBeVisible();
   });
 
   test("an application lists the products it uses", async ({ page }) => {
@@ -78,16 +78,18 @@ test.describe("applications", () => {
     await expect(used.getByRole("link", { name: "HDPE Geomembrane" })).toHaveCount(0);
     await expect(used.getByRole("link", { name: "LLDPE Geomembrane" })).toHaveCount(0);
 
-    // Hero image: the default cross-section drawing, because the seed application has no photo.
-    await expect(main.locator('img[src*="roads-and-pavements.webp"]')).toBeVisible();
+    // Site film with its credit, because the seed application has no photo of its own.
+    await expect(main.locator('img[src*="laying-asphalt.webp"]')).toBeVisible();
+    await expect(main.getByRole("link", { name: /Rohan Batra/ })).toBeVisible();
 
     await expect(main.getByRole("link", { name: "Request a quote" })).toHaveAttribute("href", "/quote");
   });
 
   test("a product card leads to the product page", async ({ page }) => {
     await page.goto(APPLICATION_PATH);
+    // The layer label in the ground picture links there too, so look only at the product cards.
     await page
-      .getByRole("main")
+      .locator('section[aria-labelledby="products-used-heading"]')
       .getByRole("link", { name: "PP Biaxial Geogrid" })
       .click();
     await expect(page).toHaveURL(/\/products\/geogrid\/pp-biaxial-geogrid$/);

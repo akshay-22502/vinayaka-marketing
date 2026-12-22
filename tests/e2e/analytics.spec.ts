@@ -45,7 +45,7 @@ test("a sent quote request is reported as generate_lead, without personal detail
   await page.getByRole("radio", { name: "UAE", exact: true }).check();
   await page.getByLabel("Message", { exact: true }).fill("Please quote for a canal lining, about 12,000 m2.");
   await page.getByRole("button", { name: "Send request" }).click();
-  await expect(page.getByRole("heading", { name: /Our UAE team will reply/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Thank you/ })).toBeVisible();
 
   const events = (await dataLayer(page)).filter((entry) => entry[0] === "event");
   expect(events).toEqual([["event", "generate_lead", { form_name: "quote_request", country: "AE", product_count: 1 }]]);
