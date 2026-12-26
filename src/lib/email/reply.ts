@@ -44,7 +44,7 @@ export async function sendFromMailbox(reply: OutgoingReply): Promise<void> {
   if (!config) {
     if (!env.devFallbacksAllowed()) throw new Error("Email sending is not set up (SMTP_PASSWORD).");
     // Local runs and e2e: log the email instead of sending it.
-    console.info("[mail:dev] Email not sent (no SMTP_PASSWORD).", JSON.stringify({ to: reply.to, subject: reply.subject, attachments: reply.attachments?.map((file) => file.filename) ?? [] }));
+    console.info("[mail:dev] Email not sent (no SMTP_PASSWORD).", JSON.stringify({ to: reply.to, cc: reply.cc ?? [], subject: reply.subject, attachments: reply.attachments?.map((file) => file.filename) ?? [] }));
     return;
   }
 

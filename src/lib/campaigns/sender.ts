@@ -10,6 +10,8 @@ import { env } from "@/lib/env";
 
 export type CampaignEmail = {
   to: string;
+  /** Others at the company who get a copy (only from a buyer's page; campaigns send none). */
+  cc?: readonly string[];
   subject: string;
   html: string;
   text: string;
@@ -53,6 +55,7 @@ async function sendOverSmtp(emails: readonly CampaignEmail[]): Promise<SendOutco
         const id = await smtp.send({
           from,
           to: email.to,
+          cc: email.cc,
           replyTo: CAMPAIGN_REPLY_TO,
           subject: email.subject,
           html: email.html,
@@ -102,7 +105,7 @@ export async function sendCampaignEmails(emails: readonly CampaignEmail[]): Prom
   if (!apiKey) {
     if (!env.devFallbacksAllowed()) return emails.map(() => ({ ok: false, error: NOT_CONFIGURED_MESSAGE }));
     return emails.map((email, index) => {
-      console.info("[mail:dev] Campaign email not sent (no RESEND_API_KEY).", JSON.stringify({ to: email.to, subject: email.subject }));
+      console.info("[mail:dev] Campaign email not sent (no RESEND_API_KEY).", JSON.stringify({ to: email.to, cc: email.cc ?? [], subject: email.subject }));
       return { ok: true, id: `dev-${index}` };
     });
   }
@@ -124,6 +127,7 @@ export async function sendCampaignEmails(emails: readonly CampaignEmail[]): Prom
           chunk.map((email) => ({
             from,
             to: email.to,
+            cc: email.cc?.length ? [...email.cc] : undefined,
             replyTo: CAMPAIGN_REPLY_TO,
             subject: email.subject,
             html: email.html,

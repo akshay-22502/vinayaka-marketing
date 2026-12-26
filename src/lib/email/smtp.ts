@@ -40,6 +40,8 @@ export function smtpFrom(preferred: string, user: string): string {
 export type SmtpMessage = {
   from: string;
   to: string;
+  /** Others who get a copy, shown on the email. */
+  cc?: readonly string[];
   subject: string;
   html: string;
   text: string;
@@ -67,6 +69,7 @@ export function openSmtp(config: SmtpConfig) {
       const info = await transport.sendMail({
         from: smtpFrom(message.from, config.user),
         to: message.to,
+        cc: message.cc?.length ? [...message.cc] : undefined,
         subject: message.subject,
         html: message.html,
         text: message.text,
