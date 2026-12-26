@@ -7,13 +7,16 @@ import {
   AUDIENCE_COLUMNS,
   CAMPAIGN_REPLY_TO,
   DAILY_LIMIT_MESSAGE,
+  MAX_CC,
   SAMPLE_MERGE_VALUES,
   campaignFormInput,
   campaignSchema,
   fillMergeTags,
   RECIPIENT_PEOPLE_COLUMNS,
+  ccRecipients,
   emailRecipients,
   firstEmail,
+  type EmailRecipient,
   type RecipientPerson,
   htmlToText,
   mergeValuesFor,
@@ -285,13 +288,39 @@ const BAD_BUYER_MESSAGE = "This buyer could not be found. Reload the page and tr
  * had an email from us in the last 24 hours.
  */
 /** Sends one template to a buyer: to the company email ("company") or to one of its people (their id). */
+const BAD_CC_MESSAGE = "Choose who gets a copy again.";
+const CC_GONE_MESSAGE = "Someone you chose for a copy (CC) is no longer on this buyer, has no email, or has the same address as another. Reload the page and choose again.";
+
+/** The CC keys sent by the page: an array of "company" or person ids, or null when malformed. */
+function parseCcInput(value: unknown): string[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > MAX_CC + 1) return null;
+  const keys: string[] = [];
+  for (const key of value) {
+    if (key !== "company" && (typeof key !== "string" || !UUID_PATTERN.test(key))) return null;
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+function recipientNote(recipient: EmailRecipient): string {
+  return recipient.key === "company" ? recipient.email : `${recipient.contactPerson} (${recipient.email})`;
+}
+
+function ccNote(cc: readonly EmailRecipient[]): string {
+  return cc.length ? `, copy (CC) to ${cc.map(recipientNote).join(", ")}` : "";
+}
+
 export async function sendTemplateToBuyer(
   buyerId: unknown,
   templateId: unknown,
   recipientKey: unknown = "company",
   attachmentsValue?: unknown,
+  ccKeysValue?: unknown,
 ): Promise<ActionResult> {
   const { supabase, userId } = await requireAdmin("campaigns", "edit");
+  const ccKeys = parseCcInput(ccKeysValue);
+  if (!ccKeys) return failure({ [FORM_ERROR]: BAD_CC_MESSAGE });
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (typeof templateId !== "string" || !UUID_PATTERN.test(templateId)) return failure({ [FORM_ERROR]: "Choose a template." });
   if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
@@ -316,13 +345,16 @@ export async function sendTemplateToBuyer(
   const template = templateResult.data as Pick<TemplateRow, "id" | "name" | "subject" | "html">;
 
   if (buyer.email_opt_out) return failure({ [FORM_ERROR]: "This buyer unsubscribed from our emails, so nothing was sent." });
-  const recipient = emailRecipients(buyer, (peopleResult.data ?? []) as RecipientPerson[]).find((entry) => entry.key === recipientKey);
+  const everyone = emailRecipients(buyer, (peopleResult.data ?? []) as RecipientPerson[]);
+  const recipient = everyone.find((entry) => entry.key === recipientKey);
   if (!recipient) {
     return failure({
       [FORM_ERROR]: recipientKey === "company" ? "This buyer has no valid email address. Add one in the details below." : "That person has no valid email address.",
     });
   }
   const to = recipient.email;
+  const cc = ccRecipients(everyone, recipient.key, ccKeys);
+  if (cc.length !== ccKeys.filter((key) => key !== recipient.key).length) return failure({ [FORM_ERROR]: CC_GONE_MESSAGE });
 
   const loaded = await loadAttachments(supabase, parsedAttachments.refs);
   if (!loaded.ok) return failure({ [FORM_ERROR]: loaded.error });
@@ -342,6 +374,7 @@ export async function sendTemplateToBuyer(
   const [outcome] = await sendCampaignEmails([
     {
       to,
+      cc: cc.map((entry) => entry.email),
       subject: fillMergeTags(template.subject, values, { html: false }),
       html,
       text: htmlToText(html),
@@ -356,7 +389,7 @@ export async function sendTemplateToBuyer(
     buyer_id: buyer.id,
     kind: "email",
     status: "sent",
-    body: `Template "${template.name}" to ${recipient.key === "company" ? to : `${recipient.contactPerson} (${to})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
+    body: `Template "${template.name}" to ${recipientNote(recipient)}${ccNote(cc)}.${attachmentsNote(loaded.files.map((file) => file.filename))}`,
   });
   if (logged.error) console.error("Could not add the email to the buyer's email log", logged.error);
   await removeUploads(supabase, parsedAttachments.refs);
@@ -379,8 +412,11 @@ export async function sendOwnEmailToBuyer(
   subjectValue: unknown,
   bodyValue: unknown,
   attachmentsValue?: unknown,
+  ccKeysValue?: unknown,
 ): Promise<ActionResult> {
   const { supabase, userId } = await requireAdmin("campaigns", "edit");
+  const ccKeys = parseCcInput(ccKeysValue);
+  if (!ccKeys) return failure({ [FORM_ERROR]: BAD_CC_MESSAGE });
   if (typeof buyerId !== "string" || !UUID_PATTERN.test(buyerId)) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   if (recipientKey !== "company" && (typeof recipientKey !== "string" || !UUID_PATTERN.test(recipientKey))) {
     return failure({ [FORM_ERROR]: "Choose who gets the email." });
@@ -407,8 +443,11 @@ export async function sendOwnEmailToBuyer(
   if (!buyerResult.data) return failure({ [FORM_ERROR]: BAD_BUYER_MESSAGE });
   const buyer = buyerResult.data as AudienceBuyer;
   if (buyer.email_opt_out) return failure({ [FORM_ERROR]: "This buyer unsubscribed from our emails, so nothing was sent." });
-  const recipient = emailRecipients(buyer, (peopleResult.data ?? []) as RecipientPerson[]).find((entry) => entry.key === recipientKey);
+  const everyone = emailRecipients(buyer, (peopleResult.data ?? []) as RecipientPerson[]);
+  const recipient = everyone.find((entry) => entry.key === recipientKey);
   if (!recipient) return failure({ [FORM_ERROR]: "That address is no longer on this buyer. Reload the page and choose again." });
+  const cc = ccRecipients(everyone, recipient.key, ccKeys);
+  if (cc.length !== ccKeys.filter((key) => key !== recipient.key).length) return failure({ [FORM_ERROR]: CC_GONE_MESSAGE });
 
   const loaded = await loadAttachments(supabase, parsedAttachments.refs);
   if (!loaded.ok) return failure({ attachments: loaded.error });
@@ -416,6 +455,7 @@ export async function sendOwnEmailToBuyer(
   try {
     await sendFromMailbox({
       to: recipient.email,
+      cc: cc.map((entry) => entry.email),
       subject,
       text: `${body}\n`,
       html: messageHtml(body),
@@ -431,7 +471,7 @@ export async function sendOwnEmailToBuyer(
     buyer_id: buyer.id,
     kind: "email",
     status: "sent",
-    body: `"${subject}" to ${recipient.key === "company" ? recipient.email : `${recipient.contactPerson} (${recipient.email})`}.${attachmentsNote(loaded.files.map((file) => file.filename))}`.slice(0, 5000),
+    body: `"${subject}" to ${recipientNote(recipient)}${ccNote(cc)}.${attachmentsNote(loaded.files.map((file) => file.filename))}`.slice(0, 5000),
   });
   if (logged.error) console.error("Could not add the email to the buyer's email log", logged.error);
   await removeUploads(supabase, parsedAttachments.refs);

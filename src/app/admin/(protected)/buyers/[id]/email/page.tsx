@@ -7,10 +7,13 @@ import { BuyerEmailSender } from "@/components/admin/BuyerEmailSender";
 import {
   AUDIENCE_COLUMNS,
   CAMPAIGN_REPLY_TO,
+  MAX_CC,
   RECIPIENT_PEOPLE_COLUMNS,
+  ccRecipients,
   emailRecipients,
   fillMergeTags,
   mergeValuesFor,
+  parseCcKeys,
   type AudienceBuyer,
   type RecipientPerson,
 } from "@/lib/admin/campaigns";
@@ -76,14 +79,20 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
   // The chosen recipient, else the company email, else the first person with an email.
   const recipient = recipients.find((entry) => entry.key === wanted) ?? recipients[0] ?? null;
   const to = recipient?.email ?? null;
+  // Others at the company who get a copy (?cc=company,<person id>,...).
+  const cc = ccRecipients(recipients, recipient?.key, parseCcKeys(one(query.cc)));
+  const ccKeys = cc.map((entry) => entry.key);
+  const ccChoices = recipients.filter((entry) => entry.key !== recipient?.key && entry.email.toLowerCase() !== to?.toLowerCase());
   const ready = campaignSendingReady();
   const ownReady = mailboxSendingReady();
   const from = campaignFrom();
   const values = mergeValuesFor({ ...buyer, contact_person: recipient?.contactPerson ?? buyer.contact_person }, env.NEXT_PUBLIC_SITE_URL);
-  const link = (templateId: string | undefined, recipientKey: string | undefined) => {
+  const link = (templateId: string | undefined, recipientKey: string | undefined, ccList: readonly string[] = ccKeys) => {
+    const keptCc = ccList.filter((key) => key !== recipientKey);
     const parts = [
       templateId ? `template=${templateId}` : "",
       recipientKey ? `to=${recipientKey}` : "",
+      keptCc.length ? `cc=${keptCc.join(",")}` : "",
       startQuotation ? `quotation=${startQuotation.id}` : "",
     ].filter(Boolean);
     return `/admin/buyers/${buyer.id}/email${parts.length ? `?${parts.join("&")}` : ""}`;
@@ -132,7 +141,7 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                 return (
                   <li key={entry.key}>
                     <Link
-                      href={link(template?.id, entry.key)}
+                      href={link(own ? OWN : template?.id, entry.key)}
                       aria-current={active ? "true" : undefined}
                       className={`${card} ${active ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-rule-strong bg-white hover:bg-tint"}`}
                     >
@@ -150,6 +159,50 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
               </Link>
               .
             </p>
+
+            {ccChoices.length ? (
+              <div className="mt-6">
+                <h3 id="step-cc" className="font-semibold text-ink">
+                  Also send a copy (CC) to
+                </h3>
+                <p className="mt-0.5 text-sm text-mute">
+                  Optional. Everyone gets the same email and can see who else got it. Up to {MAX_CC} people.
+                </p>
+                <ul aria-labelledby="step-cc" className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {ccChoices.map((entry) => {
+                    const added = ccKeys.includes(entry.key);
+                    const full = !added && ccKeys.length >= MAX_CC;
+                    const next = added ? ccKeys.filter((key) => key !== entry.key) : [...ccKeys, entry.key];
+                    const body = (
+                      <>
+                        <span className="block font-semibold text-navy">
+                          {added ? "☑ " : "☐ "}
+                          {entry.label}
+                        </span>
+                        <span className="mt-0.5 block text-sm text-mute [overflow-wrap:anywhere]">{entry.email}</span>
+                      </>
+                    );
+                    return (
+                      <li key={entry.key}>
+                        {full ? (
+                          <span className={`${card} border-rule bg-tint opacity-60`}>{body}</span>
+                        ) : (
+                          <Link
+                            href={link(own ? OWN : template?.id, recipient?.key, next)}
+                            role="checkbox"
+                            aria-checked={added}
+                            scroll={false}
+                            className={`${card} ${added ? "border-navy bg-navy/5 ring-2 ring-navy" : "border-rule-strong bg-white hover:bg-tint"}`}
+                          >
+                            {body}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
           </section>
 
           <section aria-labelledby="step-template" className="mt-10">
@@ -213,6 +266,7 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                     buyerId={buyer.id}
                     recipientKey={recipient?.key ?? "company"}
                     to={to}
+                    cc={cc.map(({ key, email }) => ({ key, email }))}
                     from={from}
                     quotations={quotations}
                     initialAttachments={startAttachments}
@@ -246,6 +300,12 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                     <dt className="inline font-semibold text-ink">To: </dt>
                     <dd className="inline text-ink">{to}</dd>
                   </div>
+                  {cc.length ? (
+                    <div>
+                      <dt className="inline font-semibold text-ink">Cc: </dt>
+                      <dd className="inline text-ink">{cc.map((entry) => entry.email).join(", ")}</dd>
+                    </div>
+                  ) : null}
                   <div>
                     <dt className="inline font-semibold text-ink">Subject: </dt>
                     <dd className="inline text-ink">{fillMergeTags(template.subject, values, { html: false })}</dd>
@@ -272,6 +332,7 @@ export default async function EmailBuyerPage({ params, searchParams }: Props) {
                       templateId={template.id}
                       recipientKey={recipient?.key ?? "company"}
                       to={to}
+                      cc={cc.map(({ key, email }) => ({ key, email }))}
                       from={from}
                       quotations={quotations}
                       initialAttachments={startAttachments}

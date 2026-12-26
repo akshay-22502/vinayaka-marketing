@@ -245,6 +245,63 @@ test("a template can go to one person at a buyer, greeted by their name", async 
   expect(notes.data?.[0]).toEqual({ body: `Template "Personal letter" to Mr. Ravi Shah (ravi-${RUN}@example.com).`, status: "sent" });
 });
 
+test("a template and a written email go to one person with others at the company in CC", async ({ page }) => {
+  const db = service();
+  const inserted = await db
+    .from("wholesale_buyers")
+    .insert({ company: company("cc"), country: "IN", email: `office-cc-${RUN}@example.com` })
+    .select("id")
+    .single();
+  expect(inserted.error).toBeNull();
+  const id = inserted.data!.id as string;
+  const people = await db
+    .from("people")
+    .insert([
+      { buyer_id: id, title: "Mr.", name: "Ravi Shah", position: "Purchase Manager", email: `ravi-cc-${RUN}@example.com` },
+      { buyer_id: id, title: "Ms.", name: "Zara Khan", position: "Accounts", email: `zara-cc-${RUN}@example.com` },
+    ])
+    .select("id");
+  expect(people.error).toBeNull();
+
+  // Ravi gets it, greeted by name; the company email and Zara get a copy.
+  await page.goto(`/admin/buyers/${id}/email`);
+  await page.getByRole("link", { name: /Mr\. Ravi Shah, Purchase Manager/ }).click();
+  await expect(page.getByRole("link", { name: /Mr\. Ravi Shah/ })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("link", { name: /Personal letter/ }).click();
+  await expect(page.getByRole("heading", { name: "3. Check the preview" })).toBeVisible();
+  const choices = page.getByRole("checkbox");
+  await expect(choices).toHaveCount(2);
+  await page.getByRole("checkbox", { name: /Company email/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Company email/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("checkbox", { name: /Zara Khan/ })).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("checkbox", { name: /Zara Khan/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Zara Khan/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page).toHaveURL(/cc=company%2C|cc=company,/);
+  await expect(page.getByText(`office-cc-${RUN}@example.com, zara-cc-${RUN}@example.com`)).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await page.getByRole("button", { name: `Send to ravi-cc-${RUN}@example.com + 2 in CC` }).click();
+  await expect(page.getByText(`with a copy (CC) to office-cc-${RUN}@example.com, zara-cc-${RUN}@example.com`)).toBeVisible();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+  let notes = await db.from("wholesale_buyer_logs").select("body").eq("buyer_id", id);
+  expect(notes.data?.[0]?.body).toMatch(
+    new RegExp(`to Mr\\. Ravi Shah \\(ravi-cc-${RUN}@example\\.com\\), copy \\(CC\\) to office-cc-${RUN}@example\\.com, Ms\\. Zara Khan \\(zara-cc-${RUN}@example\\.com\\)\\.$`),
+  );
+
+  // A written email keeps the CC choice while the message is typed.
+  await page.goto(`/admin/buyers/${id}/email?template=own`);
+  await page.getByLabel("Subject").fill("Sample rolls");
+  await page.getByRole("checkbox", { name: /Zara Khan/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Zara Khan/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByLabel("Subject")).toHaveValue("Sample rolls");
+  await page.getByRole("button", { name: `Send to office-cc-${RUN}@example.com + 1 in CC` }).click();
+  await page.getByRole("button", { name: "Yes, send now" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email sent" })).toBeVisible();
+  notes = await db.from("wholesale_buyer_logs").select("body").eq("buyer_id", id).like("body", '"Sample rolls"%');
+  expect(notes.data?.[0]?.body).toBe(`"Sample rolls" to office-cc-${RUN}@example.com, copy (CC) to Ms. Zara Khan (zara-cc-${RUN}@example.com).`);
+});
+
 test("a template goes to a buyer with an uploaded file and a quotation PDF attached", async ({ page }) => {
   const db = service();
   const inserted = await db

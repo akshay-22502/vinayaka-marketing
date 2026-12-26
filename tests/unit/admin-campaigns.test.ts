@@ -7,12 +7,14 @@ import {
   campaignCountryLabel,
   campaignFormInput,
   campaignSchema,
+  ccRecipients,
   emailRecipients,
   fillMergeTags,
   firstEmail,
   firstName,
   htmlToText,
   mergeValuesFor,
+  parseCcKeys,
   splitAudience,
   supplierAsAudience,
   templateSchema,
@@ -266,5 +268,29 @@ describe("emailRecipients", () => {
     const list = emailRecipients({ email: "", contact_person: "" }, [person({ id: "x", name: "Amit", email: "amit@x.in" })]);
     expect(list.map((entry) => entry.key)).toEqual(["x"]);
     expect(firstName(list[0]!.contactPerson)).toBe("Amit");
+  });
+});
+
+describe("ccRecipients and parseCcKeys", () => {
+  const P1 = "11111111-1111-4111-8111-111111111111";
+  const P2 = "22222222-2222-4222-8222-222222222222";
+  const P3 = "33333333-3333-4333-8333-333333333333";
+  const list = [
+    { key: "company", label: "Company email", email: "info@acme.com", contactPerson: "" },
+    { key: P1, label: "Ravi", email: "ravi@acme.com", contactPerson: "Ravi" },
+    { key: P2, label: "Zara", email: "zara@acme.com", contactPerson: "Zara" },
+    { key: P3, label: "Same as company", email: "INFO@acme.com", contactPerson: "X" },
+  ];
+
+  it("keeps chosen people in company order, without the main recipient or repeated addresses", () => {
+    expect(ccRecipients(list, P1, [P2, P1, "company"]).map((entry) => entry.key)).toEqual(["company", P2]);
+    expect(ccRecipients(list, "company", [P3, P2]).map((entry) => entry.key)).toEqual([P2]);
+    expect(ccRecipients(list, P1, ["44444444-4444-4444-8444-444444444444"])).toEqual([]);
+  });
+
+  it("reads ?cc= and drops anything that is not a key", () => {
+    expect(parseCcKeys(`company,${P1},bad,${P1}, ${P2}`)).toEqual(["company", P1, P2]);
+    expect(parseCcKeys(undefined)).toEqual([]);
+    expect(parseCcKeys("")).toEqual([]);
   });
 });

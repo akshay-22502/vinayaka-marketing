@@ -229,6 +229,38 @@ export function emailRecipients(company: { email: string; contact_person: string
   return recipients;
 }
 
+/** At most this many people get a copy (CC) of a one-off email. */
+export const MAX_CC = 5;
+
+/**
+ * The people chosen to get a copy (CC) of a one-off email, from the company's recipients: the
+ * given keys in the company's order, leaving out the main recipient, unknown keys, and any
+ * address that is already on the email. At most MAX_CC.
+ */
+export function ccRecipients(recipients: readonly EmailRecipient[], toKey: string | undefined, ccKeys: readonly string[]): EmailRecipient[] {
+  const wanted = new Set(ccKeys);
+  const main = recipients.find((entry) => entry.key === toKey);
+  const seen = new Set(main ? [main.email.toLowerCase()] : []);
+  const chosen: EmailRecipient[] = [];
+  for (const entry of recipients) {
+    if (!wanted.has(entry.key) || entry.key === toKey) continue;
+    const address = entry.email.toLowerCase();
+    if (seen.has(address)) continue;
+    seen.add(address);
+    chosen.push(entry);
+    if (chosen.length === MAX_CC) break;
+  }
+  return chosen;
+}
+
+const UUID_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The ?cc= value of the buyer email page ("company" and person ids, comma separated) as keys. */
+export function parseCcKeys(value: string | undefined): string[] {
+  if (!value) return [];
+  return [...new Set(value.split(",").map((part) => part.trim()).filter((part) => part === "company" || UUID_KEY.test(part)))].slice(0, 20);
+}
+
 export type Audience = {
   /** Will get the email. */
   ready: AudienceBuyer[];
