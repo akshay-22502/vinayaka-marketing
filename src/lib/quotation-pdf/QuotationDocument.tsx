@@ -19,8 +19,8 @@ import { EMBLEM_ASPECT, EMBLEM_PNG } from "./emblem";
 import { pdfText } from "./text";
 
 // A quotation as an A4 portrait PDF: our letterhead, who it is for, one price line per product
-// with the totals and the amount in words, payment and delivery terms, the numbered terms, a
-// signature block, then for each product its description, features, the quoted grades'
+// with the totals and the amount in words, payment and delivery terms, the numbered terms,
+// then for each product its description, features, the quoted grades'
 // specifications and the applications, all from the catalogue. Built with the PDF standard fonts (Helvetica), so every
 // text goes through pdfText(), which keeps it to the characters those fonts have.
 
@@ -107,9 +107,6 @@ const styles = StyleSheet.create({
   termsValueText: { fontFamily: "Helvetica-Bold", marginTop: 1 },
   numbered: { flexDirection: "row", marginBottom: 2, fontSize: 8.5 },
   number: { width: 14, color: SLATE },
-  sign: { flexDirection: "row", justifyContent: "flex-end", marginTop: 8 },
-  signBox: { width: 200, alignItems: "flex-start" },
-  signLine: { marginTop: 24, borderTopWidth: 1, borderTopColor: INK, width: 200, paddingTop: 3 },
   productName: { fontFamily: "Helvetica-Bold", fontSize: 13, color: NAVY },
   paragraph: { marginTop: 5 },
   bulletRow: { flexDirection: "row", marginTop: 2 },
@@ -424,13 +421,6 @@ export function QuotationDocument({ data }: { data: QuotationPdfData }) {
               ))}
             </View>
           ) : null}
-
-          <View style={styles.sign} wrap={false}>
-            <View style={styles.signBox}>
-              <Text style={styles.bold}>{t(`For ${company.name}`)}</Text>
-              <Text style={styles.signLine}>Authorised signatory</Text>
-            </View>
-          </View>
 
           {products.map((product, index) => (
             <ProductSection key={product.id} product={product} first={index === 0} />
